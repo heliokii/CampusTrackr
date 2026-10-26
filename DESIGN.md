@@ -80,6 +80,18 @@ typography:
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
+  body-sm:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.5
+  wordmark-sm:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "clamp(19px, 5.4vw, 22px)"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "-0.045em"
+    fontVariation: "'wdth' 112"
   label:
     fontFamily: "IBM Plex Mono, ui-monospace, Cascadia Mono, SF Mono, Menlo, monospace"
     fontSize: "12px"
@@ -335,6 +347,8 @@ The `-dark` keys replace their light twins when `data-theme="dark"` is set on `<
 - **Lead** (400, `clamp(19px, 1.9vw, 23px)`, 1.5, ink, max 56ch): the first paragraph under a headline.
 - **Body** (400, 17.5px, 1.6, max 64ch, `text-wrap: pretty`): reading pages. Drops to 16.5px under 680px.
 - **Body UI** (400, 16px, 1.5, proposed): app screens and every form input (16px stops iOS zoom on focus).
+- **Body Small** (400, 14px, 1.5, proposed): helper and error text under fields, notes, filter pills, footer.
+- **Wordmark Small** (800, `clamp(19px, 5.4vw, 22px)`, width 112%, proposed): the app header.
 - **Label** (IBM Plex Mono 500, 12px, 0.08em, uppercase): kickers, counters, table headers, ticket meta, form labels' helper stamps. 11px (`label-sm`) inside chips and floor buttons.
 
 ### Named Rules
@@ -394,7 +408,7 @@ Plain and firm, like a counter bell.
 - **Default:** Paper with a 1.5px Hairline edge, 22px padding. A mono kicker or number sits top left, a two-digit number top right in features.
 - **Solid:** Paper Tint, no edge. Secondary or "coming next" content.
 - **Dark:** Inverse fill, Paper headings, Inverse Text body, Inverse Muted labels. One per group at most, for the feature that deserves the stage (the 3D map).
-- **Item card (proposed):** photo on top (4:3, 1px inside outline at 10% black, 10% white in dark), a small status tag (tag silhouette with a punched hole: **Found** in orange with ink text, **Lost** in Paper with an ink edge), title, `CICS · 3F` in muted mono, relative time in tabular numbers. A grid of found items reads like a lost-and-found shelf.
+- **Item card (proposed):** photo on top (4:3, 1px inside outline at 10% black, 10% white in dark), a small status tag (tag silhouette with a punched hole: **Found** in orange with navy text, **Lost** in an ink fill with paper text), title, `CICS · 3F` in muted mono, relative time in tabular numbers. A grid of found items reads like a lost-and-found shelf.
 
 ### Inputs / Fields
 - **Search field:** Paper, 1.5px ink edge, 16px radius, search icon at 20px with a 2.2 stroke, query in ink weight 600. Results sit in the same frame, separated by Hairline rules; weak matches drop to 55% opacity. A blinking orange caret appears only in the static demo.
@@ -410,7 +424,7 @@ Plain and firm, like a counter bell.
 - **Bottom bar (proposed, under 680px):** five labeled icons, active item ink with an orange 3px top bar, others muted.
 
 ### Ticket (signature)
-The section and page kicker. Letter or step number in the orange block, label and counter (`02 / 09`, `Report · 03 / 04`) in the ink strip. Counters use `i`-style muted text inside the strip. Use one ticket per page or section, above the heading.
+The section and page kicker. A letter, step number or 20px icon in the orange block; label and counter (`02 / 09`, `Report · 03 / 04`, `Found · CICS · 3F`) in the ink strip, the counter in Inverse Muted. One ticket per page or section, above the heading, and only when it carries information the heading doesn't (a count, a step, a status, a place). Never a label that repeats the heading.
 
 ### Found Tag (signature)
 The item's identity card: a definition list (Category, Where, When, Status) on an orange tag with a string. Used on the cover, the item details header, and the report review step. Text on the tag is always Harbor Ink (5.6:1).
@@ -437,7 +451,7 @@ Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline
 
 ### Do:
 - **Do** keep Found-Tag Orange to its one meaning, found, picked or now, and to one orange element per component (The One Orange Rule).
-- **Do** put a ticket above every page title and section heading, numbered with two digits (`01 / 04`).
+- **Do** put a ticket above a page title or section heading when it carries data the heading doesn't (count, step, status, place), with two-digit numbers (`01 / 04`).
 - **Do** give every control a 1.5px Harbor Ink edge and a 2px orange focus outline with a 3px offset.
 - **Do** keep hit areas at least 44×44px on touch screens and at least 24×24px everywhere (WCAG 2.5.8).
 - **Do** use `tabular-nums` for counts, times and pagination, and `text-wrap: balance` on headings, `pretty` on body.

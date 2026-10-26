@@ -1,0 +1,95 @@
+-- Checks for 0001_core.sql + 0002_seed.sql. Run after prelude.sql and the migrations. Any failure stops psql.
+\set ON_ERROR_STOP 1
+
+-- Two students sign up
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('11111111-1111-1111-1111-111111111111', 'ana@example.edu', '{"full_name":"Ana","consent":true}'),
+  ('22222222-2222-2222-2222-222222222222', 'ben@example.edu', '{}');
+
+do $$ begin
+  assert (select count(*) from public.profiles) = 2, 'a profile per sign-up';
+  assert (select consent_at is not null from public.profiles where full_name = 'Ana'), 'consent recorded';
+  assert (select consent_at is null from public.profiles where id = '22222222-2222-2222-2222-222222222222'), 'no consent, no timestamp';
+  assert (select count(*) from public.buildings) = 17, '17 buildings seeded';
+  assert (select count(*) from public.categories) = 12, '12 categories seeded';
+end $$;
+
+-- Ana reports a found item
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.items (report_type, item_name, category_id, building_id, floor)
+values ('found', 'Vacuum tumbler, black', 'bottles', 'ceafa', 1);
+
+do $$ begin
+  assert (select reporter_id from public.items limit 1) = '11111111-1111-1111-1111-111111111111', 'reporter defaults to the signed-in user';
+end $$;
+
+-- Floor 9 does not exist in CEAFA (5 floors)
+do $$ begin
+  insert into public.items (report_type, item_name, category_id, building_id, floor) values ('lost', 'Keys', 'keys', 'ceafa', 9);
+  raise exception 'floor check missing';
+exception when check_violation then null;
+end $$;
+
+-- Ana cannot report as Ben
+do $$ begin
+  insert into public.items (reporter_id, report_type, item_name, category_id, building_id, floor)
+  values ('22222222-2222-2222-2222-222222222222', 'lost', 'Keys', 'keys', 'cics', 1);
+  raise exception 'impersonation allowed';
+exception when insufficient_privilege then null;
+end $$;
+
+-- Ana cannot make herself staff
+do $$ begin
+  update public.profiles set role = 'admin' where id = auth.uid();
+  raise exception 'role escalation allowed';
+exception when insufficient_privilege then null;
+end $$;
+
+-- Ana cannot hand her report to someone else
+do $$ begin
+  update public.items set reporter_id = '22222222-2222-2222-2222-222222222222';
+  raise exception 'reporter change allowed';
+exception when insufficient_privilege then null;
+end $$;
+
+-- A resolved report exists (set up as the owner of the database)
+reset role;
+insert into public.items (reporter_id, report_type, item_name, category_id, building_id, floor, status)
+values ('11111111-1111-1111-1111-111111111111', 'found', 'Old umbrella', 'accessories', 'cics', 1, 'resolved');
+
+-- Visitors see only open reports and cannot write
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+do $$ begin
+  assert (select count(*) from public.items) = 1, 'anon sees only open reports';
+  assert (select count(*) from public.profiles) = 0, 'anon sees no profiles';
+  assert (select count(*) from public.buildings) = 17, 'anon can read buildings';
+end $$;
+do $$ begin
+  insert into public.items (report_type, item_name, category_id, building_id, floor) values ('lost', 'Bag', 'bags', 'gym', 1);
+  raise exception 'anon insert allowed';
+exception when insufficient_privilege or not_null_violation then null;
+end $$;
+
+-- Ben sees open reports and only his own profile, and cannot edit Ana's report
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$
+declare changed int;
+begin
+  assert (select count(*) from public.items) = 1, 'Ben sees only open reports';
+  assert (select count(*) from public.profiles) = 1, 'Ben sees only his profile';
+  update public.items set item_name = 'Hacked' where true;
+  get diagnostics changed = row_count;
+  assert changed = 0, 'Ben edited Ana''s report';
+end $$;
+
+-- Ana still sees her resolved report
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  assert (select count(*) from public.items) = 2, 'reporter sees her resolved report';
+end $$;
+
+reset role;
+\echo 'RLS checks passed'
