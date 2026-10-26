@@ -137,7 +137,7 @@ Use utilities such as `bg-page`, `text-ink`, `border-ink`, `text-accent-ink`. Th
 - **Ink Edge:** every control has a 1.5px ink border; `line` is decoration only.
 - **Flat Paper:** no shadows, no gradients, no glass blur. Depth = tint layers and ink rules.
 - **Dashed means unfinished:** dashed lines mark open paths (open reports, empty dropzones, future phases).
-- **Numbers everywhere:** a ticket above every page title (`REPORT · 02 / 04`), two-digit indexes, `3F` floor names, `tabular-nums` on anything that counts.
+- **Numbers everywhere:** a ticket above the page title when it carries data the title doesn't (`REPORT · 02 / 04`, `FOUND · CICS · 3F`, a count), two-digit indexes, `3F` floor names, `tabular-nums` on anything that counts.
 - **Type:** Archivo for everything readable, width axis 104–120% on headings only; IBM Plex Mono 500 uppercase for labels and stamps, never sentences. Inputs at 16px.
 - No hard-coded hex in components; tokens only. Exception: map data colors (building pastels) in the map module.
 - Mobile first; holds from 320px to 1920px. Bottom bar under 680px **(proposed)**.
@@ -217,31 +217,33 @@ frontend/
 
 Milestones run in order. Each one ends with a green `npm run build`, `npm run test:unit` and `npm test`, screens checked at 360px and 1440px in light and dark, and a commit that ticks its boxes here. Dependencies listed for M0 to M2 are approved; later ones are asked for when their milestone starts.
 
-### M0 · Foundation
-- [ ] npm workspace (`package.json` at root, app in `frontend/`), `vite.config.js` with aliases, `envDir '..'`, `outDir '../dist'`
-- [ ] `index.html`: `lang="en"`, title, description, `theme-color` for light and dark, theme set from `localStorage` or `prefers-color-scheme` before first paint
-- [ ] `src/index.css`: every `DESIGN.md` token as a Tailwind 4 `@theme` variable, dark overrides on `[data-theme="dark"]`, fonts, focus ring, base type, button / chip / card / input component classes
-- [ ] App shell: skip link, header (small wordmark, nav, sign-in link), bottom bar under 680px, `main` landmark, 404 page
-- [ ] Signature components in `components/ui/`: `Ticket`, `FoundTag`, `StatusTag`, `ReturnPath`, `FloorPicker`, `MatchReason`
-- [ ] CI (`.github/workflows/ci.yml`, Node 22), `vercel.json` SPA rewrite, `.env.example`
+### M0 · Foundation ✓
+- [x] npm workspace (`package.json` at root, app in `frontend/`), `vite.config.js` with aliases, `envDir '..'`, `outDir '../dist'`
+- [x] `index.html`: `lang="en"`, title, description, `theme-color` for light and dark, theme set from `localStorage` or `prefers-color-scheme` before first paint
+- [x] `src/index.css`: every `DESIGN.md` token as a Tailwind 4 `@theme` variable, dark overrides on `[data-theme="dark"]`, fonts, focus ring, base type, button / chip / card / input component classes
+- [x] App shell: skip link, header (small wordmark, nav, sign-in link), `main` landmark, 404 page. The bottom bar moved to M3: it needs at least three routes to be useful
+- [x] Signature components in `components/ui/`: `Ticket`, `FoundTag`, `StatusTag`, `ReturnPath`, `FloorPicker`, `MatchReason`
+- [x] CI (`.github/workflows/ci.yml`, Node 22), `vercel.json` SPA rewrite, `.env.example`
 - Deps: `react`, `react-dom`, `react-router@7`, `lucide-react`, `@fontsource-variable/archivo`, `@fontsource/ibm-plex-mono`; dev `vite@7`, `@vitejs/plugin-react@5`, `tailwindcss@4`, `@tailwindcss/vite@4`, `@playwright/test`, `@axe-core/playwright`
 - **Done when:** the shell renders with no axe serious or critical issues at 360px and 1440px, light and dark.
 
-### M1 · Data and auth
-- [ ] `supabase/migrations/0001_core.sql`: enums, `profiles` (no email), `buildings`, `categories`, `items`, `item_photos`, index on `(status, created_at desc, category_id)`, RLS, profile-on-sign-up trigger with consent time
-- [ ] `scripts/gen-seed.mjs` → `0002_seed.sql` (17 buildings from the GeoJSON, categories)
-- [ ] `utils/supabase.js` (client or demo mode), `utils/items.js`, `utils/buildings.js`, `utils/categories.js`, `utils/demo-data.js`
-- [ ] `/auth` (Sign in / Create account tabs, consent checkbox), `/forgot-password`, `/reset-password`, `ProtectedRoute`, session in context
+### M1 · Data and auth ✓ (live sign-in waits for the Supabase keys)
+- [x] `supabase/migrations/0001_core.sql`: enums, `profiles` (no email), `buildings`, `categories`, `items`, `item_photos`, index on `(status, created_at desc, category_id)`, RLS, profile-on-sign-up trigger with consent time
+- [x] `scripts/gen-seed.mjs` → `0002_seed.sql` (17 buildings from the GeoJSON, categories)
+- [x] `utils/supabase.js` (client or demo mode), `utils/items.js`, `utils/buildings.js`, `utils/categories.js`, `utils/demo-data.js`
+- [x] `/auth` (Sign in / Create account tabs, consent checkbox), `/forgot-password`, `/reset-password`, `ProtectedRoute`, session in context
 - Deps: `@supabase/supabase-js`, `@headlessui/react`, `react-hot-toast`
 - **Done when:** the migrations apply on a stubbed Postgres; as `anon` only visible items can be read and inserts fail; auth screens pass axe; in demo mode they explain that sign-in needs the backend.
+- SQL checks: run `supabase/tests/prelude.sql`, the migrations, then `supabase/tests/rls.sql` against a scratch Postgres (psql in Docker, or PGlite). Passed on PGlite (Postgres 17) for M1.
 
-### M2 · Browse and item details
-- [ ] `/` and `/browse`: ticket with item count, search field, filter chips (Lost / Found, category, building, floor) kept in the URL, item cards with status tag and match reason, pagination, loading / empty / error states
-- [ ] `utils/findKeywordMatches.js` with unit checks (stopwords, token overlap, matched words)
-- [ ] `/item/:id`: ticket, page title, photo or placeholder, found tag (Category, Where, When, Status), Return Path, description, **Sign in to claim** for guests, 404 for unknown ids
+### M2 · Browse and item details ✓
+- [x] `/` and `/browse`: ticket with item count, search field, filter chips (Lost / Found, category, building, floor) kept in the URL, item cards with status tag and match reason, pagination, loading / empty / error states
+- [x] `utils/findKeywordMatches.js` with unit checks (stopwords, token overlap, matched words)
+- [x] `/item/:id`: ticket, page title, photo or placeholder, found tag (Category, Where, When, Status), Return Path, description, **Sign in to claim** for guests, 404 for unknown ids
 - **Done when:** a search for "tumbler" finds the sample tumbler; filters survive reload; item pages show the found tag and Return Path; no reporter identity appears anywhere.
 
 ### M3 · Report wizard
+- [ ] Mobile bottom bar (Browse, Report, then Map, Claims, Chat as they land), 44px targets with labels
 - [ ] `/report` in four steps (Type, What, Where and when, Review) with ticket `REPORT · 0N / 04`; values kept when going back
 - [ ] Photo upload to the `item-photos` bucket (migration `0003_storage.sql`), dashed dropzone, WebP compression in the browser
 - [ ] Building list + `FloorPicker`; time defaults to now (Asia/Manila)
