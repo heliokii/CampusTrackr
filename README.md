@@ -17,12 +17,16 @@ CS Bootcamp 2026 · Pre-Bootcamp Project Proposal · Team **git inet** · Pilot 
 
 ## Quickstart
 
-The app is being built in milestones; see the build plan in [`CLAUDE.md`](CLAUDE.md).
+The app is built in milestones; see the build plan in [`CLAUDE.md`](CLAUDE.md). Without Supabase keys in `.env` it runs in demo mode on made-up sample reports.
 
 ```bash
 npm install
-npm run dev     # http://localhost:5173
+npm run dev          # http://localhost:5173
+npm run test:unit    # unit checks
+npm test             # build + Playwright (360px and 1440px, light and dark, axe)
 ```
+
+To connect the backend: copy `.env.example` to `.env`, add the Supabase URL and anon key, and run `supabase/migrations/0001_core.sql` then `0002_seed.sql` in the Supabase SQL editor.
 
 To try the map prototype, serve its folder over HTTP (browsers block `fetch` on `file://`):
 

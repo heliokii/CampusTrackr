@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-26T15:59:26.562Z",
+  "generatedAt": "2026-10-26T16:39:24.347Z",
   "title": "Design System: CampusTrackr",
   "extensions": {
     "colorMeta": {
@@ -443,6 +443,14 @@
         "displayName": "Body UI",
         "purpose": "App screens and every form input (proposed)."
       },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Helper and error text, notes, filter pills, footer (proposed)."
+      },
+      "wordmark-sm": {
+        "displayName": "Wordmark Small",
+        "purpose": "The app header (proposed)."
+      },
       "label": {
         "displayName": "Label",
         "purpose": "Mono uppercase kickers, counters, table headers, ticket meta."
@@ -648,7 +656,7 @@
     ],
     "dos": [
       "**Do** keep Found-Tag Orange to its one meaning, found, picked or now, and to one orange element per component (The One Orange Rule).",
-      "**Do** put a ticket above every page title and section heading, numbered with two digits (`01 / 04`).",
+      "**Do** put a ticket above a page title or section heading when it carries data the heading doesn't (count, step, status, place), with two-digit numbers (`01 / 04`).",
       "**Do** give every control a 1.5px Harbor Ink edge and a 2px orange focus outline with a 3px offset.",
       "**Do** keep hit areas at least 44×44px on touch screens and at least 24×24px everywhere (WCAG 2.5.8).",
       "**Do** use `tabular-nums` for counts, times and pagination, and `text-wrap: balance` on headings, `pretty` on body.",

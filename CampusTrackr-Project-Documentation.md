@@ -409,7 +409,7 @@ The North Star comes from the Theme section: **every lost thing deserves a way b
 
 ## 4. Screens
 
-Each screen has one `h1` (Page Title), a ticket kicker, and one primary ink button. Layout is mobile first; the desktop notes say what changes at 1000px and up.
+Each screen has one `h1` (Page Title) and at most one primary ink button. A ticket sits above the title only when it carries data the title doesn't (a count, a step, a status, a place). Layout is mobile first; the desktop notes say what changes at 1000px and up.
 
 ### 4.1 Home · `/home`
 
@@ -775,54 +775,74 @@ All routes are declared in `frontend/src/App.jsx` using React Router v7. UX note
 
 ### 15.1 Operational database schema (Supabase / PostgreSQL)
 
+The build starts from the cleaned-up schema in [section 19.1](#191-database-normalization-and-integrity): no contact fields, status enums, location as building and floor, several photos per item. Migrations live in `supabase/migrations/`, one per milestone. `0001_core.sql` and `0002_seed.sql` exist today; claims, notifications and chat arrive with M4 and M5. Multi-campus tables (`organizations`, `sites`) wait until P1.
+
 ```mermaid
 erDiagram
     PROFILES ||--o{ ITEMS : "reports"
-    PROFILES ||--o{ CLAIMS : "submits"
-    ITEMS ||--o{ CLAIMS : "receives"
-    PROFILES ||--o{ NOTIFICATIONS : "receives"
-    ITEMS ||--o{ NOTIFICATIONS : "referenced_in"
-    CLAIMS ||--o{ NOTIFICATIONS : "referenced_in"
-    ITEMS ||--o{ CONVERSATIONS : "context_for"
-    CLAIMS ||--o{ CONVERSATIONS : "origin_of"
-    CONVERSATIONS ||--o{ MESSAGES : "contains"
-    PROFILES ||--o{ MESSAGES : "authors"
+    BUILDINGS ||--o{ ITEMS : "located_in"
+    CATEGORIES ||--o{ ITEMS : "classifies"
+    ITEMS ||--o{ ITEM_PHOTOS : "has"
+    ITEMS ||--o{ CLAIMS : "receives (M4)"
+    PROFILES ||--o{ CLAIMS : "submits (M4)"
+    PROFILES ||--o{ NOTIFICATIONS : "receives (M4)"
+    CLAIMS ||--o| CONVERSATIONS : "opens (M5)"
+    CONVERSATIONS ||--o{ MESSAGES : "contains (M5)"
 
     PROFILES {
-        uuid id PK
-        text email
-        text full_name
-        text profilephoto_url
-        text avatar_url
+        uuid id PK "auth.users id"
+        text full_name "never shown to others"
+        text avatar_path
+        user_role role "student, desk, admin"
+        timestamptz consent_at
         timestamptz created_at
+    }
+
+    BUILDINGS {
+        text id PK "GeoJSON id: cics, ceafa, bldg-01"
+        text name
+        text abbr
+        smallint levels
+        boolean name_verified
+    }
+
+    CATEGORIES {
+        text id PK
+        text label
+        smallint position
     }
 
     ITEMS {
         uuid id PK
-        uuid user_id FK
-        text report_type
+        uuid reporter_id FK
+        report_type report_type "lost, found"
         text item_name
-        text category
+        text category_id FK
         text description
-        text location
-        text photo_url
-        text status
-        text contact_name
-        text email_address
-        text user_email
+        text building_id FK
+        smallint floor "1 to building levels"
+        timestamptz happened_at
+        item_status status "active, pending_claim, resolved, archived"
         timestamptz created_at
+        timestamptz updated_at
+    }
+
+    ITEM_PHOTOS {
+        uuid id PK
+        uuid item_id FK
+        text path "item-photos bucket"
+        smallint position
     }
 
     CLAIMS {
         uuid id PK
         uuid item_id FK
-        uuid claimer_id FK
-        text claimer_name
-        text claimer_email
+        uuid claimant_id FK
         text proof_text
-        text proof_photo_url
-        text status
-        timestamp created_at
+        text proof_photo_path "private proofs bucket"
+        claim_status status "pending, approved, rejected"
+        text reject_reason
+        timestamptz created_at
     }
 
     NOTIFICATIONS {
@@ -831,34 +851,38 @@ erDiagram
         uuid item_id FK
         uuid claim_id FK
         text type
-        text title
-        text message
         boolean is_read
         timestamptz created_at
     }
 
     CONVERSATIONS {
         uuid id PK
-        uuid item_id FK
         uuid claim_id FK
-        uuid user1_id FK
-        uuid user2_id FK
-        text last_message
-        timestamp last_message_at
-        timestamp created_at
+        uuid finder_id FK
+        uuid owner_id FK
+        timestamptz last_message_at
     }
 
     MESSAGES {
         uuid id PK
         uuid conversation_id FK
         uuid sender_id FK
-        text message_text
+        text body
         boolean is_read
-        timestamp created_at
+        timestamptz created_at
     }
 ```
 
-> **Privacy note.** `items.contact_name`, `items.email_address`, `items.user_email`, `claims.claimer_name` and `claims.claimer_email` exist in the current schema but must never be rendered in public views. [Section 19.1](#191-database-normalization-and-integrity) removes them.
+**Rules enforced in the database (`0001_core.sql`):**
+- Row-level security on every table. Visitors read only `active` and `pending_claim` items; reporters and desk staff also see their closed reports.
+- Signed-in users can only report as themselves. They can't change `reporter_id` or their own `role` (column-level grants).
+- A trigger rejects a floor that doesn't exist in the building.
+- A trigger creates the profile on sign-up and stores the consent time from the sign-up form.
+- Emails stay in Supabase Auth; no table copies them.
+
+**Seed (`0002_seed.sql`):** generated by `npm run gen:seed` from `campus-map/batstateu-alangilan.geojson` (17 buildings) and `frontend/utils/categories.js` (12 categories). A unit check fails if the committed file is out of date.
+
+**SQL checks:** `supabase/tests/prelude.sql` stands in for Supabase's `auth` schema and API roles on plain Postgres; `supabase/tests/rls.sql` asserts the rules above (visibility, impersonation, role escalation, floor range). Run both, with the migrations in between, against a scratch Postgres.
 
 ### 15.2 Analytical star schema (data warehouse)
 
@@ -914,60 +938,45 @@ erDiagram
 
 ```
 CampusTrackr/
-├── .github/
-│   ├── copilot/                  # Specialized AI persona prompts (Frontend, UI, UX, Backend, Sprint)
-│   │   ├── AGENTS_GUIDE.md       # Copilot subagent interaction manual
-│   │   └── copilot-instructions.md # Repository context for AI pair programming
-│   └── workflows/
-│       └── ci.yml                # GitHub Actions build & Playwright smoke test runner
-├── frontend/                     # Primary client application
-│   ├── index.html                # Single-page application root entrypoint
-│   ├── package.json              # Client scripts, dependencies, build definitions
-│   ├── postcss.config.js         # PostCSS configuration for Tailwind CSS 4
-│   ├── tailwind.config.js        # Tailwind theme extensions and content boundaries
-│   ├── vite.config.js            # Vite config with path aliases (@components, @pages, @utils)
-│   ├── utils/                    # Data service layer and external API adapters
-│   │   ├── supabase.js           # Supabase client initialization via Vite environment variables
-│   │   ├── storage.js            # Object storage operations (uploadPhoto, deletePhoto, base64ToFile)
-│   │   ├── notification.js       # In-app notifications insert & query helper
-│   │   ├── emailService.js       # EmailJS client for claim submitted & approved notifications
-│   │   ├── findKeywordMatches.js # Stopword extraction & keyword overlap similarity engine
-│   │   ├── LocalStorage.jsx      # Item query abstraction layer over Supabase
-│   │   └── visit.js              # Session tracking utility
+├── .github/workflows/ci.yml      # Node 22: install, unit checks, Playwright in demo mode
+├── campus-map/                   # 3D map prototype + batstateu-alangilan.geojson (source of building data)
+├── frontend/                     # The app (npm workspace)
+│   ├── index.html                # Meta tags; sets the theme before first paint
+│   ├── vite.config.js            # Aliases @components @pages @utils; reads ../.env; builds to ../dist
+│   ├── public/favicon.svg
+│   ├── utils/                    # Data layer and pure helpers (helpers have unit checks)
+│   │   ├── supabase.js           # Client, or demo mode when keys are missing
+│   │   ├── items.js              # listItems / getItem (never selects reporter identity)
+│   │   ├── demo-data.js          # Made-up sample reports for demo mode
+│   │   ├── buildings.js          # Buildings parsed from the campus GeoJSON
+│   │   ├── categories.js         # Category list (also seeds the database)
+│   │   ├── findKeywordMatches.js # Stopwords, plural folding, word overlap
+│   │   ├── search.js             # Filters, ranking and pagination on the device
+│   │   ├── returnPath.js         # Item and claim status → Return Path step
+│   │   ├── format.js             # Asia/Manila dates, relative time, "CICS · 3F"
+│   │   ├── safeNext.js           # Same-site redirect after sign-in
+│   │   └── utils.test.mjs        # node --test checks
 │   └── src/
-│       ├── main.jsx              # Application bootstrap & DOM mounting
-│       ├── App.jsx               # Router declaration, route guards, analytics provider
-│       ├── index.css             # Tailwind 4 theme: DESIGN.md tokens as CSS variables, light + dark
-│       ├── pages/                # Top-level screens
-│       │   ├── Home.jsx          # Public landing page with the step-by-step explainer
-│       │   ├── Browse.jsx        # Searchable, filterable catalog of active items
-│       │   ├── ItemDetails.jsx   # Single item view & claim submission
-│       │   ├── Report.jsx        # Report wizard
-│       │   ├── Auth.jsx          # Sign in / register
-│       │   ├── ManageDashboard.jsx # Three-tab dashboard for claims & reports
-│       │   ├── ChatPage.jsx      # Real-time messaging
-│       │   ├── AccountDetail.jsx # Profile & picture upload
-│       │   ├── ForgotPage.jsx    # Password recovery request
-│       │   ├── ResetPassword.jsx # New password form
-│       │   ├── CampusMap.jsx     # (proposed) full-screen 3D campus map
-│       │   └── DeskQueue.jsx     # (proposed) security desk intake & release
+│       ├── main.jsx              # Router, follows the system theme
+│       ├── App.jsx               # Routes and toaster
+│       ├── index.css             # DESIGN.md tokens (light + dark), fonts, component styles
+│       ├── pages/                # Browse, ItemDetails, Auth, ForgotPage, ResetPassword, NotFound
 │       └── components/
-│           ├── account/          # UserProfileCard, ItemsList, ItemCard, EmptyState
-│           ├── auth/             # AuthHeader, AuthTabSwitcher, FormField, SubmitButton
-│           ├── browse/           # ItemsGrid, ItemsCard, ClaimModal, Search&Filters, Pagination
-│           ├── common/           # Header, Footer, ProtectedRoute, NotificationBell, PossibleMatches
-│           ├── dashboard/        # ResponsesReceived, MyReportsTab, MySubmissionsTab, ClaimCard
-│           ├── home/             # StepCard, ReportCard, StepCardDescription
-│           ├── item-details/     # ItemHeader, ItemPhoto, ItemDetailsInfo, ItemActions
-│           ├── report/           # ReportType, ItemDetailsForm, AddPhoto, ContactInformation
-│           └── ui/               # (proposed) Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker,
-│                                 #            MatchReason, OfflineBanner, DotField
-├── tests/
-│   ├── smoke.spec.js             # Playwright: browse, sign in, report submission
-│   └── assets/                   # Test image fixtures (test-photo.png)
-├── package.json                  # Root project orchestrator
-├── vercel.json                   # Vercel SPA rewrite (all paths -> /index.html)
-└── README.md                     # Quickstart & environment variable setup
+│           ├── ui/               # Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason
+│           ├── common/           # Layout, Header, AuthProvider, ProtectedRoute, DemoNotice
+│           ├── browse/           # SearchBar, Filters, ItemCard, Pagination
+│           ├── item-details/     # ItemPhoto, ItemActions
+│           └── auth/             # FormField, FormError
+├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
+├── supabase/
+│   ├── migrations/               # 0001_core.sql, 0002_seed.sql (one file per milestone)
+│   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
+├── tests/                        # Playwright: smoke.spec.js, browse.spec.js
+├── playwright.config.js          # 360px and 1440px, light and dark
+├── package.json                  # Workspace root; all scripts run from here
+├── vercel.json                   # Build command, output dir, SPA rewrite
+├── CLAUDE.md · DESIGN.md · README.md · .env.example
+└── CampusTrackr_Proposal.html · CampusTrackr-Project-Documentation.md
 ```
 
 ---
@@ -976,82 +985,83 @@ CampusTrackr/
 
 ### 17.1 Environment configuration (`.env`)
 
+Copy `.env.example` to `.env` at the repository root. With the Supabase values empty, the app runs in **demo mode**: made-up sample reports and a `DEMO DATA` notice, with accounts turned off.
+
 ```bash
-# ---------------------------------------------------------
-# Supabase Configuration (Required)
-# ---------------------------------------------------------
+# Supabase: Project Settings > API (empty = demo mode)
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 
-# ---------------------------------------------------------
-# EmailJS Configuration (Required for Email Alerts)
-# ---------------------------------------------------------
+# EmailJS (M4)
 VITE_EMAILJS_SERVICE_ID=your_emailjs_service_id
 VITE_EMAILJS_PUBLIC_KEY=your_emailjs_public_key
 VITE_EMAILJS_TEMPLATE_CLAIM_SUBMITTED=template_claim_submitted
 VITE_EMAILJS_TEMPLATE_CLAIM_APPROVED=template_claim_approved
-VITE_EMAILJS_TEMPLATE_CLAIM_REJECTED=template_claim_rejected   # (proposed) the proposal promises rejection emails
+VITE_EMAILJS_TEMPLATE_CLAIM_REJECTED=template_claim_rejected
 
-# ---------------------------------------------------------
-# Analytics & Observability (Optional)
-# ---------------------------------------------------------
-VITE_ENABLE_VERCEL_ANALYTICS=true
+# Analytics (M11)
+VITE_ENABLE_VERCEL_ANALYTICS=false
 
-# ---------------------------------------------------------
-# Playwright Test Suite Credentials (Optional)
-# ---------------------------------------------------------
+# Playwright against a live backend (optional)
 TEST_USER_EMAIL=testuser@campus.edu
 TEST_USER_PASSWORD=YourSecureTestPassword123
-TEST_WHATISIT="Sample Lost Hydro Flask"
-TEST_CATEGORY="personal"
-TEST_DESCRIPTION="Matte black 32oz bottle with university stickers"
-TEST_LOCATION="CICS Building 3rd Floor"
-BASE_URL=http://localhost:5173
+BASE_URL=http://localhost:4173
 ```
+
+**Connecting Supabase:** create a project, paste its URL and anon key into `.env`, then run `supabase/migrations/0001_core.sql` and `0002_seed.sql` in order in the SQL editor.
 
 ### 17.2 CLI commands
 
+Node 20.19+ (CI uses 22).
+
 | Command | Action |
 | :--- | :--- |
-| `npm install` *(or `pnpm install`)* | Installs all root and workspace dependencies. |
-| `npm run dev` | Starts the Vite development server on `http://localhost:5173`. |
-| `npm run build` | Builds the production bundle into `/dist` via `frontend/vite.config.js`. |
-| `npm run preview` | Serves the production build locally. |
-| `npx playwright test` | Runs the headless end-to-end smoke tests. |
-| `npx playwright test --debug` | Opens the Playwright Inspector for step-by-step runs. |
+| `npm install` | Installs the workspace (root + `frontend/`). |
+| `npm run dev` | Starts Vite on `http://localhost:5173`. |
+| `npm run build` | Builds the app into `/dist`. |
+| `npm run preview` | Serves the build on `http://localhost:4173`. |
+| `npm run test:unit` | Runs the `node --test` checks (search, formatting, redirects, seed). |
+| `npm test` | Builds, then runs Playwright at 360px and 1440px, light and dark, with axe. |
+| `npm run gen:seed` | Regenerates `0002_seed.sql` after the GeoJSON or categories change. |
+| `npx playwright test --debug` | Opens the Playwright Inspector. |
 
 ---
 
 ## 18. Quality Assurance and CI/CD
 
-### 18.1 End-to-end smoke test (`tests/smoke.spec.js`)
+### 18.1 End-to-end tests (`tests/`)
 
-The Playwright test walks one full user journey:
+Each test runs four times: 360px and 1440px, light and dark.
 
-1. Opens `BASE_URL` and checks that the home view renders.
-2. Goes to `/browse` and checks that the public catalog loads.
-3. Opens `/auth`, signs in with the test credentials, and checks the session.
-4. Opens `/report`, selects "I lost something", and fills in item name, category, description, and location.
-5. Uploads `tests/assets/test-photo.png` to check storage.
-6. Submits the form and checks that the item appears in the catalog.
+- **`smoke.spec.js`**:
+  - header, skip link, one `h1`, theme follows the system, no sideways scroll;
+  - axe (WCAG 2.2 AA; serious and critical issues fail) on Browse, Item and Auth;
+  - 404 for unknown pages and reports.
+- **`browse.spec.js`**:
+  - search ranks the full match first and shows why it matched;
+  - type, building and floor filters live in the URL and survive reload;
+  - pagination;
+  - the item page shows the found tag and Return Path, with no reporter identity;
+  - guests are sent to sign in before claiming.
+- **From M3**, the original journey (sign in, report a lost item with a photo, see it in the catalog) runs against a test Supabase project using the `TEST_*` variables.
 
 ### 18.2 GitHub Actions CI (`.github/workflows/ci.yml`)
 
-Runs on every `push` and `pull_request` to `main`:
+Runs on every push and pull request to `main`:
 
-1. Checks out the repository (`actions/checkout@v4`).
-2. Sets up Node.js 20 (`actions/setup-node@v4`).
-3. Installs dependencies with `npm ci`.
-4. Runs `npm run build` to catch Vite or JSX errors.
-5. Serves the build with `npx serve -s dist -l 3000`.
-6. Installs Playwright browsers with system dependencies.
-7. Runs the smoke tests against the local build.
+1. Checks out the repository and sets up Node.js 22 with the npm cache.
+2. `npm ci`.
+3. `npm run test:unit`.
+4. Installs Playwright Chromium with system dependencies.
+5. `npm test` (build + Playwright). No secrets are needed: CI runs in demo mode.
+6. Uploads the Playwright report when something fails.
 
-### 18.3 Design checks *(proposed)*
+### 18.3 Design checks
 
 - Contrast of every token pair in [`DESIGN.md`](DESIGN.md) stays at AA in both themes.
-- An axe or Lighthouse accessibility pass on Browse, Item, Report and Chat in both themes.
-- Playwright screenshots at 360px and 1440px for each screen, in light and dark.
+- axe runs in the Playwright suite; Lighthouse joins at M11.
+- `impeccable detect` over `frontend/src` after UI changes.
+- Screens are checked by eye at 360px and 1440px, in light and dark.
 
 ---
 
@@ -1059,10 +1069,12 @@ Runs on every `push` and `pull_request` to `main`:
 
 ### 19.1 Database normalization and integrity
 
+Items 1 to 5 and 7 are built into `0001_core.sql` (M1), since the database started fresh; item 6 waits for P1.
+
 1. **Remove redundant contact fields.** Drop `contact_name`, `email_address`, `claimer_name`, and `claimer_email` from `items` and `claims`; reference `profiles.id` instead, so data never goes stale and is never exposed by accident.
 2. **Controlled reference tables.** Move `category` and `location` into `item_categories` and `campus_locations` with foreign keys, ending typos and format drift.
 3. **Photo relation.** Replace the single `photo_url` with a one-to-many `item_photos` table for multiple photos and thumbnail sizes.
-4. **Strict status ENUMs.** Replace free-text statuses with PostgreSQL ENUM types (`active`, `pending_claim`, `resolved`, `rejected`) enforced by constraints.
+4. **Strict status ENUMs.** Replace free-text statuses with PostgreSQL ENUM types: items `active`, `pending_claim`, `resolved`, `archived`; claims `pending`, `approved`, `rejected`.
 5. **Indexing.** Add a composite index on `(status, created_at, category)` so pagination stays fast as the catalog grows.
 6. **Multi-tenancy.** Add `organizations` and `sites` tables, put an `org_id` on `items`, `claims`, and `conversations`, and enforce row-level security per organization so one deployment serves many campuses and venues ([section H](#h--scalability-and-business-model)).
 7. **Location as (site, building, floor).** Replace free-text `location` with `site_id`, `building_id`, and `floor`, where `building_id` matches the building `id` in the site's GeoJSON map.
