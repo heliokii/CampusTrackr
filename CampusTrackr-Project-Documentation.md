@@ -1,0 +1,1103 @@
+# Campus**Trackr**
+
+**A lost and found that gets things back to their owners.** Report it, search it in plain words, prove it's yours, and arrange the return without giving out your number.
+
+| | |
+| :--- | :--- |
+| `EVENT` | CS Bootcamp 2026 · Pre-Bootcamp Project Proposal |
+| `TEAM` | git inet |
+| `CATEGORY` | Student and Campus Solutions |
+| `PLATFORM` | Web app, installable as a PWA on Android, iPhone and desktop |
+| `PILOT SITE` | Batangas State University, Alangilan Campus, Batangas City |
+| `THEME` | Build the Way Forward |
+
+> **Companion files.** The presentation version of this proposal is [`CampusTrackr_Proposal.html`](CampusTrackr_Proposal.html) (works offline; open it in a browser). The pilot map prototype is in [`campus-map/`](campus-map/). The visual system is specified in [`DESIGN.md`](DESIGN.md), and the build rules for the app are in [`CLAUDE.md`](CLAUDE.md).
+
+### Contents
+
+**Part I · The Proposal**
+`A` [Proposed Project Title](#a--proposed-project-title) ·
+`B` [Problem or Need Identified](#b--problem-or-need-identified) ·
+`C` [Brief Description of the Proposed Solution](#c--brief-description-of-the-proposed-solution) ·
+`D` [General and Specific Objectives](#d--general-and-specific-objectives) ·
+`E` [Target Users or Beneficiaries](#e--target-users-or-beneficiaries) ·
+`F` [Proposed Key Features or Functionalities](#f--proposed-key-features-or-functionalities) ·
+`G` [Proposed Technologies or Tools](#g--proposed-technologies-or-tools) ·
+`H` [Scalability and Business Model](#h--scalability-and-business-model) ·
+`★` [Alignment with the Theme](#--alignment-with-the-theme)
+
+**Part II · UI/UX Design**
+`01` [Design Concept: The Way Back](#1-design-concept-the-way-back) ·
+`02` [Tokens at a Glance](#2-tokens-at-a-glance) ·
+`03` [From Proposal to App: Signature Motifs](#3-from-proposal-to-app-signature-motifs) ·
+`04` [Screens](#4-screens) ·
+`05` [Flows and States](#5-flows-and-states) ·
+`06` [Motion](#6-motion) ·
+`07` [Accessibility](#7-accessibility) ·
+`08` [UX Writing](#8-ux-writing) ·
+`09` [Offline, Empty, Error and Privacy States](#9-offline-empty-error-and-privacy-states)
+
+**Part III · System Documentation**
+`10` [System Architecture](#10-system-architecture) ·
+`11` [Operational Lifecycle](#11-operational-lifecycle) ·
+`12` [On-Device AI Semantic Search](#12-on-device-ai-semantic-search) ·
+`13` [Interactive 3D Campus Map](#13-interactive-3d-campus-map) ·
+`14` [Application Routing and Page Index](#14-application-routing-and-page-index) ·
+`15` [Database Schema and Data Modeling](#15-database-schema-and-data-modeling) ·
+`16` [Codebase Directory Organization](#16-codebase-directory-organization) ·
+`17` [Development Setup](#17-development-setup) ·
+`18` [Quality Assurance and CI/CD](#18-quality-assurance-and-cicd) ·
+`19` [Refinement Roadmap](#19-refinement-roadmap) ·
+`20` [Glossary](#20-glossary)
+
+---
+
+# Part I · The Proposal
+
+## A · Proposed Project Title
+
+`PROPOSED PROJECT TITLE · 01 / 09`
+
+**CampusTrackr**
+
+**CampusTrackr:** An Intelligent, Privacy-Preserving, and Offline-First Lost and Found Management System with On-Device AI Semantic Search and Geospatial Campus Navigation
+
+**Campus** is where it starts. **Trackr** is the promise: every report is tracked from the moment it is filed until the item is back in its owner's hands. One place replaces scattered posts and unlisted boxes behind desks, so a found item and its owner can actually meet.
+
+| `01` Verified claims | `02` Private chat | `03` Offline AI search | `04` 3D campus map |
+| :--- | :--- | :--- | :--- |
+| Ownership is proven before anything changes hands. | Finder and owner talk inside the app. No numbers exchanged. | Describe the item in plain words. Works without signal. | Pick a building and floor to see what was found there. |
+
+---
+
+## B · Problem or Need Identified
+
+`PROBLEM OR NEED IDENTIFIED · 02 / 09`
+
+**Losing something is universal. On campus, it costs more.**
+
+*Your hand reaches for your phone, wallet, or keys, and finds nothing.*
+
+Everyone knows that moment. You retrace your steps, ask strangers who can only shrug, and wonder whether an honest person picked it up. Now put that moment on a campus, where thousands of students move between lecture halls, laboratories, canteens, and offices every day.
+
+| # | Problem | What happens | Impact |
+| :--- | :--- | :--- | :--- |
+| `01` | **High-stakes items** | A lost ID can mean being stopped at the gate or turned away from an exam. A lost laptop can hold a semester of code and thesis drafts. | `Classes and exams disrupted` |
+| `02` | **The finder's dilemma** | Most finders want to help, but there is no known place to surrender an item. It ends up in a box behind a desk that nobody outside that room knows about. | `Found items stay hidden` |
+| `03` | **Posts that sink** | Students post in Facebook groups, group chats, and Discord servers. Within hours the post is buried under memes and announcements. | `Reports lost in the feed` |
+| `04` | **Privacy and false claims** | Public posts expose names and phone numbers. Anyone can claim a valuable item with a vague description and no proof. | `Scams and harassment` |
+| `05` | **Signal dead zones** | Concrete halls and laboratories often have weak Wi-Fi and mobile data, so cloud-only apps fail right when a student needs them. | `Search fails offline` |
+
+### B.1 · The longer story
+
+**High-stakes losses.** An ID card opens campus gates, dormitories, libraries and exam rooms; without it, a student can be turned away. A laptop holds capstone code, thesis drafts and class notes. A missing scientific calculator, lab kit or textbook can mean failing a laboratory exercise that same afternoon.
+
+**The finder's dilemma.** A student finds a graphing calculator or a pair of earbuds in a 300-seat hall five minutes before the next class arrives. There is no known place to surrender it. If they hand it to a department assistant or a building guard, it goes into an uncataloged box behind a desk, invisible to anyone outside that room.
+
+**Posts that sink.** Without a dedicated channel, students post across unofficial Facebook groups, Telegram and Viber chats, Reddit threads and Discord servers: *"Lost green Hydro Flask near Science Building 3rd floor."* Within hours the post sits under event flyers, club announcements and roommate searches.
+
+**Privacy and fraud.** Public posts often include full names, mobile numbers and social media links. That invites spam and harassment, and it lets dishonest people claim valuable electronics with a vague description and no proof.
+
+**Connectivity.** Basement laboratories, concrete lecture halls and study pods often have weak or congested Wi-Fi and mobile data. When students notice a loss, they are often in exactly the places where cloud-only apps fail to load.
+
+> **`THE NEED`**
+> One trusted place to report and search, proof of ownership before any handover, private contact between strangers, and search that still works without a signal.
+
+---
+
+## C · Brief Description of the Proposed Solution
+
+`BRIEF DESCRIPTION OF THE PROPOSED SOLUTION · 03 / 09`
+
+**Report it. Find it. Prove it. Get it back.**
+
+CampusTrackr is a web app, installable as a PWA, that replaces scattered posts and unlisted boxes with one searchable catalog. Every report carries a photo, a time, and the building and floor where it happened, picked on a 3D map of the campus. It starts on university campuses and is built to grow beyond them (see [section H](#h--scalability-and-business-model)).
+
+| Step | | |
+| :---: | :--- | :--- |
+| `1` | **Report** | The finder or the owner files a report: photo, category, description, and the building and floor. |
+| `2` | **Match** | Search in plain words. The app compares meaning, not just keywords, and suggests likely matches. |
+| `3` | **Claim and return** | The owner proves the item is theirs. Once the finder approves, a private chat opens to set a safe handover spot on campus. |
+
+### C.1 · Example: search that understands, even offline
+
+```
+┌───────────────────────────────────────────────────────────────┐
+│ ⌕  water bottle left at engineering lobby▌                    │
+├───────────────────────────────────────────────────────────────┤
+│ ▢  Vacuum tumbler, black                                      │
+│    Found · CEAFA lobby, 1st floor                             │
+│    [ SAME MEANING · 0 SHARED WORDS ]                          │
+├───────────────────────────────────────────────────────────────┤
+│ ▢  Blue lunch box with stickers                    (dimmed)   │
+│    Found · CICS, 3rd floor                                    │
+│    [ WEAKER MATCH ]                                           │
+└───────────────────────────────────────────────────────────────┘
+```
+
+Keyword search misses a "vacuum tumbler" when you type "water bottle". CampusTrackr's search model runs inside the browser, so it matches by meaning, keeps queries on the phone, costs nothing per search, and works in dead zones.
+
+### C.2 · The four pillars in detail
+
+1. **Verified claims.** Before an item is released or contact is opened, the claimant gives proof the finder can check: a serial number, a hidden mark, a receipt, or a photo. The finder (or the security desk) approves or rejects.
+2. **Private in-app chat.** When a claim is approved, a private chat opens for the two people involved. They agree on a handover point on campus, such as the University Library guard desk, without exchanging phone numbers or social accounts.
+3. **Offline AI semantic search.** An embedding model runs in the browser. Students describe the item in everyday words (*"matte black water bottle with anime sticker near the engineering lobby yesterday"*), and the search matches by meaning and synonyms against items saved on the device. It keeps working without a connection.
+4. **3D campus map, divided by floor.** Buildings are drawn as 3D blocks split into floors. Tap a building to see what was found there or to tag where a report happened. Color shows where losses happen most.
+
+---
+
+## D · General and Specific Objectives
+
+`GENERAL AND SPECIFIC OBJECTIVES · 04 / 09`
+
+**Objectives of the project**
+
+`GENERAL OBJECTIVE`
+To design, develop, and implement an intelligent, privacy-preserving, and offline-capable lost and found platform that centralizes reporting, automates discovery through AI semantic search, protects user identity, and raises the return rate of lost belongings across a university campus.
+
+`SPECIFIC OBJECTIVES`
+
+| # | Objective | Description |
+| :--- | :--- | :--- |
+| `01` | **Centralize reporting** | Replace scattered informal channels with one synchronized catalog of lost and found items across departments and facilities. |
+| `02` | **Prevent false claims** | Require evidence, such as serial numbers, hidden marks, receipts, or photos, before any item changes status or hands. |
+| `03` | **Protect privacy** | Let finders and claimants coordinate through in-app chat without exposing phone numbers or social accounts. |
+| `04` | **Search offline with AI** | Run a vector embedding model in the browser (WebAssembly or WebGPU) that understands descriptive queries and works without a connection. |
+| `05` | **Map the campus in 3D** | Build an interactive 3D map with each building divided by floor, for location tagging and building-level filtering. |
+| `06` | **Inform campus decisions** | Model a star-schema data warehouse that measures claim conversion and loss frequency by category and location. |
+
+---
+
+## E · Target Users or Beneficiaries
+
+`TARGET USERS OR BENEFICIARIES · 05 / 09`
+
+**Who benefits from CampusTrackr**
+
+| Tier | Group | Value |
+| :--- | :--- | :--- |
+| `PRIMARY` | **Students** (undergraduate and graduate) | Recover IDs, laptops, notes, calculators, and keys quickly through a clear and private process. |
+| `PRIMARY` | **Finders** (students and faculty) | A known, effortless way to report what they find without walking the campus looking for the owner or taking on liability. |
+| `PRIMARY` | **Security officers and desk custodians** | Digital records replace paper logbooks and cardboard boxes, and every claim arrives with documented proof. |
+| `SECONDARY` | **Administration and facilities** | Reports show where and when losses happen, to guide guard placement, lighting, and awareness drives. |
+| `SECONDARY` | **Visitors and parents** | Guests on campus for enrollment or events can search and claim without joining a student group chat. |
+| `FUTURE` | **Venue operators** | Malls, terminals, airports, hospitals, and event organizers that run their own lost and found desks. See [section H](#h--scalability-and-business-model). |
+
+---
+
+## F · Proposed Key Features or Functionalities
+
+`PROPOSED KEY FEATURES OR FUNCTIONALITIES · 06 / 09`
+
+**Key features**
+
+```
+┌─────────────────────────────┬─────────────────────────────┬─────────────────────────────┬─────────────────────────────┐
+│ REPORTING                01 │ SEARCH                   02 │ TRUST                    03 │ PRIVACY                  04 │
+│ Dual-mode reporting         │ Offline AI semantic search  │ Claim verification          │ Private in-app chat         │
+│ • "I lost something"        │ • Plain-language queries    │ • Details not in the photo  │ • Opens on approval         │
+│ • "I found something"       │ • Exact brands, room codes  │ • Receipts or proof photos  │ • No contacts exchanged     │
+│ • Photos, building, floor   │ • Works without signal      │ • Approve or reject         │ • Handover spot on campus   │
+├─────────────────────────────┴─────────────────────────────┼─────────────────────────────┼─────────────────────────────┤
+│ MAP                                                    05 │ ALERTS                   06 │ MANAGEMENT               07 │
+│ 3D campus map, divided by floor                           │ Notifications               │ Management dashboard        │
+│ • Every building a 3D block, split into floors   ▱ 5F     │ • In-app bell, unread count │ • Responses received        │
+│ • Tap to see items or tag a report               ▱ 4F     │ • Email on submit, approve, │ • Claims I submitted        │
+│ • Color shows loss hotspots                      ▰ 3F ◄   │   reject                    │ • My reports, live status   │
+├───────────────────────────────────────────────────────────┴─────────────────────────────┴─────────────────────────────┤
+│ DESK                                                                                                               08 │
+│ Security desk role · log surrendered items · check proof · release from a shared queue                                │
+└───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| # | Category | Feature | What it does | Where |
+| :--- | :--- | :--- | :--- | :--- |
+| `01` | `REPORTING` | **Dual-mode reporting** | One guided form for "I lost something" and "I found something": item, category, description, building and floor, time, and photos stored in secure cloud buckets. | `/report` |
+| `02` | `SEARCH` | **Offline AI semantic search** | Plain-language queries matched by meaning, plus exact keywords for brands, room codes, and serial numbers (hybrid scoring). On-device embeddings via WebAssembly or WebGPU; no per-search API cost. | `/browse` |
+| `03` | `TRUST` | **Claim verification** | Claimants state details not visible in the photo or upload receipts. The finder approves or rejects. Protects high-value electronics from false claims. | `/item/:id` |
+| `04` | `PRIVACY` | **Private in-app chat** | Opens automatically when a claim is approved, so both sides arrange the handover without sharing contacts. | `/chat` |
+| `05` | `MAP` | **3D campus map, divided by floor** | Every building is its own 3D block, split into floors. Tap one to see what was found there or to tag where a report happened. Color shows loss hotspots. | `/map` *(proposed)*, report form |
+| `06` | `ALERTS` | **Notifications** | In-app bell with unread counts, plus email (EmailJS) when a claim is submitted, approved, or rejected. | header |
+| `07` | `MANAGEMENT` | **Management dashboard** | Three tabs: responses received (claims on my reports), claims I submitted, and my reports with live status. | `/manage-dashboard` |
+| `08` | `DESK` | **Security desk role** | Desk staff log surrendered items, check proof, and release items from a shared queue. Part of the P0 pilot. | `/desk` *(proposed)* |
+
+---
+
+## G · Proposed Technologies or Tools
+
+`PROPOSED TECHNOLOGIES OR TOOLS · 07 / 09`
+
+**Technologies and tools**
+
+| `LAYER` | `TOOL` | `ROLE` |
+| :--- | :--- | :--- |
+| `FRONTEND` | **React 19 and Vite 7** | Fast single-page app with instant reloads during development. |
+| `STYLING` | **Tailwind CSS 4 and Headless UI** | Accessible, mobile-first components with light and dark themes. Tokens come from [`DESIGN.md`](DESIGN.md). |
+| `ICONS` | **Lucide React** | One consistent outline icon set. |
+| `ROUTING` | **React Router 7** | Page routes with sign-in guards on protected screens. |
+| `ON-DEVICE AI` | **Transformers.js with all-MiniLM-L6-v2** | Creates search embeddings in the browser through WebAssembly or WebGPU. |
+| `LOCAL STORAGE` | **IndexedDB (Dexie.js)** | Keeps the catalog and its vectors on the device for offline search. |
+| `3D MAP` | **MapLibre GL JS and GeoJSON** | Extrudes building footprints from OpenStreetMap into floors, with no paid map key. |
+| `BACKEND` | **Supabase (PostgreSQL)** | Database, sign-in, real-time chat, row-level security, and photo storage. |
+| `EMAIL` | **EmailJS** | Sends claim submitted, approved, and rejected emails. |
+| `TESTING` | **Playwright** | End-to-end checks of browsing, sign-in, and reporting. |
+| `DELIVERY` | **GitHub Actions and Vercel** | Builds and tests every change, then deploys the app. |
+
+Every tool is open source or has a free tier, so a single-campus pilot can run without license costs. Light and dark themes share one set of tokens: the light theme is the proposal's palette, and the dark theme comes from the proposal's navy Theme section ([Part II, section 2](#2-tokens-at-a-glance)).
+
+---
+
+## H · Scalability and Business Model
+
+`SCALABILITY AND BUSINESS MODEL · 08 / 09`
+
+**Start on one campus. Grow to every place people lose things.**
+
+Losing things is not a campus problem. It is a people problem. Wherever crowds move, from malls to bus terminals, airports, hospitals, and events, someone runs a lost and found desk with a logbook and a box. CampusTrackr starts on campus because a campus is the best place to prove the model.
+
+### H.1 · Why campus first
+
+| `01` Dense, daily crowds | `02` Verified users | `03` A new cohort every year | `04` No working system today |
+| :--- | :--- | :--- | :--- |
+| Thousands of people in a few buildings means many reports and fast feedback. | School email accounts give every user a real identity, which makes claims safer. | Freshmen arrive each school year, and orientation week is a built-in launch moment. | Facebook groups and desk boxes are the bar to beat. |
+
+### H.2 · Pilot site: BatStateU Alangilan
+
+The pilot covers the Alangilan campus in Batangas City. Its building footprints already exist in OpenStreetMap: 17 structures, five of them named. Each building is split into floors so a report can say exactly where an item was found. The other 12 structures, including a six-storey building, will be named with help from the campus before launch.
+
+| Building | Floors (from OSM) | Notes |
+| :--- | :---: | :--- |
+| CICS Building | 5 | College of Informatics and Computing Sciences |
+| Albert Einstein Building (CEAFA) | 5 | Height tagged as 20 m |
+| Student Service Center | 3 | Cashier, assessment, infirmary (1F); registrar (2F); CTI (3F) |
+| Ralph G. Recto Building (RGR) | 3 | |
+| Sparta Gymnasium | 1 | Basketball court |
+| 12 unnamed structures | 1 to 6 | To be named with help from the campus before launch |
+
+The interactive version runs inside the proposal HTML (section H.2) and in [`campus-map/`](campus-map/). Map details are in [section 13](#13-interactive-3d-campus-map).
+
+### H.3 · Expansion roadmap
+
+| Phase | Scope | Who pays | What the product adds |
+| :--- | :--- | :--- | :--- |
+| `P0 · NOW` **Alangilan pilot** | One campus, run with the security office and student council | Free pilot | Core app, 3D Alangilan map divided by floor, security desk role |
+| `P1` **BatStateU system** | The other campuses, such as Pablo Borbon, Lipa, Malvar, and Nasugbu | The university, one subscription for all campuses | Multi-campus accounts, per-campus maps, central admin view |
+| `P2` **Other universities** | State universities and colleges, and private schools | Each school, per campus | Self-service onboarding, school sign-in (SSO), map import from OpenStreetMap |
+| `P3` **Public venues** | Malls, bus and rail terminals, airports, hospitals, and events | Venue operators | Staff intake mode, storage shelf tracking, guest claims without a school account |
+
+### H.4 · Why it scales
+
+| `COST` | `DATA` | `MAPS` | `REACH` |
+| :--- | :--- | :--- | :--- |
+| **AI runs on the user's device.** No per-search cloud fees, so costs do not climb with every query. | **One platform, many sites.** Multi-tenant Supabase with row-level security keeps each organization's data separate ([section 19.1](#191-database-normalization-and-integrity)). | **Maps from open data.** OpenStreetMap footprints give a new site a starting map instead of a blank model. | **No app store.** A PWA installs from a link or QR poster and updates for everyone at once. |
+
+### H.5 · Business model
+
+**Finders and owners never pay. Institutions do.**
+
+CampusTrackr is business-to-business software as a service (SaaS). The people who lose and find things use it free, with no ads and no data sold. The organization that runs the lost and found desk pays, because CampusTrackr saves staff time, clears physical clutter, settles ownership disputes with proof, and shows where losses happen.
+
+| `REVENUE 01` | `REVENUE 02` | `REVENUE 03` |
+| :--- | :--- | :--- |
+| **Site subscription.** A yearly fee per campus or venue, tiered by size and features. | **Setup and mapping.** A one-time fee to import and check the site's buildings and floors and train desk staff. | **Enterprise add-ons.** Single sign-on, analytics reports from the data warehouse ([section 15.2](#152-analytical-star-schema-data-warehouse)), API access, and custom branding. |
+
+**Plans**
+
+| Plan | Includes | Price |
+| :--- | :--- | :--- |
+| **Pilot** | One launch campus · all core features · direct support from the team | Free |
+| **Campus** | One site · security desk roles · standard loss reports | Set after pilot |
+| **Multi-campus** | Several campuses, one admin · search across campuses · school sign-in (SSO) | Set after pilot |
+| **Venue** | Malls, terminals, hospitals · staff intake and shelf tracking · guest claims, service agreement | Set after pilot |
+
+### H.6 · Business model canvas
+
+| Block | Content |
+| :--- | :--- |
+| `KEY PARTNERS` | Campus security office, Office of Student Affairs, student council, OpenStreetMap community, Supabase and Vercel |
+| `KEY ACTIVITIES` | Building and running the platform, mapping sites, onboarding desk staff |
+| `KEY RESOURCES` | Offline AI search, 3D site maps, claim verification flow, the team |
+| `VALUE PROPOSITION` | For people: get lost things back safely, for free. For institutions: one digital lost and found desk, fewer disputes, and data on where losses happen |
+| `CUSTOMER RELATIONSHIPS` | Self-service for users. Onboarding and support for institutions |
+| `CHANNELS` | Orientation week, student council pages, QR posters at desks and gates, school-to-school referrals |
+| `CUSTOMER SEGMENTS` | Payers: universities first, then venues. Users: students, staff, and visitors |
+| `COST STRUCTURE` | Hosting and database, email, development, and onboarding time. AI search adds no cloud cost |
+| `REVENUE STREAMS` | Site subscriptions, setup and mapping fees, enterprise add-ons |
+
+### H.7 · What the pilot will measure
+
+No results exist yet. These are the metrics the pilot will collect:
+
+| `01` Return rate | `02` Time to return | `03` Claim quality | `04` Adoption |
+| :--- | :--- | :--- | :--- |
+| Share of found-item reports that end with the item returned. | Time from the first report to the handover. | Approved versus rejected claims, and disputes raised. | Weekly active users and items logged by desk staff. |
+
+### H.8 · Risks and how we handle them
+
+| Risk | Mitigation |
+| :--- | :--- |
+| **Cold start:** few reports, few matches | Security desks log every surrendered item from day one, and the launch happens during orientation week. |
+| **False claims** | Evidence-based verification. The finder or the desk approves each claim before release. |
+| **Personal data** (Data Privacy Act of 2012, RA 10173) | Collect only what is needed, never show contact details publicly, ask for consent at sign-up, and delete resolved reports after a set period. |
+| **Desk staff adoption** | A short intake form built for desk staff, and QR posters that send finders to the right desk. |
+
+---
+
+## ★ · Alignment with the Theme
+
+`ALIGNMENT WITH THE THEME · BUILD THE WAY FORWARD · 09 / 09`
+
+**Every lost thing deserves a way back.**
+
+Building the way forward starts with the way back: a clear, safe path from the person who finds an item to the person who lost it.
+
+| `THE WAY BACK` | `BUILT FOR REAL CONDITIONS` | `THE WAY FORWARD` |
+| :--- | :--- | :--- |
+| **Returned by proof, not luck.** Items reach their owners through verified claims and private chat instead of public posts and guesswork. | **Works where students are.** Offline search, a map divided by building and floor, and no exposed contact details. | **From one campus outward.** A model proven at Alangilan that grows to the BatStateU system, other schools, and public venues. |
+
+**CampusTrackr turns the worst minute of someone's day into *a clear path home* for what they lost.**
+
+<sub>CampusTrackr by git inet · CS Bootcamp 2026 Pre-Bootcamp Project Proposal · Map data © OpenStreetMap contributors (ODbL), retrieved October 2026</sub>
+
+---
+
+# Part II · UI/UX Design
+
+The app keeps the proposal's look and feel. [`DESIGN.md`](DESIGN.md) holds the normative tokens and component specs; this part explains how they apply to each screen. Items marked *(proposed)* extend the proposal into screens it did not draw.
+
+## 1. Design Concept: The Way Back
+
+The North Star comes from the Theme section: **every lost thing deserves a way back.** The interface draws that path.
+
+- **Paper and navy ink.** The calm materials of a lost and found desk: white paper, navy text, ruled tables, mono stamps.
+- **One orange meaning.** Found-tag orange means *found, picked, or now*: a found item, the chosen floor, the current step, an unread message. It is never a plain button color.
+- **Dashed means still on the way.** A dashed line is an open path (an unresolved report, an empty dropzone, a future phase). Solid means done.
+- **Numbers everywhere.** Tickets (`A`, `02 / 09`), step counters (`Report · 03 / 04`), floor names (`3F`). They keep a stressed user oriented.
+- **Calm under stress.** People open this app at the worst minute of their day. Plain words, big targets, one clear next step per screen.
+
+## 2. Tokens at a Glance
+
+| Role | Light | Dark *(proposed)* | Use | Contrast |
+| :--- | :--- | :--- | :--- | :--- |
+| `page` | `#FFFFFF` | `#0F1B2D` | Background | |
+| `tint` | `#F1F4F8` | `#1A2940` | Solid cards, hover, incoming bubbles | |
+| `tint-2` | `#E3E9F1` | `#22324A` | Thumbnails, deeper fills | |
+| `ink` | `#0F1B2D` | `#FFFFFF` | Headings, control edges, primary buttons | 17.3:1 both |
+| `text` | `#2A3647` | `#C9D3E0` | Body copy | 12.2:1 / 11.4:1 |
+| `muted` | `#5B6879` | `#AAB6C6` | Secondary text, captions, table heads | 5.7:1 / 8.4:1 |
+| `line` | `#D3DAE4` | `#33445E` | Decorative rules only | n/a |
+| `accent` | `#FF5B1F` | `#FF5B1F` | Found, picked, now; focus ring | 3.1:1 on white (large/fills only); 5.6:1 on navy |
+| `accent-ink` | `#B93A0B` | `#FF7A45` | Small orange text | 5.7:1 / 6.7:1 |
+| `danger` *(proposed)* | `#C0262D` | `#FF8A80` | Form errors only, with icon and text | 5.9:1 / 7.6:1 |
+
+**Type:** Archivo (variable, wide and heavy for headings) and IBM Plex Mono 500 (uppercase labels, counters, stamps). **Shape:** 9px buttons, 14px cards, 22px modals, pills for links and badges. **Depth:** none; tint layers and ink rules only.
+
+## 3. From Proposal to App: Signature Motifs
+
+| Proposal motif | Where it lives in the app |
+| :--- | :--- |
+| **Found tag** (orange luggage tag with a string, cover) | Item details header (Category, Where, When, Status), the report review step, a small status tag on every item card. |
+| **Ticket** (orange letter block + ink strip with counter) | Kicker above every page title: `Browse · 128 ITEMS`, `Report · 02 / 04`, `Claim · ITEM 0042`. |
+| **Dashed step line** (Report → Match → Claim, last step orange) | The **Return Path** tracker on item, claim and chat screens: Reported → Claimed → Approved → Returned. |
+| **Skewed floor slabs** (feature 05, map panel) | Floor picker in the report form and on the map; floor filter in Browse. |
+| **Pill contents links** (cover) | Filter chips in Browse; quick links on Home. |
+| **Search demo** (water bottle → vacuum tumbler) | Browse results show a "match reason" chip: `SAME MEANING`, `EXACT WORD`, `SAME BUILDING`. |
+| **Problems list** (index, title, impact chip) | Dashboard claim rows: index, item, proof summary, status chip. |
+| **Dot field** (cursor gravity behind the page) | Home hero only, with a fine pointer. Off on touch, off with reduced motion, sleeps when still. |
+| **Isometric campus** (cover figure) | Home hero and empty states ("Nothing found on this floor yet"). |
+| **Dark Theme section** | The dark theme palette, and inverse blocks such as "The need" and toasts. |
+
+## 4. Screens
+
+Each screen has one `h1` (Page Title), a ticket kicker, and one primary ink button. Layout is mobile first; the desktop notes say what changes at 1000px and up.
+
+### 4.1 Home · `/home`
+
+- **Purpose:** explain the app in ten seconds and send people to the right action.
+- **Layout:** the proposal cover. Mono top rule (`BATSTATEU ALANGILAN · CAMPUSTRACKR`), the wordmark Campus**Trackr**, the pitch with the highlighter mark, two actions: **I lost something** (primary) and **I found something** (secondary). Isometric campus figure beside the pitch on desktop, below it on mobile. Then the three steps with the dashed line, the search example, and the four pillars.
+- **Live numbers:** show real counts only (items returned this term). Hide the line when the count is zero. Never show placeholder statistics.
+
+### 4.2 Browse · `/` and `/browse`
+
+- **Purpose:** find my item, fast, even offline.
+- **Layout:** ticket `BROWSE · {n} ITEMS`, the search field (full width, 16px radius, ink edge), then filter chips: Lost / Found, category, building, floor. Results as item cards in a 1 / 2 / 3-column grid, each with a status tag, building and floor in mono, relative time, and a match reason chip when a search is active. Pagination shows `01 / 12` in tabular mono.
+- **States:** skeleton cards while loading; an empty state with a next step; an offline banner when searching saved items.
+
+### 4.3 Item details · `/item/:id`
+
+- **Purpose:** decide "is this mine?" and act.
+- **Layout:** ticket `FOUND · CICS · 3F`, page title (item name), photo (4:3, inside outline), the **found tag** with Category, Where, When, Status. Then the **Return Path** and the description. On desktop the photo and tag sit side by side (7fr / 5fr).
+- **Actions:** **Claim this item** (primary) for signed-in visitors; **Sign in to claim** for guests; **View claims** for the reporter. A small map shows the building with the floor in orange *(proposed)*.
+- **Privacy:** no name, email or phone of the reporter is ever shown. "Reported by a verified student" is the most this page says.
+
+### 4.4 Report wizard · `/report` (protected)
+
+Four steps, one per screen on mobile, with the ticket counting `REPORT · 01 / 04`:
+
+1. **Type:** two large cards, **I lost something** / **I found something**.
+2. **What:** item name, category chips, description ("Color, brand, stickers, marks"), photos in the dashed dropzone (turns solid when filled). For found items, a reminder: *"Leave out one detail only the owner would know. You'll use it to check claims."*
+3. **Where and when:** pick a building from a list or the map, then a floor with the floor picker; date and time with sensible defaults ("Today, around now").
+4. **Review:** the report shown as a found tag. **Submit report** (primary).
+
+After submit: a toast, the new item's page, and a **Possible matches** panel when the keyword or semantic engine finds candidates. Entered values persist when going back (WCAG 3.3.7) and as an offline draft.
+
+### 4.5 Claim modal · on `/item/:id` (protected)
+
+- **Fields:** "Describe something not visible in the photo" (required textarea, e.g. a scratch, a sticker on the back, the lock screen), optional proof photo or receipt.
+- **Privacy note:** *"The finder sees your proof. Your contact details stay hidden."*
+- **After submit:** the Return Path moves to **Claimed**, and a toast confirms that the finder was notified.
+- Focus is trapped while open; Escape or **Cancel** returns focus to **Claim this item**.
+
+### 4.6 Management dashboard · `/manage-dashboard` (protected)
+
+- **Tabs:** segmented control with a sliding pill: **Responses received**, **My claims**, **My reports**, each with a tabular count.
+- **Claim rows:** index `01`, item thumbnail and name, proof text and proof photo, status chip, then **Approve claim** (primary) or **Reject** (secondary; asks for an optional reason that goes in the email).
+- **My reports:** each row shows its Return Path in compact form and a **Mark as returned** action once a chat exists.
+
+### 4.7 Chat · `/chat` (protected)
+
+- **Layout:** conversation list (item name, small status tag, last message, time) and the thread. On mobile, list and thread are separate screens that slide side by side.
+- **Thread header:** item name, compact Return Path, **Mark as returned** (finder only).
+- **Handover helpers** *(proposed)*: suggested meeting points as chips (Library guard desk, CICS lobby, Student Service Center).
+- **Bubbles:** own in ink, other in tint; timestamps in muted mono. New messages are announced through a polite `role="log"` region.
+
+### 4.8 Sign in and register · `/auth`
+
+- Tabs **Sign in** / **Create account**. School email preferred. Password managers and paste allowed (WCAG 3.3.8).
+- Registration includes a consent checkbox that links to the privacy notice (RA 10173). Errors are specific: *"That email already has an account. Sign in instead?"*
+
+### 4.9 Account · `/account` (protected)
+
+- Profile card with avatar upload (photo outline applies), activity stats in tabular numbers (reports filed, items returned, claims made), and a theme setting *(proposed: System / Light / Dark)*.
+
+### 4.10 Forgot and reset password · `/forgot-password`, `/reset-password`
+
+- One field per screen, ticket `ACCOUNT · RESET`, a clear success message that does not reveal whether an email has an account.
+
+### 4.11 Campus map · `/map` *(proposed route)*
+
+- The proposal's H.2 map as a full screen. A panel (left on desktop, bottom sheet on mobile) lists buildings with floor pips; picking one shows its name, floors and the floor picker, then **View items here** and **Report here**.
+- Picking floor N hides the floors above it. Building color tints by active reports (hotspot), and the panel states the count in words.
+- Keyboard and screen-reader users use the building list; the map canvas is a supplement, not the only path.
+
+### 4.12 Security desk queue · `/desk` *(proposed, desk role)*
+
+- **Intake:** a short form for surrendered items (photo, category, building, floor, shelf or box number).
+- **Queue:** a table with mono headers (`ITEM`, `WHERE`, `SHELF`, `CLAIMS`, `STATUS`), filters by status, and a release step that shows the proof and records who released the item.
+
+### 4.13 Header and notifications
+
+- Header: small wordmark, nav, bell with an orange unread badge (tabular count, hidden at zero), account menu. Under 680px, a bottom bar with Browse, Map, Report, Claims, Chat (44px targets, labels under icons).
+- Bell dropdown: newest first, unread rows marked with a 3px orange left bar and the word "New".
+
+## 5. Flows and States
+
+### 5.1 Item status
+
+```mermaid
+stateDiagram-v2
+    [*] --> active: report filed
+    active --> pending_claim: claim submitted
+    pending_claim --> active: claim rejected
+    pending_claim --> resolved: claim approved and handover done
+    active --> archived: unresolved after the term limit (proposed)
+    resolved --> [*]
+    archived --> [*]
+```
+
+### 5.2 Claim status
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: proof submitted
+    pending --> approved: finder or desk approves
+    pending --> rejected: finder or desk rejects
+    approved --> [*]: chat opens
+    rejected --> [*]: claimant notified
+```
+
+### 5.3 Return Path labels
+
+| Step | Shown when | Database state |
+| :--- | :--- | :--- |
+| `1` Reported | The report exists | `items.status = active` |
+| `2` Claimed | A claim is waiting | `claims.status = pending` |
+| `3` Approved | Proof accepted, chat open | `claims.status = approved` |
+| `4` Returned | Handover confirmed (orange) | `items.status = resolved` |
+
+### 5.4 Report wizard
+
+```mermaid
+flowchart LR
+    T["01 Type<br/>Lost or Found"] --> W["02 What<br/>name, category, photos"]
+    W --> L["03 Where and when<br/>building, floor, time"]
+    L --> R["04 Review<br/>found tag preview"]
+    R -->|Submit report| S["Item page<br/>plus possible matches"]
+    R -.->|Back keeps values| L
+```
+
+## 6. Motion
+
+Slow to arrive, quick to leave, and never the only signal. Durations follow the transitions.dev scale; the house curve is the proposal's `--ease: cubic-bezier(.22,.8,.24,1)`.
+
+| Interaction | Duration | Easing | Detail |
+| :--- | :--- | :--- | :--- |
+| Button press | instant | n/a | `scale(0.96)` on `:active`, transform only |
+| Hover fills, chip and link states | 150ms | `--ease` | color and border-color only |
+| Tabs pill slide | 250ms | `--ease` | transform and width |
+| Modal open / close | 250ms / 150ms | `--ease` | scale 0.96 ↔ 1 with fade |
+| Toast in / out | 400ms / 350ms | `--ease` | rise 8px with fade |
+| Badge appear | 500ms | `cubic-bezier(0.34, 1.36, 0.64, 1)` | small pop when the count goes from 0 |
+| List ↔ thread (mobile chat) | 250ms | `--ease` | side-by-side slide, 8px |
+| Skeleton pulse | loop | linear | replaced by content with a 400ms cross-fade |
+| Section reveal (Home only) | 800ms | `--ease` | rise 16px with fade, once |
+| Map fly to building | 900ms | MapLibre default | 0ms under reduced motion |
+| Dot field (Home only) | rAF | spring | eases in about 0.6s and out about 0.9s, sleeps when still |
+
+Work screens (Browse, Report, Dashboard, Chat) get no scroll reveals. Under `prefers-reduced-motion: reduce`, reveals, the dot field, the caret blink and map flights are off, and every final state shows at once.
+
+## 7. Accessibility
+
+Target: WCAG 2.2 AA on every screen, both themes.
+
+| Area | Rule |
+| :--- | :--- |
+| **Contrast** | Text pairs in [section 2](#2-tokens-at-a-glance) are 4.5:1 or more. Found-tag orange on white is used only for fills and large type. Control edges are ink (3:1 or more). |
+| **Focus** | Visible on every control: 2px orange outline, 3px offset. Focus order follows reading order. |
+| **Target size** | 24×24px minimum (2.5.8); 44×44px on touch, including floor buttons and the bottom bar. |
+| **Keyboard** | Every action works without a pointer. The map has a building list and floor buttons as its keyboard path; Escape clears the selection. Modals trap focus and return it to the trigger. |
+| **Dragging** | Map rotate and tilt have button alternatives (navigation control); dropzones also open a file picker (2.5.7). |
+| **Color alone** | Status is always written: "Found", "Lost", "3rd floor", "Approved". Return Path steps carry labels. |
+| **Live regions** | Toasts and notifications: polite. Chat: `role="log"`. Form errors: summary at the top plus `aria-describedby` on each field. |
+| **Forms** | Labels above fields, helper text below, specific error text, values kept on error (3.3.1, 3.3.3, 3.3.7). Paste and password managers allowed (3.3.8). |
+| **Images** | Item photos use the item name and description as alt text; proof photos say "Proof photo from the claimant". Decorative figures are `aria-hidden`. |
+| **Reflow and zoom** | No horizontal scroll at 320px; usable at 200% text zoom. |
+| **Language** | `lang="en"` (locale `en_PH`); a Filipino copy pass is an open item. |
+
+## 8. UX Writing
+
+Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No exclamation marks. Talk to the user as "you".
+
+| Moment | Copy |
+| :--- | :--- |
+| Primary actions | **I lost something** · **I found something** · **Claim this item** · **Approve claim** · **Reject** · **Mark as returned** · **View items here** · **Report here** |
+| Search placeholder | "Describe it: color, brand, where you last had it" |
+| Empty search | "Nothing matches yet. Try other words, or report it lost so the finder can find you." |
+| Empty floor (map) | "Nothing found on the 3rd floor yet." |
+| Claim privacy note | "The finder sees your proof. Your contact details stay hidden." |
+| Claim sent | "Claim sent. We'll tell you when the finder replies." |
+| Approved | "Claim approved. A private chat is open to plan the handover." |
+| Returned | "Returned. This report is now closed." |
+| Offline | "Offline. Searching items saved on this phone, last updated 9:42 AM." |
+| Field error | "Add a detail that isn't in the photo, like a mark or a sticker." |
+| Pricing | "Set after pilot" (never invent prices, counts or testimonials) |
+
+## 9. Offline, Empty, Error and Privacy States
+
+- **Offline:** an ink banner under the header (`OFFLINE` stamp plus plain text). Search runs on saved items and vectors. New reports save as drafts and send when the connection returns, with a toast when they do.
+- **Loading:** skeleton cards in deep tint; never a full-screen spinner on Browse.
+- **Empty:** the isometric campus or a single tag illustration, one sentence, one next step.
+- **Errors:** say what happened and what to do next, keep the user's input, and offer **Try again**.
+- **Privacy in the UI:** contact details are never shown in public views, item cards or chat headers. Proof text and proof photos are visible only to the finder and desk staff. Chat opens only after approval. Resolved reports are removed after a set period (open item: length of that period).
+
+---
+
+# Part III · System Documentation
+
+## 10. System Architecture
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│                          PRESENTATION LAYER                            │
+│  React 19  │  Vite 7  │  Tailwind CSS 4  │  Headless UI  │  Lucide     │
+│  React Router v7  │  React Hot Toast  │  Vercel Web Analytics          │
+└──────────────────────────────────┬─────────────────────────────────────┘
+                                   │
+┌──────────────────────────────────▼─────────────────────────────────────┐
+│                       CLIENT LOGIC & AI RUNTIME                        │
+│  UserProfileContext  │  findKeywordMatches (Lexical Engine)            │
+│  Transformers.js (On-Device Embeddings)  │  IndexedDB Cache Storage    │
+└──────────────────────────────────┬─────────────────────────────────────┘
+                                   │
+                  ┌────────────────┴────────────────┐
+                  ▼                                 ▼
+┌───────────────────────────────────┐    ┌───────────────────────────────┐
+│       SUPABASE BaaS PLATFORM      │    │     EXTERNAL COMMUNICATIONS   │
+│ • PostgreSQL (Relational DB)      │    │ • EmailJS Transactional API   │
+│ • Supabase Auth (JWT & Sessions)  │    │   - Claim Submitted Notice    │
+│ • Supabase Storage (S3-compatible)│    │   - Claim Approved Notice     │
+│ • Supabase Realtime (WebSockets)  │    │   - Claim Rejected (proposed) │
+└───────────────────────────────────┘    └───────────────────────────────┘
+```
+
+---
+
+## 11. Operational Lifecycle
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Finder as Student A (Finder)
+    actor Loser as Student B (Owner)
+    participant UI as CampusTrackr Web App
+    participant DB as Supabase PostgreSQL
+    participant Storage as Supabase Storage
+    participant Email as EmailJS Service
+
+    Finder->>UI: Reports Found Item (Photo + Description + Building + Floor)
+    UI->>Storage: Uploads item image to /item-photos/{userId}/
+    UI->>DB: Inserts row into "items" table (status: active)
+    UI->>UI: Runs keyword matching against existing "lost" reports
+
+    Loser->>UI: Browses catalog or searches for lost item
+    Loser->>UI: Clicks "Claim this item", submits proof details & photo
+    UI->>DB: Inserts claim into "claims" table (status: pending)
+    UI->>DB: Inserts alert into "notifications" table
+    UI->>Email: Triggers "Claim Submitted" email to Finder
+
+    Finder->>UI: Opens /manage-dashboard -> "Responses received"
+    Finder->>UI: Checks the proof and clicks "Approve claim"
+    UI->>DB: Updates claim status to "approved"
+    UI->>DB: Creates record in "conversations" linking both users
+    UI->>Email: Triggers "Claim Approved" email to Owner
+
+    Finder->>UI: Opens /chat to agree on a handover point
+    Loser->>UI: Responds in /chat (real-time messaging)
+    Note over Finder,Loser: Physical handover completed on campus
+    Finder->>UI: Marks item as "Returned"
+    UI->>DB: Updates item status to "resolved" (hidden from active Browse)
+```
+
+---
+
+## 12. On-Device AI Semantic Search
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                     HYBRID SEARCH PIPELINE (ON THE DEVICE)                       │
+│                                                                                  │
+│   User input: "Lost black hydro flask with sticker near Library 2nd floor"       │
+│                                      │                                           │
+│                 ┌────────────────────┴────────────────────┐                      │
+│                 ▼                                         ▼                      │
+│        [LEXICAL BM25 MATCHER]                    [DENSE SEMANTIC AI]             │
+│    Tokenize, stem, stopwords               Transformers.js (all-MiniLM-L6-v2)    │
+│    Exact names, room codes, serials        384-dimensional query embedding       │
+│                 │                                         │                      │
+│                 └────────────────────┬────────────────────┘                      │
+│                                      ▼                                           │
+│                    [RECIPROCAL RANK FUSION (RRF)]                                │
+│                    Weighted hybrid ranking                                       │
+│                                      │                                           │
+│                                      ▼                                           │
+│                 [LOCAL INDEXEDDB / CACHE STORAGE LAYER]                          │
+│                 • Results computed on the device, no network round trip          │
+│                 • Works offline once model and catalog are cached                │
+│                 • No external AI API, so no per-search cost                      │
+│                 • Speed to be measured in the pilot                              │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Why on-device semantic search?** Keyword matching fails when people describe the same thing in different words: a search for *"water bottle"* misses an item reported as *"vacuum tumbler"*. And campuses have dead zones where cloud APIs cannot be reached.
+
+Running an embedding model in the browser with **Transformers.js** (WebAssembly or WebGPU) and comparing it against vectors cached in **IndexedDB** gives three things:
+
+1. **Natural language.** People describe items the way they think of them: color, brand, marks, location.
+2. **Privacy and no network wait.** The query is processed on the user's device; nothing is sent to a third-party AI provider.
+3. **Offline use.** The PWA service worker caches the model weights and catalog vectors, so search keeps working without a connection.
+
+The match reason shown in the UI ([section 3](#3-from-proposal-to-app-signature-motifs)) comes from this pipeline: a high semantic score with no shared tokens shows `SAME MEANING`; a BM25 hit on a token shows `EXACT WORD`.
+
+---
+
+## 13. Interactive 3D Campus Map
+
+```
+                  ┌──────────────────────┐
+                 /                      /│
+                /   CICS BUILDING      / │  ◄── Extruded 3D footprint, split into floors
+               /   (5 active items)   /  │
+              ├──────────────────────┤   │
+              │                      │   │
+              │   [View items here]  │   │  ◄── Building panel
+              │   [Report here]      │  /
+              └──────────────────────┘ /
+               ────────────────────────
+                  Campus base map
+```
+
+**Capabilities**
+
+1. **Building extrusion.** Buildings are raised 3D shapes drawn by **MapLibre GL JS** from GeoJSON footprint polygons.
+2. **Building-level filtering.** Picking a building shows only the items reported there.
+3. **One-tap location tagging.** In the report form, users pick the building and floor on the map, which sets standard location IDs.
+4. **Hotspot coloring.** Buildings shift color with their number of active reports, showing where losses happen most. The count is also written in the panel.
+5. **Floor division.** Each building is split into stacked floor slabs, so a report is tagged as *(site, building, floor)*, for example *CICS Building, 3rd floor*. Picking a floor hides the floors above it so lower floors stay reachable.
+
+**Pilot map data (BatStateU Alangilan)**
+
+- **In the proposal:** the same map runs offline inside [`CampusTrackr_Proposal.html`](CampusTrackr_Proposal.html), section H.2 (library and data inlined).
+- **Prototype:** [`campus-map/index.html`](campus-map/index.html) with [`campus-map/batstateu-alangilan.geojson`](campus-map/batstateu-alangilan.geojson). Serve the folder over HTTP (for example `python -m http.server 8000 -d campus-map`), because browsers block `fetch` on `file://`.
+- **Source:** OpenStreetMap campus boundary (way `489736729`) and the 17 building footprints inside it. Data © OpenStreetMap contributors, ODbL; attribution must stay visible on every map.
+- **Heights:** the OSM `height` tag when present, otherwise `building:levels × 3.5 m`; buildings with no level count are drawn as one floor. Heights are approximate.
+- **Unnamed buildings:** carry a visible placeholder name (`Building NN (name needed)`) and `name_verified: false` until the campus confirms them.
+- **Refresh query (Overpass):**
+  ```
+  [out:json];way(489736729)->.c;.c out geom;
+  .c map_to_area->.a;way["building"](area.a);out geom tags;
+  ```
+
+---
+
+## 14. Application Routing and Page Index
+
+All routes are declared in `frontend/src/App.jsx` using React Router v7. UX notes for each screen are in [section 4](#4-screens).
+
+| Route Path | View Component | Route Guard | Purpose |
+| :--- | :--- | :--- | :--- |
+| `/` | `Browse.jsx` | Public | Default root path; public searchable directory of all active items. |
+| `/browse` | `Browse.jsx` | Public | Paginated item directory with category filters, search, and claim triggers. |
+| `/home` | `Home.jsx` | Public | Landing page explaining the report, match, claim and return flow. |
+| `/item/:id` | `ItemDetails.jsx` | Public (claiming requires sign-in) | Item photos, description, location, Return Path and claim modal trigger. |
+| `/auth` | `Auth.jsx` | Public | Sign in and registration via Supabase Auth. |
+| `/forgot-password` | `ForgotPage.jsx` | Public | Starts an email password recovery request. |
+| `/reset-password` | `ResetPassword.jsx` | Public (via token link) | Sets a new password after a recovery link. |
+| `/report` | `Report.jsx` | **Protected** | Four-step report wizard ("I lost something" / "I found something"). |
+| `/account` | `AccountDetail.jsx` | **Protected** | Profile, avatar, activity statistics, theme setting. |
+| `/manage-dashboard` | `ManageDashboard.jsx` | **Protected** | Three tabs for incoming claims, submitted claims, and filed reports. |
+| `/chat` | `ChatPage.jsx` | **Protected** | Real-time messaging between finders and approved claimants. |
+| `/map` *(proposed)* | `CampusMap.jsx` | Public | Full-screen 3D campus map with building list and floor picker. |
+| `/desk` *(proposed)* | `DeskQueue.jsx` | **Protected (desk role)** | Intake and release queue for security desk staff. |
+
+---
+
+## 15. Database Schema and Data Modeling
+
+### 15.1 Operational database schema (Supabase / PostgreSQL)
+
+```mermaid
+erDiagram
+    PROFILES ||--o{ ITEMS : "reports"
+    PROFILES ||--o{ CLAIMS : "submits"
+    ITEMS ||--o{ CLAIMS : "receives"
+    PROFILES ||--o{ NOTIFICATIONS : "receives"
+    ITEMS ||--o{ NOTIFICATIONS : "referenced_in"
+    CLAIMS ||--o{ NOTIFICATIONS : "referenced_in"
+    ITEMS ||--o{ CONVERSATIONS : "context_for"
+    CLAIMS ||--o{ CONVERSATIONS : "origin_of"
+    CONVERSATIONS ||--o{ MESSAGES : "contains"
+    PROFILES ||--o{ MESSAGES : "authors"
+
+    PROFILES {
+        uuid id PK
+        text email
+        text full_name
+        text profilephoto_url
+        text avatar_url
+        timestamptz created_at
+    }
+
+    ITEMS {
+        uuid id PK
+        uuid user_id FK
+        text report_type
+        text item_name
+        text category
+        text description
+        text location
+        text photo_url
+        text status
+        text contact_name
+        text email_address
+        text user_email
+        timestamptz created_at
+    }
+
+    CLAIMS {
+        uuid id PK
+        uuid item_id FK
+        uuid claimer_id FK
+        text claimer_name
+        text claimer_email
+        text proof_text
+        text proof_photo_url
+        text status
+        timestamp created_at
+    }
+
+    NOTIFICATIONS {
+        uuid id PK
+        uuid user_id FK
+        uuid item_id FK
+        uuid claim_id FK
+        text type
+        text title
+        text message
+        boolean is_read
+        timestamptz created_at
+    }
+
+    CONVERSATIONS {
+        uuid id PK
+        uuid item_id FK
+        uuid claim_id FK
+        uuid user1_id FK
+        uuid user2_id FK
+        text last_message
+        timestamp last_message_at
+        timestamp created_at
+    }
+
+    MESSAGES {
+        uuid id PK
+        uuid conversation_id FK
+        uuid sender_id FK
+        text message_text
+        boolean is_read
+        timestamp created_at
+    }
+```
+
+> **Privacy note.** `items.contact_name`, `items.email_address`, `items.user_email`, `claims.claimer_name` and `claims.claimer_email` exist in the current schema but must never be rendered in public views. [Section 19.1](#191-database-normalization-and-integrity) removes them.
+
+### 15.2 Analytical star schema (data warehouse)
+
+```mermaid
+erDiagram
+    FACT_ITEM_ACTIVITY }o--|| DIM_DATE : date_key
+    FACT_ITEM_ACTIVITY }o--|| DIM_ITEM : item_key
+    FACT_ITEM_ACTIVITY }o--|| DIM_USER : user_key
+    FACT_ITEM_ACTIVITY }o--|| DIM_LOCATION : location_key
+    FACT_ITEM_ACTIVITY }o--|| DIM_CATEGORY : category_key
+    FACT_ITEM_ACTIVITY }o--|| DIM_REPORT_TYPE : report_type_key
+    FACT_ITEM_ACTIVITY }o--|| DIM_CLAIM_STATUS : claim_status_key
+
+    FACT_ITEM_ACTIVITY {
+        int fact_id PK
+        int date_key FK
+        int item_key FK
+        int user_key FK
+        int location_key FK
+        int category_key FK
+        int report_type_key FK
+        int claim_status_key FK
+        int report_count
+        int claim_count
+        int approved_count
+        int resolved_count
+    }
+
+    DIM_DATE {
+        int date_key PK
+        int day
+        int month
+        int quarter
+        int year
+        string weekday
+    }
+
+    DIM_LOCATION {
+        int location_key PK
+        string location_name
+        string building_zone
+    }
+
+    DIM_CATEGORY {
+        int category_key PK
+        string category_name
+    }
+```
+
+---
+
+## 16. Codebase Directory Organization
+
+```
+CampusTrackr/
+├── .github/
+│   ├── copilot/                  # Specialized AI persona prompts (Frontend, UI, UX, Backend, Sprint)
+│   │   ├── AGENTS_GUIDE.md       # Copilot subagent interaction manual
+│   │   └── copilot-instructions.md # Repository context for AI pair programming
+│   └── workflows/
+│       └── ci.yml                # GitHub Actions build & Playwright smoke test runner
+├── frontend/                     # Primary client application
+│   ├── index.html                # Single-page application root entrypoint
+│   ├── package.json              # Client scripts, dependencies, build definitions
+│   ├── postcss.config.js         # PostCSS configuration for Tailwind CSS 4
+│   ├── tailwind.config.js        # Tailwind theme extensions and content boundaries
+│   ├── vite.config.js            # Vite config with path aliases (@components, @pages, @utils)
+│   ├── utils/                    # Data service layer and external API adapters
+│   │   ├── supabase.js           # Supabase client initialization via Vite environment variables
+│   │   ├── storage.js            # Object storage operations (uploadPhoto, deletePhoto, base64ToFile)
+│   │   ├── notification.js       # In-app notifications insert & query helper
+│   │   ├── emailService.js       # EmailJS client for claim submitted & approved notifications
+│   │   ├── findKeywordMatches.js # Stopword extraction & keyword overlap similarity engine
+│   │   ├── LocalStorage.jsx      # Item query abstraction layer over Supabase
+│   │   └── visit.js              # Session tracking utility
+│   └── src/
+│       ├── main.jsx              # Application bootstrap & DOM mounting
+│       ├── App.jsx               # Router declaration, route guards, analytics provider
+│       ├── index.css             # Tailwind 4 theme: DESIGN.md tokens as CSS variables, light + dark
+│       ├── pages/                # Top-level screens
+│       │   ├── Home.jsx          # Public landing page with the step-by-step explainer
+│       │   ├── Browse.jsx        # Searchable, filterable catalog of active items
+│       │   ├── ItemDetails.jsx   # Single item view & claim submission
+│       │   ├── Report.jsx        # Report wizard
+│       │   ├── Auth.jsx          # Sign in / register
+│       │   ├── ManageDashboard.jsx # Three-tab dashboard for claims & reports
+│       │   ├── ChatPage.jsx      # Real-time messaging
+│       │   ├── AccountDetail.jsx # Profile & picture upload
+│       │   ├── ForgotPage.jsx    # Password recovery request
+│       │   ├── ResetPassword.jsx # New password form
+│       │   ├── CampusMap.jsx     # (proposed) full-screen 3D campus map
+│       │   └── DeskQueue.jsx     # (proposed) security desk intake & release
+│       └── components/
+│           ├── account/          # UserProfileCard, ItemsList, ItemCard, EmptyState
+│           ├── auth/             # AuthHeader, AuthTabSwitcher, FormField, SubmitButton
+│           ├── browse/           # ItemsGrid, ItemsCard, ClaimModal, Search&Filters, Pagination
+│           ├── common/           # Header, Footer, ProtectedRoute, NotificationBell, PossibleMatches
+│           ├── dashboard/        # ResponsesReceived, MyReportsTab, MySubmissionsTab, ClaimCard
+│           ├── home/             # StepCard, ReportCard, StepCardDescription
+│           ├── item-details/     # ItemHeader, ItemPhoto, ItemDetailsInfo, ItemActions
+│           ├── report/           # ReportType, ItemDetailsForm, AddPhoto, ContactInformation
+│           └── ui/               # (proposed) Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker,
+│                                 #            MatchReason, OfflineBanner, DotField
+├── tests/
+│   ├── smoke.spec.js             # Playwright: browse, sign in, report submission
+│   └── assets/                   # Test image fixtures (test-photo.png)
+├── package.json                  # Root project orchestrator
+├── vercel.json                   # Vercel SPA rewrite (all paths -> /index.html)
+└── README.md                     # Quickstart & environment variable setup
+```
+
+---
+
+## 17. Development Setup
+
+### 17.1 Environment configuration (`.env`)
+
+```bash
+# ---------------------------------------------------------
+# Supabase Configuration (Required)
+# ---------------------------------------------------------
+VITE_SUPABASE_URL=https://your-project.supabase.co
+VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+
+# ---------------------------------------------------------
+# EmailJS Configuration (Required for Email Alerts)
+# ---------------------------------------------------------
+VITE_EMAILJS_SERVICE_ID=your_emailjs_service_id
+VITE_EMAILJS_PUBLIC_KEY=your_emailjs_public_key
+VITE_EMAILJS_TEMPLATE_CLAIM_SUBMITTED=template_claim_submitted
+VITE_EMAILJS_TEMPLATE_CLAIM_APPROVED=template_claim_approved
+VITE_EMAILJS_TEMPLATE_CLAIM_REJECTED=template_claim_rejected   # (proposed) the proposal promises rejection emails
+
+# ---------------------------------------------------------
+# Analytics & Observability (Optional)
+# ---------------------------------------------------------
+VITE_ENABLE_VERCEL_ANALYTICS=true
+
+# ---------------------------------------------------------
+# Playwright Test Suite Credentials (Optional)
+# ---------------------------------------------------------
+TEST_USER_EMAIL=testuser@campus.edu
+TEST_USER_PASSWORD=YourSecureTestPassword123
+TEST_WHATISIT="Sample Lost Hydro Flask"
+TEST_CATEGORY="personal"
+TEST_DESCRIPTION="Matte black 32oz bottle with university stickers"
+TEST_LOCATION="CICS Building 3rd Floor"
+BASE_URL=http://localhost:5173
+```
+
+### 17.2 CLI commands
+
+| Command | Action |
+| :--- | :--- |
+| `npm install` *(or `pnpm install`)* | Installs all root and workspace dependencies. |
+| `npm run dev` | Starts the Vite development server on `http://localhost:5173`. |
+| `npm run build` | Builds the production bundle into `/dist` via `frontend/vite.config.js`. |
+| `npm run preview` | Serves the production build locally. |
+| `npx playwright test` | Runs the headless end-to-end smoke tests. |
+| `npx playwright test --debug` | Opens the Playwright Inspector for step-by-step runs. |
+
+---
+
+## 18. Quality Assurance and CI/CD
+
+### 18.1 End-to-end smoke test (`tests/smoke.spec.js`)
+
+The Playwright test walks one full user journey:
+
+1. Opens `BASE_URL` and checks that the home view renders.
+2. Goes to `/browse` and checks that the public catalog loads.
+3. Opens `/auth`, signs in with the test credentials, and checks the session.
+4. Opens `/report`, selects "I lost something", and fills in item name, category, description, and location.
+5. Uploads `tests/assets/test-photo.png` to check storage.
+6. Submits the form and checks that the item appears in the catalog.
+
+### 18.2 GitHub Actions CI (`.github/workflows/ci.yml`)
+
+Runs on every `push` and `pull_request` to `main`:
+
+1. Checks out the repository (`actions/checkout@v4`).
+2. Sets up Node.js 20 (`actions/setup-node@v4`).
+3. Installs dependencies with `npm ci`.
+4. Runs `npm run build` to catch Vite or JSX errors.
+5. Serves the build with `npx serve -s dist -l 3000`.
+6. Installs Playwright browsers with system dependencies.
+7. Runs the smoke tests against the local build.
+
+### 18.3 Design checks *(proposed)*
+
+- Contrast of every token pair in [`DESIGN.md`](DESIGN.md) stays at AA in both themes.
+- An axe or Lighthouse accessibility pass on Browse, Item, Report and Chat in both themes.
+- Playwright screenshots at 360px and 1440px for each screen, in light and dark.
+
+---
+
+## 19. Refinement Roadmap
+
+### 19.1 Database normalization and integrity
+
+1. **Remove redundant contact fields.** Drop `contact_name`, `email_address`, `claimer_name`, and `claimer_email` from `items` and `claims`; reference `profiles.id` instead, so data never goes stale and is never exposed by accident.
+2. **Controlled reference tables.** Move `category` and `location` into `item_categories` and `campus_locations` with foreign keys, ending typos and format drift.
+3. **Photo relation.** Replace the single `photo_url` with a one-to-many `item_photos` table for multiple photos and thumbnail sizes.
+4. **Strict status ENUMs.** Replace free-text statuses with PostgreSQL ENUM types (`active`, `pending_claim`, `resolved`, `rejected`) enforced by constraints.
+5. **Indexing.** Add a composite index on `(status, created_at, category)` so pagination stays fast as the catalog grows.
+6. **Multi-tenancy.** Add `organizations` and `sites` tables, put an `org_id` on `items`, `claims`, and `conversations`, and enforce row-level security per organization so one deployment serves many campuses and venues ([section H](#h--scalability-and-business-model)).
+7. **Location as (site, building, floor).** Replace free-text `location` with `site_id`, `building_id`, and `floor`, where `building_id` matches the building `id` in the site's GeoJSON map.
+
+### 19.2 Feature enhancements
+
+1. **On-device vector search.** Ship Transformers.js with IndexedDB caching for offline semantic search, and show the match reason in results.
+2. **3D campus map.** Ship MapLibre GL extrusion layers from the campus footprints, with hotspot coloring and one-tap location tagging.
+3. **Security desk role.** Role-based access so desk officers manage storage shelves, intake surrendered items, and settle contested claims (P0 pilot scope).
+4. **Auto-expiry.** Archive unresolved reports after a set academic-term threshold (for example 90 days).
+5. **UI system.** Move the app to the [`DESIGN.md`](DESIGN.md) tokens and signature components (Ticket, Found Tag, Return Path, Floor Picker), light and dark.
+
+---
+
+## 20. Glossary
+
+| Term | Definition |
+| :--- | :--- |
+| **BaaS** | **Backend as a Service.** A cloud service model (e.g., Supabase) that provides database, authentication, and storage out of the box. |
+| **Beachhead market** | The first, narrow market a product wins before expanding; for CampusTrackr, a single university campus. |
+| **Claim** | A formal request by a user asserting ownership of a found item, supported by proof. |
+| **Design token** | A named design value (color, type size, radius) shared by design and code; defined in [`DESIGN.md`](DESIGN.md). |
+| **Extrusion** | In map rendering, raising a 2D building outline along the vertical axis to make a 3D block. |
+| **Found tag** | The orange luggage-tag shape that marks a found item in the interface. |
+| **IndexedDB** | A browser database for larger structured data, used here for the offline catalog and vectors. |
+| **Multi-tenancy** | One deployment serving many organizations, with each organization's data kept separate (here, by row-level security). |
+| **ODbL** | **Open Database License.** The license for OpenStreetMap data; it allows reuse with attribution. |
+| **OLTP** | **Online Transaction Processing.** The operational database that handles day-to-day inserts and updates. |
+| **OSM** | **OpenStreetMap.** A free, community-built world map, used here for campus building footprints. |
+| **PWA** | **Progressive Web App.** A web app with a service worker and manifest, installable and usable offline. |
+| **Return Path** | The four-step tracker (Reported, Claimed, Approved, Returned) shown on item, claim and chat screens. |
+| **RLS** | **Row-Level Security.** A PostgreSQL feature that limits which rows a user can read or change, based on their signed-in identity. |
+| **SaaS** | **Software as a Service.** Software sold as a subscription and run by the vendor; CampusTrackr's business model ([section H](#h--scalability-and-business-model)). |
+| **Semantic search** | Search by meaning using vector embeddings, rather than literal keyword matching. |
+| **Star schema** | An analytics database design with a central fact table surrounded by dimension tables. |
+| **Ticket** | The numbered label (orange block plus ink strip) that heads every section and screen. |
+| **Transformers.js** | A library that runs machine learning models in the browser through WebAssembly or WebGPU, with no server. |
+| **WCAG** | **Web Content Accessibility Guidelines.** CampusTrackr targets version 2.2, level AA. |

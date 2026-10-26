@@ -1,0 +1,457 @@
+---
+name: CampusTrackr
+description: A lost and found that gets things back to their owners. The visual system of the CS Bootcamp 2026 proposal, carried into the app.
+colors:
+  page: "#FFFFFF"
+  tint: "#F1F4F8"
+  tint-2: "#E3E9F1"
+  ink: "#0F1B2D"
+  text: "#2A3647"
+  muted: "#5B6879"
+  line: "#D3DAE4"
+  accent: "#FF5B1F"
+  accent-ink: "#B93A0B"
+  inverse: "#0F1B2D"
+  inverse-text: "#D5DDE8"
+  inverse-muted: "#AAB6C6"
+  danger: "#C0262D"
+  map-ground: "#EEF2F7"
+  map-road: "#C9D2DE"
+  map-floor-selected: "#FFB59A"
+  map-floor-hover: "#8FA6C4"
+  page-dark: "#0F1B2D"
+  tint-dark: "#1A2940"
+  tint-2-dark: "#22324A"
+  ink-dark: "#FFFFFF"
+  text-dark: "#C9D3E0"
+  muted-dark: "#AAB6C6"
+  line-dark: "#33445E"
+  accent-ink-dark: "#FF7A45"
+  inverse-dark: "#22324A"
+  danger-dark: "#FF8A80"
+typography:
+  wordmark:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "clamp(36px, 12.2cqi, 168px)"
+    fontWeight: 800
+    lineHeight: 0.88
+    letterSpacing: "-0.045em"
+    fontVariation: "'wdth' 112"
+  headline:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "clamp(32px, 4.8vw, 62px)"
+    fontWeight: 760
+    lineHeight: 1.02
+    letterSpacing: "-0.03em"
+    fontVariation: "'wdth' 110"
+  page-title:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "clamp(26px, 3.6vw, 40px)"
+    fontWeight: 760
+    lineHeight: 1.1
+    letterSpacing: "-0.025em"
+    fontVariation: "'wdth' 108"
+  statement:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "clamp(26px, 3.2vw, 40px)"
+    fontWeight: 700
+    lineHeight: 1.15
+    letterSpacing: "-0.02em"
+    fontVariation: "'wdth' 106"
+  title:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "20px"
+    fontWeight: 700
+    lineHeight: 1.25
+    letterSpacing: "-0.01em"
+    fontVariation: "'wdth' 104"
+  lead:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "clamp(19px, 1.9vw, 23px)"
+    fontWeight: 400
+    lineHeight: 1.5
+  body:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "17.5px"
+    fontWeight: 400
+    lineHeight: 1.6
+  body-ui:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.5
+  label:
+    fontFamily: "IBM Plex Mono, ui-monospace, Cascadia Mono, SF Mono, Menlo, monospace"
+    fontSize: "12px"
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: "0.08em"
+  label-sm:
+    fontFamily: "IBM Plex Mono, ui-monospace, Cascadia Mono, SF Mono, Menlo, monospace"
+    fontSize: "11px"
+    fontWeight: 500
+    lineHeight: 1.4
+    letterSpacing: "0.07em"
+  ticket-number:
+    fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
+    fontSize: "21px"
+    fontWeight: 800
+    lineHeight: 1
+    fontVariation: "'wdth' 120"
+rounded:
+  xs: "5px"
+  sm: "6px"
+  md: "9px"
+  tabs: "12px"
+  lg: "14px"
+  search: "16px"
+  xl: "18px"
+  2xl: "22px"
+  pill: "999px"
+spacing:
+  gutter: "clamp(16px, 4vw, 48px)"
+  section: "clamp(72px, 10vw, 128px)"
+  stack: "18px"
+  gap: "16px"
+  card: "22px"
+  container: "1200px"
+components:
+  button-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.page}"
+    typography: "{typography.body-ui}"
+    rounded: "{rounded.md}"
+    padding: "10px 18px"
+    height: "44px"
+  button-primary-hover:
+    backgroundColor: "{colors.text}"
+    textColor: "{colors.page}"
+  button-secondary:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-ui}"
+    rounded: "{rounded.md}"
+    padding: "10px 18px"
+    height: "44px"
+  button-secondary-hover:
+    backgroundColor: "{colors.tint}"
+    textColor: "{colors.ink}"
+  pill-link:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    padding: "7px 14px 7px 8px"
+  pill-link-hover:
+    backgroundColor: "{colors.tint}"
+    textColor: "{colors.ink}"
+  chip:
+    backgroundColor: "{colors.tint}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.sm}"
+    padding: "4px 9px"
+  chip-ink:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.page}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.sm}"
+    padding: "4px 9px"
+  chip-hot:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.accent-ink}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.sm}"
+    padding: "4px 9px"
+  card:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.lg}"
+    padding: "22px 22px 24px"
+  card-solid:
+    backgroundColor: "{colors.tint}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.lg}"
+    padding: "22px 22px 24px"
+  card-dark:
+    backgroundColor: "{colors.inverse}"
+    textColor: "{colors.inverse-text}"
+    rounded: "{rounded.lg}"
+    padding: "22px 22px 24px"
+  search-field:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.search}"
+    padding: "16px 18px"
+  input:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body-ui}"
+    rounded: "{rounded.md}"
+    padding: "12px 14px"
+    height: "48px"
+  floor-button:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.xs}"
+    height: "44px"
+  floor-button-pressed:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.ink}"
+  ticket-number:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.ink}"
+    typography: "{typography.ticket-number}"
+    width: "50px"
+  ticket-meta:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.page}"
+    typography: "{typography.label}"
+    padding: "10px 16px 10px 18px"
+  found-tag:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.ink}"
+    padding: "20px 22px 20px 58px"
+  list-item-current:
+    backgroundColor: "{colors.tint}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "7px 8px"
+  tabs-track:
+    backgroundColor: "{colors.tint}"
+    rounded: "{rounded.tabs}"
+    padding: "3px"
+  tab-selected:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    height: "40px"
+  badge:
+    backgroundColor: "{colors.accent}"
+    textColor: "{colors.ink}"
+    typography: "{typography.label-sm}"
+    rounded: "{rounded.pill}"
+    height: "18px"
+  toast:
+    backgroundColor: "{colors.inverse}"
+    textColor: "{colors.inverse-text}"
+    rounded: "{rounded.lg}"
+    padding: "14px 16px"
+  bubble-own:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.page}"
+    rounded: "{rounded.lg}"
+    padding: "10px 14px"
+  bubble-other:
+    backgroundColor: "{colors.tint}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.lg}"
+    padding: "10px 14px"
+  modal:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.2xl}"
+    padding: "24px"
+---
+
+# Design System: CampusTrackr
+
+This file is the source of truth for how CampusTrackr looks. The tokens in the frontmatter are normative; the prose explains where and why to use them. Everything here is taken from `CampusTrackr_Proposal.html` unless it is marked **(proposed)**, which means it extends the proposal into app screens the proposal did not draw. Product facts live in `CampusTrackr-Project-Documentation.md`; build rules live in `CLAUDE.md`.
+
+## Overview
+
+**Creative North Star: "The Way Back"**
+
+Every lost thing deserves a way back. The system draws that path. A found item is an orange tag tied to a string; a report is a numbered ticket; the route from finder to owner is a dashed line that turns solid as each step completes, and the last stop is orange. The page itself is quiet paper and navy ink, the materials of a lost-and-found desk: logbook tables, mono stamps, cards with plain ruled edges. Nothing competes with the moment an item is found.
+
+The world is calm, precise and a little tactile. Type does most of the work: a wide, heavy Archivo for headings, a small uppercase IBM Plex Mono for every label, counter and stamp. Color is almost absent: navy and its grays carry structure, and one hot orange means "found, picked, or now" (the found item, the chosen floor, the current step, the new message). Depth comes from flat tint layers and ink rules, never from shadows.
+
+Motion is slow to arrive and quick to leave. Content rises a few pixels into place, the map glides to a building, the campus dot field leans toward the cursor and settles. All of it stops under reduced motion, and the interface reads the same without it.
+
+**Key Characteristics:**
+- Paper and navy ink with one orange signal; orange marks state, never decoration.
+- Archivo, wide and heavy, for headings; IBM Plex Mono, uppercase, for labels, counters and stamps.
+- Signature shapes from the lost-and-found world: the found tag, the ticket, the dashed return path, skewed floor slabs.
+- Flat surfaces; 1.5px ink and hairline rules carry structure.
+- Numbering everywhere: `A`, `01 / 09`, `H.1`, `3F`.
+- Works offline, in a dead zone, on a cheap phone, in bright sun: contrast and clarity before flourish.
+
+## Colors
+
+A cool paper-and-navy neutral set with a single found-tag orange.
+
+### Primary
+- **Found-Tag Orange** (`accent`): the found item, the selected floor, the current or final step, unread counts, the focus ring, the ticket number block. Fills and large type only on light surfaces, because it is 3.1:1 on white. On navy it passes for any size (5.6:1).
+- **Tag Rust** (`accent-ink`): orange for small text on light surfaces: kickers such as `H.2`, problem indexes `01`, the "Same meaning" chip, the floor name in the map panel. 5.7:1 on page, 5.2:1 on tint.
+- **Ember** (`accent-ink-dark`, proposed): Tag Rust's role in the dark theme. 6.7:1 on the dark page, 5.0:1 on the darkest raised surface.
+
+### Neutral
+- **Paper** (`page`): page and card background.
+- **Paper Tint** (`tint`): solid cards, the demo panel, hover fills, the selected list row, the incoming chat bubble.
+- **Deep Tint** (`tint-2`): thumbnails, the campus site fill, one step deeper than tint.
+- **Harbor Ink** (`ink`): headings, control borders, primary buttons, the ticket meta strip, the dark card, the outgoing chat bubble. 17.3:1 on page.
+- **Slate Text** (`text`): body copy. 12.2:1 on page.
+- **Slate Muted** (`muted`): secondary text, table headers, figure captions, timestamps. 5.7:1 on page, 4.7:1 on deep tint (its lowest allowed surface).
+- **Hairline** (`line`): card edges at rest, table row rules, dashed section separators. 1.4:1, so it is decoration only, never the only edge of a control.
+
+### Inverse (navy surfaces inside a light page)
+- **Inverse** (`inverse`): the dark card, "The need" block, the business model value proposition, toasts.
+- **Inverse Text** (`inverse-text`): body text on inverse, 12.6:1. Headings on inverse are Paper.
+- **Inverse Muted** (`inverse-muted`): mono labels on inverse, 8.4:1.
+
+### Status (proposed)
+- **Alert Red** (`danger`, dark: `danger-dark`): form errors and invalid field edges only. Always paired with an icon and words, never color alone. 5.9:1 on page, 7.6:1 on the dark page. It is not used for "lost" items: lost and found differ by label and tag shape, not by red versus orange.
+
+### Map
+- **Map Ground** (`map-ground`), **Map Road** (`map-road`): the campus base layer.
+- **Selected Building** (`map-floor-selected`) and **Hover Building** (`map-floor-hover`); the picked floor uses Found-Tag Orange.
+- Building pastels (data colors, not UI tokens; each pair alternates by floor): `#C9D6E8/#B7C7DE`, `#D7CFE6/#C7BDDB`, `#CDE3D6/#BAD6C5`, `#E6DACA/#DACBB6`, `#E4CDD5/#D8BAC5`, `#D0E1E6/#BCD3DA`.
+- Hotspot heat (proposed): tint the building's top floor from its pastel toward Selected Building as its active-report count rises; the count is also shown as text in the panel.
+
+### Dark theme (proposed, from the proposal's Theme section)
+The `-dark` keys replace their light twins when `data-theme="dark"` is set on `<html>`. Night Page (`page-dark`) is Harbor Ink; raised surfaces step up through `tint-dark` and `tint-2-dark`; `ink-dark` turns white so headings, borders and primary buttons invert; `line-dark` is the rule color. Found-Tag Orange stays the same. Inverse surfaces become `inverse-dark`, a raised navy, not white. Checked pairs: text-dark on page-dark 11.4:1, muted-dark on tint-2-dark 6.3:1, ink-dark on tint-dark 14.6:1, accent on page-dark 5.6:1 (on tint-2-dark 4.2:1, so large type or fills only there).
+
+### Named Rules
+**The One Orange Rule.** Orange has one meaning: found, picked, or now. It belongs to found tags, the selected floor or row, the current or final step, unread counts, the ticket number block and the focus ring. It is never a generic button fill, a decoration or a section background, and within one component only one element is orange.
+
+**The Rust for Words Rule.** Orange text under 24px (or under 18.66px bold) on a light surface uses Tag Rust, never Found-Tag Orange.
+
+**The Ink Edge Rule.** Every interactive control (input, outline button, floor button, search field) has a 1.5px Harbor Ink edge, because Hairline fails the 3:1 non-text contrast minimum. Hairline is for resting cards and rules only.
+
+## Typography
+
+**Display Font:** Archivo, variable with weight and width axes (fallback: Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif)
+**Body Font:** Archivo
+**Label/Mono Font:** IBM Plex Mono 500 (fallback: ui-monospace, Cascadia Mono, SF Mono, Menlo, monospace)
+
+**Character:** A wide grotesk set heavy and tight, like a stencil on a storage box, against a small typewriter mono that reads like a desk stamp. Both are SIL Open Font License; self-host them so the app works offline.
+
+### Hierarchy
+- **Wordmark** (800, `clamp(36px, 12.2cqi, 168px)`, 0.88, width 112%): `Campus` in ink, `Trackr` in Found-Tag Orange. Cover and Home only.
+- **Headline** (760, `clamp(32px, 4.8vw, 62px)`, 1.02, width 110%, max 19ch, balanced): section headings on Home and long pages.
+- **Page Title** (760, `clamp(26px, 3.6vw, 40px)`, 1.1, width 108%, proposed): the one `h1` on each app screen.
+- **Statement** (700, `clamp(26px, 3.2vw, 40px)`, 1.15, width 106%): pull lines such as "Your hand reaches for your phone…" and "Finders and owners never pay."
+- **Title** (700, 20px, 1.25, width 104%): card and list headings. 18px inside dense lists.
+- **Lead** (400, `clamp(19px, 1.9vw, 23px)`, 1.5, ink, max 56ch): the first paragraph under a headline.
+- **Body** (400, 17.5px, 1.6, max 64ch, `text-wrap: pretty`): reading pages. Drops to 16.5px under 680px.
+- **Body UI** (400, 16px, 1.5, proposed): app screens and every form input (16px stops iOS zoom on focus).
+- **Label** (IBM Plex Mono 500, 12px, 0.08em, uppercase): kickers, counters, table headers, ticket meta, form labels' helper stamps. 11px (`label-sm`) inside chips and floor buttons.
+
+### Named Rules
+**The Stretch Rule.** Archivo's width axis (104% to 120%) is for headings, numbers and the wordmark only. Body and UI text stay at 100%.
+
+**The Stamp Rule.** IBM Plex Mono is for short stamps: labels, counters, codes, dates, floor names. Never a sentence, never a button label longer than three words.
+
+**The Steady Numbers Rule.** Counters, badges, timestamps, pagination and stats use `font-variant-numeric: tabular-nums` so changing digits never shift the layout.
+
+## Layout
+
+- **Container:** 1200px max, centered, side gutter `clamp(16px, 4vw, 48px)`. Holds from 320px to 1920px with no horizontal scroll.
+- **Reading pages (Home, long docs):** sections spaced `clamp(72px, 10vw, 128px)` apart and divided by a 2px dashed Hairline rule. Headings carry a ticket above them.
+- **App screens (proposed):** a 64px header with the wordmark at small size, nav and the notification bell; content starts with a ticket kicker and the page title. Under 680px, primary navigation moves to a bottom bar of five targets (Browse, Map, Report, Claims, Chat), each at least 44×44px with a label under its icon.
+- **Grids:** 2, 3 and 4 columns with a 16px gap. 4 → 2 and 3 → 2 at 1000px; everything → 1 at 680px. Two-column splits (`5fr / 7fr`, `7fr / 5fr`) collapse to one column at 1000px.
+- **Rhythm:** 18px between stacked paragraphs, 22px card padding, 44 to 56px between a heading block and its content.
+- **Measure:** body at most 64ch, lead at most 56ch, headlines at most 19ch.
+- **Sideways mode** (the proposal's horizontal desktop scroll) belongs to the proposal page only. App screens scroll vertically.
+
+## Elevation & Depth
+
+Flat by design. There are no shadows anywhere. Depth comes from tonal layers (Paper → Paper Tint → Deep Tint → Harbor Ink) and from rules: a 1.5px ink rule opens a list or table, 1px Hairline rules separate its rows, a 2px dashed rule separates sections. Overlays such as the map panel, modals and toasts separate themselves with an ink edge or an inverse fill, not a cast shadow. The only true depth is the 3D map, where buildings rise as extruded floors.
+
+### Named Rules
+**The Flat Paper Rule.** Surfaces are paper on a desk. If something needs to stand out, give it an ink edge, a tint step or an inverse fill. Never add `box-shadow` for elevation. Inset rings are allowed for state (the "hot" chip, the selected list row's left bar).
+
+## Shapes
+
+- **Radii:** 5px floor buttons and map labels, 6px chips, 9px buttons and list rows, 12px tab tracks, 14px cards and map panels, 16px search field, 18px map frame, 22px demo panels and modals, full pill for contents links and badges. Nested corners are concentric: outer radius = inner radius + padding (a 12px tab track with 3px padding holds 9px tabs).
+- **Found tag:** an orange luggage tag with 26px clipped corners on the hole side, a 7px punched hole 26px from the edge, a faint ring around the hole and an ink string curving off the corner. Tilted −2.2° on the cover.
+- **Ticket:** a two-part label. An orange number block 50px wide, then an ink strip with mono text; half-circle notches (6px) cut top and bottom where they meet, plus a dashed perforation line.
+- **Floor slabs:** stacked bars skewed −12° to −14°, text counter-skewed upright, lowest floor at the bottom.
+- **Return path:** 48px number circles on a dashed line; completed segments turn solid; the last circle fills orange.
+- **Number discs:** 24px ink circles with a white mono letter, used in contents pills.
+
+### Named Rules
+**The Dashed Means Unfinished Rule.** A dashed line is a path still being travelled: an open report, a future roadmap phase, a section boundary. Solid means done or fixed. Never use dashed borders as plain decoration on controls (the "All floors" button is the one exception, because it is not a single floor).
+
+## Components
+
+### Buttons
+Plain and firm, like a counter bell.
+- **Shape:** gently rounded (9px), 44px tall, label in Body UI weight 600.
+- **Primary:** Harbor Ink fill, Paper text. Hover lightens to Slate Text. One primary per view.
+- **Secondary:** Paper fill, ink text, 1.5px ink edge. Hover fills Paper Tint.
+- **Press:** `scale(0.96)` on `:active`, transition on `transform` only. Disabled: 55% opacity and `cursor: not-allowed`, with the reason in nearby text.
+- **No orange buttons.** Actions are ink; orange is a state.
+
+### Chips
+- **Default:** Paper Tint fill, ink mono label, 6px radius. Categories and plain metadata.
+- **Ink:** Harbor Ink fill, white label. Primary groupings ("Primary", "Desk").
+- **Hot:** transparent with a 1.5px inset orange ring and Tag Rust text. The one highlighted fact in a group ("Same meaning · 0 shared words", "Future", "P0 · Now").
+- **Filter chips (proposed):** the contents pill shape; selected state uses an ink fill with white text and `aria-pressed="true"`.
+
+### Cards / Containers
+- **Corner Style:** 14px.
+- **Default:** Paper with a 1.5px Hairline edge, 22px padding. A mono kicker or number sits top left, a two-digit number top right in features.
+- **Solid:** Paper Tint, no edge. Secondary or "coming next" content.
+- **Dark:** Inverse fill, Paper headings, Inverse Text body, Inverse Muted labels. One per group at most, for the feature that deserves the stage (the 3D map).
+- **Item card (proposed):** photo on top (4:3, 1px inside outline at 10% black, 10% white in dark), a small status tag (tag silhouette with a punched hole: **Found** in orange with ink text, **Lost** in Paper with an ink edge), title, `CICS · 3F` in muted mono, relative time in tabular numbers. A grid of found items reads like a lost-and-found shelf.
+
+### Inputs / Fields
+- **Search field:** Paper, 1.5px ink edge, 16px radius, search icon at 20px with a 2.2 stroke, query in ink weight 600. Results sit in the same frame, separated by Hairline rules; weak matches drop to 55% opacity. A blinking orange caret appears only in the static demo.
+- **Text input / textarea (proposed):** Paper, 1.5px ink edge, 9px radius, 48px tall, Body UI text. Label above in Body UI weight 600; helper text below in muted 14px.
+- **Focus:** 2px Found-Tag Orange outline, 3px offset. Never remove it.
+- **Error (proposed):** edge becomes Alert Red at 2px; message below with an alert icon, linked by `aria-describedby`. Values are kept.
+- **Disabled:** Paper Tint fill, muted text.
+
+### Navigation
+- **Contents pills:** pill links with an ink number disc; hover darkens the edge to ink and fills Paper Tint.
+- **List rows:** the map's building list. Hover fills Paper Tint; the current row gets Paper Tint plus a 3px orange inset bar on the left and `aria-current="true"`.
+- **Tabs (proposed):** a segmented control on a Paper Tint track (12px radius, 3px padding) with a Paper pill (9px) that slides to the selected tab. Counts sit in tabular mono beside labels.
+- **Bottom bar (proposed, under 680px):** five labeled icons, active item ink with an orange 3px top bar, others muted.
+
+### Ticket (signature)
+The section and page kicker. Letter or step number in the orange block, label and counter (`02 / 09`, `Report · 03 / 04`) in the ink strip. Counters use `i`-style muted text inside the strip. Use one ticket per page or section, above the heading.
+
+### Found Tag (signature)
+The item's identity card: a definition list (Category, Where, When, Status) on an orange tag with a string. Used on the cover, the item details header, and the report review step. Text on the tag is always Harbor Ink (5.6:1).
+
+### Floor Picker (signature)
+Skewed slab buttons, top floor first in the DOM order the eye expects (highest at top), plus an "All floors" dashed button. Pressed floor fills orange and carries `aria-pressed="true"`. 26px tall in the dense desktop map panel; 44px tall on touch and in the report form.
+
+### Return Path (signature, proposed)
+Four circles on a dashed line: Reported, Claimed, Approved, Returned. Done steps are ink-outlined with a solid line behind them; the current step has an ink fill; Returned fills orange when reached. Each step carries text, so the state never depends on color. Vertical under 680px.
+
+### Tables
+Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline rules between rows, first column in ink weight 700. Under 680px each row becomes a stacked block.
+
+### App extensions (proposed)
+- **Modal:** Paper, 22px radius, 1.5px ink edge, 24px padding, max 560px. Opens with a 0.96 → 1 scale and fade over 250ms, closes over 150ms. Focus is trapped; Escape and a visible "Close" button release it to the trigger.
+- **Toast:** Inverse fill, 14px radius, bottom center (above the bottom bar on mobile). Rises 400ms, leaves 350ms. Announced through a polite live region.
+- **Bell badge:** orange pill with an ink tabular count, 18px tall, top right of the bell. Hidden at zero.
+- **Chat bubbles:** own messages in Harbor Ink with Paper text, others in Paper Tint; 14px radius with the corner nearest the sender cut to 5px. Timestamps in muted mono.
+- **Photo dropzone:** dashed 1.5px ink edge (dashed because nothing is attached yet), Paper Tint fill, 14px radius; turns solid with thumbnails once photos are added.
+- **Offline banner:** full-width ink strip under the header with a mono stamp `OFFLINE` and plain text ("Searching items saved on this phone, last updated 9:42 AM").
+- **Skeletons:** Deep Tint blocks with a linear pulse; replaced by content with a short cross-fade.
+
+## Do's and Don'ts
+
+### Do:
+- **Do** keep Found-Tag Orange to its one meaning, found, picked or now, and to one orange element per component (The One Orange Rule).
+- **Do** put a ticket above every page title and section heading, numbered with two digits (`01 / 04`).
+- **Do** give every control a 1.5px Harbor Ink edge and a 2px orange focus outline with a 3px offset.
+- **Do** keep hit areas at least 44×44px on touch screens and at least 24×24px everywhere (WCAG 2.5.8).
+- **Do** use `tabular-nums` for counts, times and pagination, and `text-wrap: balance` on headings, `pretty` on body.
+- **Do** give photos a 1px inside outline at 10% black (10% white in dark), never a tinted gray.
+- **Do** say the status in words next to every color cue: "Found", "Lost", "3rd floor", "Approved".
+- **Do** name transition properties explicitly; use `scale(0.96)` for press feedback.
+- **Do** honor `prefers-reduced-motion`: no reveals, no dot field, no caret blink, instant map moves.
+
+### Don't:
+- **Don't** add shadows, gradients or glassy blur (The Flat Paper Rule). The one gradient allowed is the highlighter mark behind emphasized words in the pitch.
+- **Don't** use Found-Tag Orange for small text on light surfaces; use Tag Rust.
+- **Don't** fill a button with orange, or color "lost" items red.
+- **Don't** use Hairline as the only edge of an input or button.
+- **Don't** stretch Archivo's width on body text, or set sentences in IBM Plex Mono.
+- **Don't** show a phone number, email address or social handle anywhere in public views.
+- **Don't** use `transition: all`, or animate layout properties when `transform` and `opacity` will do.
+- **Don't** let decorative numbers compete with headings: they stay mono, small and muted or rust.

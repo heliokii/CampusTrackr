@@ -1,0 +1,29 @@
+# Dependencies and builds
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Secrets: keep only the example file
+.env
+.env.*
+!.env.example
+
+# Test output
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# Tooling
+.vercel/
+supabase/.temp/
+.claude/settings.local.json
+
+# OS and logs
+*.log
+.DS_Store
+Thumbs.db
+
+# Single campus point from early research; the app uses campus-map/batstateu-alangilan.geojson
+BatState-U.geojson
