@@ -94,6 +94,9 @@ abstract final class AppType {
   static final bodyUiStrong = _archivo(16, 600);
   static final bodySm = _archivo(14, 400);
   static final button = _archivo(16, 600, height: 1.2);
+
+  /// The compact title that fades into the bar when the large title scrolls away (iOS pattern).
+  static final barTitle = _archivo(17, 600, height: 1.2);
   static final tagValue = _archivo(15.5, 600, height: 1.35);
   static final ticketNumber = _archivo(21, 800, width: 120, height: 1);
   static final stepNumber = _archivo(17, 800, width: 120, height: 1).copyWith(fontFeatures: _tabular);
@@ -101,6 +104,9 @@ abstract final class AppType {
   /// IBM Plex Mono stamps: labels, counters, codes, floor names. Never sentences.
   static final label = _mono(12, 0.08);
   static final labelSm = _mono(11, 0.07);
+
+  /// One-time codes: wide mono digits that are easy to check against the email.
+  static final codeInput = _mono(20, 0.3);
 }
 
 abstract final class AppRadius {
@@ -110,6 +116,7 @@ abstract final class AppRadius {
 abstract final class AppMotion {
   static const house = Cubic(.22, .8, .24, 1);
   static const quick = Duration(milliseconds: 150);
+  static const open = Duration(milliseconds: 250);
 
   /// Zero when the phone asks for reduced motion.
   static Duration of(BuildContext context, Duration d) => MediaQuery.disableAnimationsOf(context) ? Duration.zero : d;
@@ -138,6 +145,8 @@ ThemeData buildTheme(Brightness brightness) {
       onSurface: c.text,
     ),
     textTheme: TextTheme(bodyMedium: AppType.bodyUi.copyWith(color: c.text), bodyLarge: AppType.bodyUi.copyWith(color: c.text)),
+    // Page transitions stay on the defaults: predictive back on Android, edge swipe on iOS.
+    // The bar's hairline is drawn by AppScaffold only once content scrolls under it
     appBarTheme: AppBarTheme(
       backgroundColor: c.page,
       foregroundColor: c.ink,
@@ -146,12 +155,62 @@ ThemeData buildTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       toolbarHeight: 64,
       titleSpacing: kGutter,
-      shape: Border(bottom: BorderSide(color: c.line)),
     ),
     filledButtonTheme: FilledButtonThemeData(style: _button(c, fill: c.ink, onFill: c.page, hover: c.text)),
     outlinedButtonTheme: OutlinedButtonThemeData(style: _button(c, fill: c.page, onFill: c.ink, hover: c.tint)),
+    // Text links: ink, 600, full 48dp touch height, flush with the text column
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+        padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+        alignment: Alignment.centerLeft,
+        foregroundColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.disabled) ? c.muted : c.ink),
+        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+        textStyle: WidgetStatePropertyAll(AppType.button),
+      ),
+    ),
+    // The Ink Edge Rule: 1.5px ink edge, 2px orange when focused, 2px red with an error
+    inputDecorationTheme: InputDecorationThemeData(
+      filled: true,
+      fillColor: c.page,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      border: _edge(c.ink, 1.5),
+      enabledBorder: _edge(c.ink, 1.5),
+      focusedBorder: _edge(c.accent, 2),
+      errorBorder: _edge(c.danger, 2),
+      focusedErrorBorder: _edge(c.danger, 2),
+      disabledBorder: _edge(c.muted, 1.5),
+      helperStyle: AppType.bodySm.copyWith(color: c.muted),
+      errorStyle: AppType.bodySm.copyWith(color: c.danger),
+      helperMaxLines: 3,
+      errorMaxLines: 3,
+    ),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: c.accent,
+      selectionHandleColor: c.accent,
+      selectionColor: c.accent.withValues(alpha: .25),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.ink : c.page),
+      checkColor: WidgetStatePropertyAll(c.page),
+      side: BorderSide(color: c.ink, width: 1.5),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4))),
+    ),
+    // DESIGN.md toast: inverse fill, 14px radius, floating above the bottom edge
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: c.inverse,
+      contentTextStyle: AppType.bodyUi.copyWith(color: c.inverseText),
+      elevation: 0,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg))),
+    ),
   );
 }
+
+OutlineInputBorder _edge(Color color, double width) => OutlineInputBorder(
+  borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
+  borderSide: BorderSide(color: color, width: width),
+);
 
 // Buttons: ink, never orange. 48dp tall (Android minimum), 9px radius, 1.5px ink edge, orange edge on focus.
 ButtonStyle _button(AppColors c, {required Color fill, required Color onFill, required Color hover}) {

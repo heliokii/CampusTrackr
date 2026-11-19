@@ -232,6 +232,8 @@ mobile/                  # Flutter app (Android + iPhone)
 - [ ] Filipino copy pass
 - [ ] Application ID for the app stores (`com.example.campustrackr` is a placeholder; Google Play rejects it)
 - [ ] Owners of the Google Play Console and Apple Developer accounts (A11)
+- [ ] Supabase email templates "Confirm signup" and "Reset password" must show the code (`{{ .Token }}`), and the email OTP length must stay 6 (the app's code field takes 6 digits)
+- [ ] Before the pilot: keep the session in encrypted storage (supabase_flutter uses SharedPreferences by default, sandboxed but not encrypted), add crash reporting, and honor the phone's Bold Text setting (the variable font's weight is set explicitly)
 
 ## 12. Build plan
 
@@ -329,9 +331,17 @@ The team chose a native app for Android and iPhone, built with Flutter, on the s
 - Deps: `go_router`
 - **Done when:** analyze and tests pass, and the screens match the web rendering in both themes.
 
-#### A1 to A11
-- [ ] A1 · Data and auth: `supabase_flutter`, demo data, sign in and create account with consent, header Sign in; reset and confirm by 6-digit email code **(proposed)**
-- [ ] A2 · Browse and item details at web parity, ONNX search spike, then retire the web app
+#### A1 · Accounts and native feel ✓ (live sign-in waits for the Supabase keys)
+- [x] Native feel on each platform: large titles that collapse into the bar, hairline only while content is under it, predictive back on Android and edge swipe on iOS, edge-to-edge, haptics on picks, errors and success, keyboard dismisses on drag, launch screen in the brand page color (no white flash in dark mode)
+- [x] `lib/data/supabase.dart`: keys from `--dart-define-from-file=env.json` (gitignored; copy `env.example.json`), demo mode without them
+- [x] `lib/data/auth.dart`: session, sign in, create account with consent, confirm email and reset password by 6-digit code **(proposed: replaces the web's emailed links, so no website is needed)**, plain-words messages and checks ported from the web
+- [x] `/auth` (segmented Sign in / Create account), `/forgot-password` (email, then code and new password on one screen), header Sign in / Sign out; `/auth` redirects signed-in people to `?next=` (same-app paths only)
+- [x] Forms work with password managers and one-time-code autofill; errors are spoken when they appear; release builds get the `INTERNET` permission
+- Deps: `supabase_flutter`, `lucide_icons_flutter`
+- **Done when:** analyze and tests pass (guidelines at 360dp in light and dark, 200% text); the debug APK runs on the emulator. Live sign-up and reset need a Supabase project and the email templates (section 11).
+
+#### A2 to A11
+- [ ] A2 · Browse and item details at web parity (data layer: items, buildings, categories, demo data, search), ONNX search spike, then retire the web app
 - [ ] A3 · Report wizard and bottom bar (as M3) · A4 · Claims, dashboard, notifications (as M4) · A5 · Chat (as M5)
 - [ ] A6 · Home and account, theme picker saved on the phone (as M6) · A7 · Campus map with `maplibre_gl` (as M7)
 - [ ] A8 · Offline semantic search with ONNX Runtime (as M8) · A9 · Offline cache and queued drafts (replaces the PWA work in M9)

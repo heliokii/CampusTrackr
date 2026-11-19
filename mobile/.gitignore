@@ -1,3 +1,6 @@
+# Supabase keys for `flutter run --dart-define-from-file=env.json` (copy env.example.json)
+env.json
+
 # Miscellaneous
 *.class
 *.log

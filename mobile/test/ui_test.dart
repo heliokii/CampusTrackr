@@ -3,6 +3,7 @@ import 'package:campustrackr/widgets/ui/floor_picker.dart';
 import 'package:campustrackr/widgets/ui/found_tag.dart';
 import 'package:campustrackr/widgets/ui/match_reason.dart';
 import 'package:campustrackr/widgets/ui/return_path.dart';
+import 'package:campustrackr/widgets/ui/segmented.dart';
 import 'package:campustrackr/widgets/ui/status_tag.dart';
 import 'package:campustrackr/widgets/ui/ticket.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +64,18 @@ void main() {
     expect(find.text('EXACT WORD · TUMBLER'), findsOneWidget);
     await tester.pumpWidget(host(const MatchReason(words: [])));
     expect(find.byType(Text), findsNothing);
+  });
+
+  testWidgets('segmented control switches tabs and marks the selected one', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final picked = <int>[];
+    await tester.pumpWidget(host(Segmented(labels: const ['Sign in', 'Create account'], value: 0, onChanged: picked.add)));
+    expect(tester.getSemantics(find.text('Sign in')), isSemantics(isSelected: true));
+    expect(tester.getSemantics(find.text('Create account')), isSemantics(isSelected: false));
+    await tester.tap(find.text('Sign in')); // already selected: nothing happens
+    await tester.tap(find.text('Create account'));
+    expect(picked, [1]);
+    semantics.dispose();
   });
 
   testWidgets('ticket reads its label and count, not the mark', (tester) async {

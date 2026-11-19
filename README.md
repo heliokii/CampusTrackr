@@ -41,6 +41,8 @@ flutter test         # unit and widget tests at 360dp, light and dark
 
 Every push also builds a demo APK in GitHub Actions (artifact `campustrackr-demo-apk`) that testers can install on an Android phone.
 
+To connect the app to Supabase: copy `mobile/env.example.json` to `mobile/env.json` (it's gitignored), fill in the project URL and the publishable (anon) key, and run `flutter run --dart-define-from-file=env.json`. In the Supabase dashboard, the "Confirm signup" and "Reset password" email templates must include the 6-digit code, `{{ .Token }}`, because the app confirms accounts and resets passwords by code instead of by link.
+
 To try the map prototype, serve its folder over HTTP (browsers block `fetch` on `file://`):
 
 ```bash

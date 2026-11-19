@@ -1,33 +1,142 @@
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../theme/tokens.dart';
 import 'wordmark.dart';
 
-/// Screen frame: a 64dp header with the wordmark (tap for home), then the screen.
-class AppScaffold extends StatelessWidget {
-  const AppScaffold({super.key, required this.body});
+/// Screen frame with a large title (iOS pattern, kept on Android too).
+/// The title starts large in the content; once it scrolls under the bar a compact copy fades in,
+/// and the bar's hairline appears only while content is underneath it.
+class AppScaffold extends StatefulWidget {
+  const AppScaffold({
+    super.key,
+    required this.title,
+    required this.children,
+    this.kicker,
+    this.root = false,
+    this.actions = const [],
+  });
 
-  final Widget body;
+  final String title;
+
+  /// A ticket above the title, only when it carries data the title doesn't.
+  final Widget? kicker;
+  final List<Widget> children;
+
+  /// The home screen: the wordmark stays in the bar and there is no back button.
+  final bool root;
+  final List<Widget> actions;
+
+  @override
+  State<AppScaffold> createState() => _AppScaffoldState();
+}
+
+class _AppScaffoldState extends State<AppScaffold> {
+  final _header = GlobalKey();
+  var _under = false; // content is under the bar
+  var _collapsed = false; // the large title has gone under the bar
+
+  bool _onScroll(ScrollNotification n) {
+    if (n.depth != 0) return false;
+    final height = _header.currentContext?.size?.height ?? double.infinity;
+    final under = n.metrics.pixels > 0;
+    final collapsed = n.metrics.pixels >= height;
+    if (under != _under || collapsed != _collapsed) {
+      setState(() {
+        _under = under;
+        _collapsed = collapsed;
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final back = !widget.root && context.canPop();
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    return Scaffold(
+      body: NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverAppBar(
+              pinned: true,
+              automaticallyImplyLeading: false,
+              shape: _under ? Border(bottom: BorderSide(color: c.line)) : null,
+              titleSpacing: back ? 0 : kGutter,
+              leading: back
+                  ? IconButton(
+                      tooltip: 'Back',
+                      style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                      onPressed: () => context.pop(),
+                      icon: Icon(ios ? LucideIcons.chevronLeft : LucideIcons.arrowLeft, size: 24, color: c.ink),
+                    )
+                  : null,
+              title: widget.root
+                  ? const _HomeButton()
+                  : ExcludeSemantics(
+                      child: AnimatedOpacity(
+                        opacity: _collapsed ? 1 : 0,
+                        duration: AppMotion.of(context, AppMotion.quick),
+                        curve: AppMotion.house,
+                        child: Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.barTitle.copyWith(color: c.ink),
+                        ),
+                      ),
+                    ),
+              actions: widget.actions,
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                key: _header, // a box, so its height can be read
+                padding: const EdgeInsets.fromLTRB(kGutter, 24, kGutter, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 20,
+                  children: [
+                    ?widget.kicker,
+                    Semantics(header: true, child: Text(widget.title, style: AppType.pageTitle.copyWith(color: c.ink))),
+                  ],
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(kGutter, 16, kGutter, 48 + MediaQuery.paddingOf(context).bottom),
+              sliver: SliverToBoxAdapter(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 20, children: widget.children),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// The wordmark in the root bar; tapping it goes home.
+class _HomeButton extends StatelessWidget {
+  const _HomeButton();
 
   @override
   Widget build(BuildContext context) {
     void home() => context.go('/');
-    return Scaffold(
-      appBar: AppBar(
-        title: Semantics(
-          button: true,
-          label: 'CampusTrackr home',
-          onTap: home,
-          excludeSemantics: true,
-          child: InkWell(
-            onTap: home,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            child: const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Wordmark()),
-          ),
-        ),
+    return Semantics(
+      button: true,
+      label: 'CampusTrackr home',
+      onTap: home,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: home,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Wordmark()),
       ),
-      body: body,
     );
   }
 }
