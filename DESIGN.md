@@ -367,6 +367,7 @@ The `-dark` keys replace their light twins when `data-theme="dark"` is set on `<
 - **Rhythm:** 18px between stacked paragraphs, 22px card padding, 44 to 56px between a heading block and its content.
 - **Measure:** body at most 64ch, lead at most 56ch, headlines at most 19ch.
 - **Sideways mode** (the proposal's horizontal desktop scroll) belongs to the proposal page only. App screens scroll vertically.
+- **Native app (proposed):** the same tokens live in `mobile/lib/theme/tokens.dart` (`AppColors`, `AppType`). Phone sizes are the clamp() values at 360px. Controls are 48dp tall, Android's minimum touch target, instead of 44px. Flutter has no `text-transform`, so stamps are uppercased in code and screen readers get the original case. Focus shows a 2px orange edge on the control instead of an offset outline.
 
 ## Elevation & Depth
 

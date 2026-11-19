@@ -48,6 +48,7 @@ When they disagree, `DESIGN.md` wins on visuals and the documentation wins on pr
 - **Fonts:** Archivo via `@fontsource-variable/archivo/wdth.css` (family name `Archivo Variable`, weight and width axes) and IBM Plex Mono 500 via `@fontsource/ibm-plex-mono`, self-hosted
 - **Tests:** Playwright + `@axe-core/playwright`; unit checks with `node --test` · **CI/CD:** GitHub Actions + Vercel · **Package manager:** npm
 - **Demo mode:** with no `VITE_SUPABASE_URL` in `.env`, the app runs on clearly fake sample data and shows a `DEMO DATA` stamp. CI runs in demo mode, so it needs no secrets
+- **Mobile app (the new direction, section 12):** Flutter 3.50 stable (Dart 3.14) in `mobile/`, Android first, iPhone at release. Material comes from `package:material_ui/material_ui.dart` (`package:flutter/material.dart` is deprecated since 3.47). Routing with `go_router`, state with built-in `ChangeNotifier`. Fonts: the Archivo variable TTF and IBM Plex Mono Medium TTF in `mobile/assets/fonts/` (OFL). Same Supabase backend, same demo mode
 
 ```bash
 npm install
@@ -55,6 +56,11 @@ npm run dev            # http://localhost:5173
 npm run build          # must pass before any commit
 npm run test:unit      # must pass before any commit
 npm test               # Playwright against the production preview; must pass before any commit
+
+cd mobile
+flutter run            # on an Android phone or emulator (needs Android Studio and the SDK licences)
+flutter analyze        # must pass before any commit
+flutter test           # unit and widget tests at 360dp, light and dark; must pass before any commit
 ```
 
 ## 3. Information architecture
@@ -182,9 +188,21 @@ frontend/
     pages/               # one file per route
     components/ui/       # signature components: Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason
     components/<area>/   # common, browse, item-details, auth, ...
+mobile/                  # Flutter app (Android + iPhone)
+  pubspec.yaml           # dependencies, bundled fonts
+  assets/fonts/          # Archivo (variable), IBM Plex Mono Medium, OFL licences
+  lib/
+    app.dart             # router (paths mirror the web routes) and MaterialApp
+    theme/tokens.dart    # AppColors (light + dark), AppType, radii, motion, buildTheme
+    data/                # data layer, ported from frontend/utils as screens need it
+    screens/             # one file per screen
+    widgets/ui/          # signature widgets: Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason
+    widgets/common/      # AppScaffold, Wordmark, PressScale
+  test/                  # unit and widget tests (flutter test)
 ```
 
 - Function components with hooks; one component per file; named exports.
+- In `mobile/`: one widget per file; colors only through `AppColors.of(context)`; pure logic gets a test in `mobile/test/`.
 - Aliases: `@components`, `@pages`, `@utils`.
 - Pure logic (matching, mapping, parsing) gets a `*.test.mjs` next to it, run by `npm run test:unit`.
 - Commit style: conventional commits (`feat(report): add floor picker`).
@@ -212,6 +230,8 @@ frontend/
 - [ ] Retention period for resolved reports (RA 10173)
 - [ ] Routes for the map (`/map`) and desk queue (`/desk`)
 - [ ] Filipino copy pass
+- [ ] Application ID for the app stores (`com.example.campustrackr` is a placeholder; Google Play rejects it)
+- [ ] Owners of the Google Play Console and Apple Developer accounts (A11)
 
 ## 12. Build plan
 
@@ -295,3 +315,24 @@ Milestones run in order. Each one ends with a green `npm run build`, `npm run te
 - [ ] axe and Lighthouse pass on every screen in both themes; docs synced (sections 15 to 18); pilot data plan with the campus
 - Deps: `@vercel/analytics`
 - **Done when:** the pilot URL is live and the open items in section 11 are resolved or owned.
+
+### Mobile app (Flutter)
+
+The team chose a native app for Android and iPhone, built with Flutter, on the same Supabase backend. The web app stays as built (M0 to M2) until the app reaches parity in A2; then it is tagged `web-m2` and removed, and M3 to M11 above are carried out as A3 to A11 in the app. Each milestone ends with `flutter analyze` and `flutter test` green and screens checked on a 360dp phone in light and dark. Dependencies are asked for when their milestone starts.
+
+#### A0 · Foundation ✓
+- [x] Flutter 3.50 stable; `mobile/` for Android and iOS (application ID is a placeholder, section 11)
+- [x] `DESIGN.md` tokens as `AppColors` (light + dark) and `AppType`; Archivo and IBM Plex Mono bundled; theme follows the phone
+- [x] App shell (header with wordmark), 404 screen, placeholder Browse screen for `/` and `/browse`
+- [x] Signature widgets: `Ticket`, `FoundTag`, `StatusTag`, `ReturnPath`, `FloorPicker`, `MatchReason`
+- [x] Widget tests at 360dp in light and dark with Flutter's tap-target, label and contrast guidelines; CI job builds a demo APK (artifact)
+- Deps: `go_router`
+- **Done when:** analyze and tests pass, and the screens match the web rendering in both themes.
+
+#### A1 to A11
+- [ ] A1 · Data and auth: `supabase_flutter`, demo data, sign in and create account with consent, header Sign in; reset and confirm by 6-digit email code **(proposed)**
+- [ ] A2 · Browse and item details at web parity, ONNX search spike, then retire the web app
+- [ ] A3 · Report wizard and bottom bar (as M3) · A4 · Claims, dashboard, notifications (as M4) · A5 · Chat (as M5)
+- [ ] A6 · Home and account, theme picker saved on the phone (as M6) · A7 · Campus map with `maplibre_gl` (as M7)
+- [ ] A8 · Offline semantic search with ONNX Runtime (as M8) · A9 · Offline cache and queued drafts (replaces the PWA work in M9)
+- [ ] A10 · Security desk (as M10) · A11 · Release: Google Play first, then iPhone via a cloud Mac and TestFlight

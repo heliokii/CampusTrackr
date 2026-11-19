@@ -28,6 +28,19 @@ npm test             # build + Playwright (360px and 1440px, light and dark, axe
 
 To connect the backend: copy `.env.example` to `.env`, add the Supabase URL and anon key, and run `supabase/migrations/0001_core.sql` then `0002_seed.sql` in the Supabase SQL editor.
 
+### Mobile app (Flutter)
+
+CampusTrackr is moving to a native app for Android and iPhone in [`mobile/`](mobile/), on the same Supabase backend. Install the [Flutter SDK](https://docs.flutter.dev/get-started) (3.50 stable) and, for Android, Android Studio with the Android SDK; accept the SDK licences with `flutter doctor --android-licenses`.
+
+```bash
+cd mobile
+flutter run          # on an Android phone or emulator, demo mode
+flutter analyze
+flutter test         # unit and widget tests at 360dp, light and dark
+```
+
+Every push also builds a demo APK in GitHub Actions (artifact `campustrackr-demo-apk`) that testers can install on an Android phone.
+
 To try the map prototype, serve its folder over HTTP (browsers block `fetch` on `file://`):
 
 ```bash

@@ -27,3 +27,32 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # Flutter app. No Supabase secrets: like the web app, it runs on sample data (demo mode).
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.0
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      # signed with the debug key: for testers to sideload, not for the Play Store
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: campustrackr-demo-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
