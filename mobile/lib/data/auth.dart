@@ -1,5 +1,5 @@
 // Accounts: the session, Supabase Auth calls, and the plain-words messages and checks the screens show.
-// Copy is ported from the web screens (frontend/src/pages/Auth.jsx, ForgotPage.jsx, ResetPassword.jsx).
+// Copy is ported from the retired web app's Auth, ForgotPage and ResetPassword screens (git tag web-m2).
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';

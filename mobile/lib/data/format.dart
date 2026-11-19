@@ -1,4 +1,4 @@
-// Display helpers, ported from frontend/utils/format.js as screens need them.
+// Display helpers, ported from the retired web app's format.js (git tag web-m2) as screens need them.
 
 /// 1st, 2nd, 3rd, 4th, 11th, 12th, 13th, 21st, 111th.
 String ordinal(int n) {

@@ -608,15 +608,15 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│                          PRESENTATION LAYER                            │
-│  React 19  │  Vite 7  │  Tailwind CSS 4  │  Headless UI  │  Lucide     │
-│  React Router v7  │  React Hot Toast  │  Vercel Web Analytics          │
+│                 PRESENTATION LAYER (Android and iPhone)                │
+│  Flutter 3.50  │  material_ui  │  go_router  │  Lucide icons           │
+│  DESIGN.md tokens (AppColors, AppType)  │  Archivo + IBM Plex Mono     │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
 ┌──────────────────────────────────▼─────────────────────────────────────┐
 │                       CLIENT LOGIC & AI RUNTIME                        │
-│  UserProfileContext  │  findKeywordMatches (Lexical Engine)            │
-│  Transformers.js (On-Device Embeddings)  │  IndexedDB Cache Storage    │
+│  AuthController  │  keyword matching (lexical engine, A2)              │
+│  ONNX Runtime (on-device embeddings, A8)  │  SQLite cache (A8, A9)     │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
                   ┌────────────────┴────────────────┐
@@ -639,7 +639,7 @@ sequenceDiagram
     autonumber
     actor Finder as Student A (Finder)
     actor Loser as Student B (Owner)
-    participant UI as CampusTrackr Web App
+    participant UI as CampusTrackr App
     participant DB as Supabase PostgreSQL
     participant Storage as Supabase Storage
     participant Email as EmailJS Service
@@ -681,7 +681,7 @@ sequenceDiagram
 │                 ┌────────────────────┴────────────────────┐                      │
 │                 ▼                                         ▼                      │
 │        [LEXICAL BM25 MATCHER]                    [DENSE SEMANTIC AI]             │
-│    Tokenize, stem, stopwords               Transformers.js (all-MiniLM-L6-v2)    │
+│    Tokenize, stem, stopwords               ONNX Runtime (all-MiniLM-L6-v2)       │
 │    Exact names, room codes, serials        384-dimensional query embedding       │
 │                 │                                         │                      │
 │                 └────────────────────┬────────────────────┘                      │
@@ -690,7 +690,7 @@ sequenceDiagram
 │                    Weighted hybrid ranking                                       │
 │                                      │                                           │
 │                                      ▼                                           │
-│                 [LOCAL INDEXEDDB / CACHE STORAGE LAYER]                          │
+│                 [LOCAL SQLITE STORAGE ON THE PHONE]                              │
 │                 • Results computed on the device, no network round trip          │
 │                 • Works offline once model and catalog are cached                │
 │                 • No external AI API, so no per-search cost                      │
@@ -700,11 +700,11 @@ sequenceDiagram
 
 **Why on-device semantic search?** Keyword matching fails when people describe the same thing in different words: a search for *"water bottle"* misses an item reported as *"vacuum tumbler"*. And campuses have dead zones where cloud APIs cannot be reached.
 
-Running an embedding model in the browser with **Transformers.js** (WebAssembly or WebGPU) and comparing it against vectors cached in **IndexedDB** gives three things:
+Running an embedding model on the phone with **ONNX Runtime** and comparing it against vectors stored in **SQLite** gives three things (A8; a spike in A2 measures load time, embed time and app size first):
 
 1. **Natural language.** People describe items the way they think of them: color, brand, marks, location.
 2. **Privacy and no network wait.** The query is processed on the user's device; nothing is sent to a third-party AI provider.
-3. **Offline use.** The PWA service worker caches the model weights and catalog vectors, so search keeps working without a connection.
+3. **Offline use.** The model ships inside the app and the catalog vectors are stored on the phone, so search keeps working without a connection.
 
 The match reason shown in the UI ([section 3](#3-from-proposal-to-app-signature-motifs)) comes from this pipeline: a high semantic score with no shared tokens shows `SAME MEANING`; a BM25 hit on a token shows `EXACT WORD`.
 
@@ -728,7 +728,7 @@ The match reason shown in the UI ([section 3](#3-from-proposal-to-app-signature-
 
 **Capabilities**
 
-1. **Building extrusion.** Buildings are raised 3D shapes drawn by **MapLibre GL JS** from GeoJSON footprint polygons.
+1. **Building extrusion.** Buildings are raised 3D shapes drawn by **MapLibre** (`maplibre_gl`, A7) from GeoJSON footprint polygons.
 2. **Building-level filtering.** Picking a building shows only the items reported there.
 3. **One-tap location tagging.** In the report form, users pick the building and floor on the map, which sets standard location IDs.
 4. **Hotspot coloring.** Buildings shift color with their number of active reports, showing where losses happen most. The count is also written in the panel.
@@ -737,7 +737,7 @@ The match reason shown in the UI ([section 3](#3-from-proposal-to-app-signature-
 **Pilot map data (BatStateU Alangilan)**
 
 - **In the proposal:** the same map runs offline inside [`CampusTrackr_Proposal.html`](CampusTrackr_Proposal.html), section H.2 (library and data inlined).
-- **Prototype:** [`campus-map/index.html`](campus-map/index.html) with [`campus-map/batstateu-alangilan.geojson`](campus-map/batstateu-alangilan.geojson). Serve the folder over HTTP (for example `python -m http.server 8000 -d campus-map`), because browsers block `fetch` on `file://`.
+- **Data:** [`campus-map/batstateu-alangilan.geojson`](campus-map/batstateu-alangilan.geojson), the single source of buildings and floors for the app and the database seed. The browser prototype that drew it (`campus-map/index.html`) is retired with the web app and kept at git tag `web-m2`; A7 rebuilds the map in the app.
 - **Source:** OpenStreetMap campus boundary (way `489736729`) and the 17 building footprints inside it. Data © OpenStreetMap contributors, ODbL; attribution must stay visible on every map.
 - **Heights:** the OSM `height` tag when present, otherwise `building:levels × 3.5 m`; buildings with no level count are drawn as one floor. Heights are approximate.
 - **Unnamed buildings:** carry a visible placeholder name (`Building NN (name needed)`) and `name_verified: false` until the campus confirms them.
@@ -751,23 +751,24 @@ The match reason shown in the UI ([section 3](#3-from-proposal-to-app-signature-
 
 ## 14. Application Routing and Page Index
 
-All routes are declared in `frontend/src/App.jsx` using React Router v7. UX notes for each screen are in [section 4](#4-screens).
+Screens are declared in `mobile/lib/app.dart` with `go_router`; paths keep the proposal's routes so links keep their shape. UX notes for each screen are in [section 4](#4-screens).
 
-| Route Path | View Component | Route Guard | Purpose |
+| Path | Screen (`mobile/lib/screens/`) | Guard | Purpose |
 | :--- | :--- | :--- | :--- |
-| `/` | `Browse.jsx` | Public | Default root path; public searchable directory of all active items. |
-| `/browse` | `Browse.jsx` | Public | Paginated item directory with category filters, search, and claim triggers. |
-| `/home` | `Home.jsx` | Public | Landing page explaining the report, match, claim and return flow. |
-| `/item/:id` | `ItemDetails.jsx` | Public (claiming requires sign-in) | Item photos, description, location, Return Path and claim modal trigger. |
-| `/auth` | `Auth.jsx` | Public | Sign in and registration via Supabase Auth. |
-| `/forgot-password` | `ForgotPage.jsx` | Public | Starts an email password recovery request. |
-| `/reset-password` | `ResetPassword.jsx` | Public (via token link) | Sets a new password after a recovery link. |
-| `/report` | `Report.jsx` | **Protected** | Four-step report wizard ("I lost something" / "I found something"). |
-| `/account` | `AccountDetail.jsx` | **Protected** | Profile, avatar, activity statistics, theme setting. |
-| `/manage-dashboard` | `ManageDashboard.jsx` | **Protected** | Three tabs for incoming claims, submitted claims, and filed reports. |
-| `/chat` | `ChatPage.jsx` | **Protected** | Real-time messaging between finders and approved claimants. |
-| `/map` *(proposed)* | `CampusMap.jsx` | Public | Full-screen 3D campus map with building list and floor picker. |
-| `/desk` *(proposed)* | `DeskQueue.jsx` | **Protected (desk role)** | Intake and release queue for security desk staff. |
+| `/` | `browse_screen.dart` | Public | Default screen; searchable directory of all active items (placeholder until A2). |
+| `/browse` | `browse_screen.dart` | Public | Item directory with search, filters and item cards. |
+| `/home` | `home_screen.dart` (A6) | Public | First-launch welcome explaining the report, match, claim and return flow *(proposed)*. |
+| `/item/:id` | `item_screen.dart` (A2) | Public (claiming requires sign-in) | Item photos, description, location, Return Path and the claim sheet. |
+| `/auth` | `auth_screen.dart` | Public | Sign in, or create an account with consent and confirm it with a 6-digit email code. |
+| `/forgot-password` | `forgot_password_screen.dart` | Public | Email, then the 6-digit code and a new password on one screen *(proposed: replaces the web's emailed link and `/reset-password`)*. |
+| `/report` | `report_screen.dart` (A3) | **Protected** | Four-step report wizard ("I lost something" / "I found something"). |
+| `/account` | `account_screen.dart` (A6) | **Protected** | Profile, avatar, activity statistics, theme setting. |
+| `/manage-dashboard` | `dashboard_screen.dart` (A4) | **Protected** | Three tabs for incoming claims, submitted claims, and filed reports. |
+| `/chat` | `chat_screen.dart` (A5) | **Protected** | Real-time messaging between finders and approved claimants. |
+| `/map` *(proposed)* | `map_screen.dart` (A7) | Public | 3D campus map with building list and floor picker. |
+| `/desk` *(proposed)* | `desk_screen.dart` (A10) | **Protected (desk role)** | Intake and release queue for security desk staff. |
+
+Unknown paths open the not-found screen (`not_found_screen.dart`).
 
 ---
 
@@ -880,7 +881,7 @@ erDiagram
 - A trigger creates the profile on sign-up and stores the consent time from the sign-up form.
 - Emails stay in Supabase Auth; no table copies them.
 
-**Seed (`0002_seed.sql`):** generated by `npm run gen:seed` from `campus-map/batstateu-alangilan.geojson` (17 buildings) and `frontend/utils/categories.js` (12 categories). A unit check fails if the committed file is out of date.
+**Seed (`0002_seed.sql`):** generated by `node scripts/gen-seed.mjs` from `campus-map/batstateu-alangilan.geojson` (17 buildings) and `mobile/assets/data/categories.json` (12 categories, the same list the app uses). A unit check fails if the committed file is out of date.
 
 **SQL checks:** `supabase/tests/prelude.sql` stands in for Supabase's `auth` schema and API roles on plain Postgres; `supabase/tests/rls.sql` asserts the rules above (visibility, impersonation, role escalation, floor range). Run both, with the migrations in between, against a scratch Postgres.
 
@@ -938,130 +939,100 @@ erDiagram
 
 ```
 CampusTrackr/
-├── .github/workflows/ci.yml      # Node 22: install, unit checks, Playwright in demo mode
-├── campus-map/                   # 3D map prototype + batstateu-alangilan.geojson (source of building data)
-├── frontend/                     # The app (npm workspace)
-│   ├── index.html                # Meta tags; sets the theme before first paint
-│   ├── vite.config.js            # Aliases @components @pages @utils; reads ../.env; builds to ../dist
-│   ├── public/favicon.svg
-│   ├── utils/                    # Data layer and pure helpers (helpers have unit checks)
-│   │   ├── supabase.js           # Client, or demo mode when keys are missing
-│   │   ├── items.js              # listItems / getItem (never selects reporter identity)
-│   │   ├── demo-data.js          # Made-up sample reports for demo mode
-│   │   ├── buildings.js          # Buildings parsed from the campus GeoJSON
-│   │   ├── categories.js         # Category list (also seeds the database)
-│   │   ├── findKeywordMatches.js # Stopwords, plural folding, word overlap
-│   │   ├── search.js             # Filters, ranking and pagination on the device
-│   │   ├── returnPath.js         # Item and claim status → Return Path step
-│   │   ├── format.js             # Asia/Manila dates, relative time, "CICS · 3F"
-│   │   ├── safeNext.js           # Same-site redirect after sign-in
-│   │   └── utils.test.mjs        # node --test checks
-│   └── src/
-│       ├── main.jsx              # Router, follows the system theme
-│       ├── App.jsx               # Routes and toaster
-│       ├── index.css             # DESIGN.md tokens (light + dark), fonts, component styles
-│       ├── pages/                # Browse, ItemDetails, Auth, ForgotPage, ResetPassword, NotFound
-│       └── components/
-│           ├── ui/               # Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason
-│           ├── common/           # Layout, Header, AuthProvider, ProtectedRoute, DemoNotice
-│           ├── browse/           # SearchBar, Filters, ItemCard, Pagination
-│           ├── item-details/     # ItemPhoto, ItemActions
-│           └── auth/             # FormField, FormError
+├── .github/workflows/ci.yml      # Flutter analyze and tests, seed check, demo APK
+├── campus-map/
+│   └── batstateu-alangilan.geojson  # Source of building and floor data (OpenStreetMap)
+├── mobile/                       # The app (Flutter, Android and iPhone)
+│   ├── pubspec.yaml              # Dependencies and bundled fonts
+│   ├── env.example.json          # Supabase keys template (copy to env.json, gitignored)
+│   ├── android/ · ios/           # Platform projects (launch screen, manifest, predictive back)
+│   ├── assets/fonts/             # Archivo (variable), IBM Plex Mono Medium, OFL licences
+│   ├── assets/data/categories.json  # Category list (also seeds the database)
+│   ├── lib/
+│   │   ├── main.dart             # Edge-to-edge, backend start-up
+│   │   ├── app.dart              # Router (go_router) and MaterialApp
+│   │   ├── theme/tokens.dart     # DESIGN.md tokens: AppColors, AppType, radii, motion, theme
+│   │   ├── data/                 # supabase.dart (client or demo mode), auth.dart, format.dart
+│   │   ├── screens/              # browse, auth, forgot_password, not_found
+│   │   └── widgets/
+│   │       ├── ui/               # Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason, Segmented
+│   │       ├── form/             # Field, FormError, ConsentCheck
+│   │       └── common/           # AppScaffold, Wordmark, PressScale, PrimaryButton, AuthScope, AccountButton, DemoNotice
+│   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
 ├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
 ├── supabase/
 │   ├── migrations/               # 0001_core.sql, 0002_seed.sql (one file per milestone)
 │   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
-├── tests/                        # Playwright: smoke.spec.js, browse.spec.js
-├── playwright.config.js          # 360px and 1440px, light and dark
-├── package.json                  # Workspace root; all scripts run from here
-├── vercel.json                   # Build command, output dir, SPA rewrite
-├── CLAUDE.md · DESIGN.md · README.md · .env.example
+├── CLAUDE.md · DESIGN.md · README.md
 └── CampusTrackr_Proposal.html · CampusTrackr-Project-Documentation.md
 ```
+
+The retired web app (React, M0 to M2) is kept at git tag `web-m2`.
 
 ---
 
 ## 17. Development Setup
 
-### 17.1 Environment configuration (`.env`)
+### 17.1 Keys (`mobile/env.json`)
 
-Copy `.env.example` to `.env` at the repository root. With the Supabase values empty, the app runs in **demo mode**: made-up sample reports and a `DEMO DATA` notice, with accounts turned off.
+Copy `mobile/env.example.json` to `mobile/env.json` (gitignored) and pass it at build time with `--dart-define-from-file=env.json`. Without it, the app runs in **demo mode**: made-up sample reports and a `DEMO DATA` notice, with accounts turned off.
 
-```bash
-# Supabase: Project Settings > API (empty = demo mode)
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
-
-# EmailJS (M4)
-VITE_EMAILJS_SERVICE_ID=your_emailjs_service_id
-VITE_EMAILJS_PUBLIC_KEY=your_emailjs_public_key
-VITE_EMAILJS_TEMPLATE_CLAIM_SUBMITTED=template_claim_submitted
-VITE_EMAILJS_TEMPLATE_CLAIM_APPROVED=template_claim_approved
-VITE_EMAILJS_TEMPLATE_CLAIM_REJECTED=template_claim_rejected
-
-# Analytics (M11)
-VITE_ENABLE_VERCEL_ANALYTICS=false
-
-# Playwright against a live backend (optional)
-TEST_USER_EMAIL=testuser@campus.edu
-TEST_USER_PASSWORD=YourSecureTestPassword123
-BASE_URL=http://localhost:4173
+```json
+{
+  "SUPABASE_URL": "https://your-project.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_..."
+}
 ```
 
-**Connecting Supabase:** create a project, paste its URL and anon key into `.env`, then run `supabase/migrations/0001_core.sql` and `0002_seed.sql` in order in the SQL editor.
+`SUPABASE_URL` is the API URL, not the dashboard address. The publishable key is the public anon key; never put the secret key in the app. EmailJS keys join this file in A4.
+
+**Connecting Supabase:** run `supabase/migrations/0001_core.sql` and `0002_seed.sql` in order in the SQL editor, and make the "Confirm signup" and "Reset password" email templates include the 6-digit code, `{{ .Token }}`.
 
 ### 17.2 CLI commands
 
-Node 20.19+ (CI uses 22).
+Flutter 3.50 stable, Android Studio with the Android SDK (licences accepted), and Node 20+ for the seed script.
 
-| Command | Action |
+| Command (from `mobile/`) | Action |
 | :--- | :--- |
-| `npm install` | Installs the workspace (root + `frontend/`). |
-| `npm run dev` | Starts Vite on `http://localhost:5173`. |
-| `npm run build` | Builds the app into `/dist`. |
-| `npm run preview` | Serves the build on `http://localhost:4173`. |
-| `npm run test:unit` | Runs the `node --test` checks (search, formatting, redirects, seed). |
-| `npm test` | Builds, then runs Playwright at 360px and 1440px, light and dark, with axe. |
-| `npm run gen:seed` | Regenerates `0002_seed.sql` after the GeoJSON or categories change. |
-| `npx playwright test --debug` | Opens the Playwright Inspector. |
+| `flutter run` | Runs the app on an Android phone or emulator in demo mode. |
+| `flutter run --dart-define-from-file=env.json` | Runs the app against Supabase. |
+| `flutter analyze` | Static analysis; must pass before any commit. |
+| `flutter test` | Unit and widget tests; must pass before any commit. |
+| `flutter build apk --release` | Builds an APK signed with the debug key, for testers. |
+| `node ../scripts/gen-seed.mjs` | Regenerates `0002_seed.sql` after the GeoJSON or categories change. |
+| `node --test ../scripts/gen-seed.test.mjs` | Checks that the seed is up to date. |
 
 ---
 
 ## 18. Quality Assurance and CI/CD
 
-### 18.1 End-to-end tests (`tests/`)
+### 18.1 Tests (`mobile/test/`)
 
-Each test runs four times: 360px and 1440px, light and dark.
+Widget tests run on a 360dp phone in light and dark:
 
-- **`smoke.spec.js`**:
-  - header, skip link, one `h1`, theme follows the system, no sideways scroll;
-  - axe (WCAG 2.2 AA; serious and critical issues fail) on Browse, Item and Auth;
-  - 404 for unknown pages and reports.
-- **`browse.spec.js`**:
-  - search ranks the full match first and shows why it matched;
-  - type, building and floor filters live in the URL and survive reload;
-  - pagination;
-  - the item page shows the found tag and Return Path, with no reporter identity;
-  - guests are sent to sign in before claiming.
-- **From M3**, the original journey (sign in, report a lost item with a photo, see it in the catalog) runs against a test Supabase project using the `TEST_*` variables.
+- **`app_test.dart`**:
+  - header, one page title, the theme follows the phone;
+  - Flutter's `androidTapTargetGuideline`, `iOSTapTargetGuideline`, `labeledTapTargetGuideline` and `textContrastGuideline` on every screen;
+  - unknown paths show the not-found screen; Sign in opens the account screen and back returns;
+  - the large title collapses into the bar on scroll; every screen lays out at 200% text.
+- **`auth_test.dart`**: sign-in and create-account checks, the messages for failed calls, safe `?next=` paths, and the account screens in demo mode.
+- **`ui_test.dart`** and **`format_test.dart`**: the signature widgets (order, semantics, states) and display helpers.
+- **From A3**, the full journey (sign in, report an item with a photo, see it in the catalog) runs against a test Supabase project.
 
 ### 18.2 GitHub Actions CI (`.github/workflows/ci.yml`)
 
 Runs on every push and pull request to `main`:
 
-1. Checks out the repository and sets up Node.js 22 with the npm cache.
-2. `npm ci`.
-3. `npm run test:unit`.
-4. Installs Playwright Chromium with system dependencies.
-5. `npm test` (build + Playwright). No secrets are needed: CI runs in demo mode.
-6. Uploads the Playwright report when something fails.
+1. Checks out the repository and sets up Java 17 and Flutter 3.50.
+2. `flutter pub get`, `flutter analyze`, `flutter test`.
+3. `node --test scripts/gen-seed.test.mjs` (the seed matches the campus data and categories).
+4. `flutter build apk --release`, uploaded as the `campustrackr-demo-apk` artifact for 14 days. No secrets are needed: CI builds run in demo mode.
 
 ### 18.3 Design checks
 
 - Contrast of every token pair in [`DESIGN.md`](DESIGN.md) stays at AA in both themes.
-- axe runs in the Playwright suite; Lighthouse joins at M11.
-- `impeccable detect` over `frontend/src` after UI changes.
-- Screens are checked by eye at 360px and 1440px, in light and dark.
+- Flutter's accessibility guidelines run in the widget tests on every screen.
+- Screens are checked by eye on a 360dp phone, in light and dark, and at 200% text, on the Android emulator.
 
 ---
 
@@ -1081,8 +1052,8 @@ Items 1 to 5 and 7 are built into `0001_core.sql` (M1), since the database start
 
 ### 19.2 Feature enhancements
 
-1. **On-device vector search.** Ship Transformers.js with IndexedDB caching for offline semantic search, and show the match reason in results.
-2. **3D campus map.** Ship MapLibre GL extrusion layers from the campus footprints, with hotspot coloring and one-tap location tagging.
+1. **On-device vector search.** Ship ONNX Runtime with vectors stored in SQLite for offline semantic search, and show the match reason in results (A8).
+2. **3D campus map.** Ship MapLibre (`maplibre_gl`) extrusion layers from the campus footprints, with hotspot coloring and one-tap location tagging (A7).
 3. **Security desk role.** Role-based access so desk officers manage storage shelves, intake surrendered items, and settle contested claims (P0 pilot scope).
 4. **Auto-expiry.** Archive unresolved reports after a set academic-term threshold (for example 90 days).
 5. **UI system.** Move the app to the [`DESIGN.md`](DESIGN.md) tokens and signature components (Ticket, Found Tag, Return Path, Floor Picker), light and dark.
@@ -1098,18 +1069,21 @@ Items 1 to 5 and 7 are built into `0001_core.sql` (M1), since the database start
 | **Claim** | A formal request by a user asserting ownership of a found item, supported by proof. |
 | **Design token** | A named design value (color, type size, radius) shared by design and code; defined in [`DESIGN.md`](DESIGN.md). |
 | **Extrusion** | In map rendering, raising a 2D building outline along the vertical axis to make a 3D block. |
+| **Flutter** | Google's toolkit for building one app for Android and iPhone from a single Dart codebase; CampusTrackr's app is built with it. |
 | **Found tag** | The orange luggage-tag shape that marks a found item in the interface. |
-| **IndexedDB** | A browser database for larger structured data, used here for the offline catalog and vectors. |
+| **IndexedDB** | A browser database for larger structured data. The proposal's web plan used it for the offline catalog; the app uses SQLite instead. |
 | **Multi-tenancy** | One deployment serving many organizations, with each organization's data kept separate (here, by row-level security). |
 | **ODbL** | **Open Database License.** The license for OpenStreetMap data; it allows reuse with attribution. |
 | **OLTP** | **Online Transaction Processing.** The operational database that handles day-to-day inserts and updates. |
+| **ONNX Runtime** | A library that runs machine learning models on the phone with no server; the app uses it for search embeddings. |
 | **OSM** | **OpenStreetMap.** A free, community-built world map, used here for campus building footprints. |
-| **PWA** | **Progressive Web App.** A web app with a service worker and manifest, installable and usable offline. |
+| **PWA** | **Progressive Web App.** A web app with a service worker and manifest, installable and usable offline. The proposal's first plan; the product is now a native app. |
 | **Return Path** | The four-step tracker (Reported, Claimed, Approved, Returned) shown on item, claim and chat screens. |
 | **RLS** | **Row-Level Security.** A PostgreSQL feature that limits which rows a user can read or change, based on their signed-in identity. |
 | **SaaS** | **Software as a Service.** Software sold as a subscription and run by the vendor; CampusTrackr's business model ([section H](#h--scalability-and-business-model)). |
 | **Semantic search** | Search by meaning using vector embeddings, rather than literal keyword matching. |
+| **SQLite** | A small database stored in a file on the phone; the app keeps the offline catalog and search vectors in it. |
 | **Star schema** | An analytics database design with a central fact table surrounded by dimension tables. |
 | **Ticket** | The numbered label (orange block plus ink strip) that heads every section and screen. |
-| **Transformers.js** | A library that runs machine learning models in the browser through WebAssembly or WebGPU, with no server. |
+| **Transformers.js** | A library that runs machine learning models in the browser through WebAssembly or WebGPU. The proposal's web plan; the app uses ONNX Runtime. |
 | **WCAG** | **Web Content Accessibility Guidelines.** CampusTrackr targets version 2.2, level AA. |
