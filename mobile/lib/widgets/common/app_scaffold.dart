@@ -88,7 +88,8 @@ class _AppScaffoldState extends State<AppScaffold> {
                       icon: Icon(ios ? LucideIcons.chevronLeft : LucideIcons.arrowLeft, size: 24, color: c.ink),
                     )
                   : null,
-              title: widget.root
+              // with nothing to go back to (a link, a redirect), the wordmark is the way home
+              title: widget.root || !back
                   ? const _HomeButton()
                   : ExcludeSemantics(
                       child: AnimatedOpacity(

@@ -3,6 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app_test.dart';
 
+// Results are a lazy list: scroll until the card is built and on screen.
+Future<void> scrollTo(WidgetTester tester, Finder finder) =>
+    tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
+
 Future<void> tapVisible(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);
   await tester.pumpAndSettle();
@@ -24,6 +28,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'tumbler');
     await tester.pumpAndSettle();
     expect(find.text('1 report'), findsOneWidget);
+    await scrollTo(tester, find.text('Vacuum tumbler, black'));
     expect(find.text('Vacuum tumbler, black'), findsOneWidget);
     expect(find.text('EXACT WORD · TUMBLER'), findsOneWidget);
 
@@ -40,6 +45,7 @@ void main() {
     await tapVisible(tester, find.text('3F'));
     expect(find.text('1 report'), findsOneWidget);
 
+    await scrollTo(tester, find.text('Blue lunch box with stickers'));
     await tapVisible(tester, find.text('Blue lunch box with stickers'));
     expect(find.bySemanticsLabel('Blue lunch box with stickers'), findsWidgets);
     await tester.tap(find.byTooltip('Back'));
@@ -57,7 +63,8 @@ void main() {
     await tester.enterText(find.byType(TextField), 'saxophone');
     await tester.pumpAndSettle();
     expect(find.text('0 reports'), findsOneWidget);
-    expect(find.text('Nothing matches yet.'), findsOneWidget);
+    await scrollTo(tester, find.text('Nothing matches yet.'));
+    expect(find.text('Report it lost'), findsOneWidget);
   });
 
   testWidgets('pull to refresh reloads the reports', (tester) async {

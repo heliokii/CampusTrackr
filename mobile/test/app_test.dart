@@ -74,6 +74,27 @@ void main() {
     expect(find.text('Lost and found'), findsOneWidget);
   });
 
+  testWidgets('the bottom bar sends guests to sign in before reporting, and Browse stays where it was', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await openApp(tester, '/');
+    expect(tester.getSemantics(find.bySemanticsLabel('Browse')), isSemantics(isButton: true, isSelected: true));
+    await tester.tap(find.bySemanticsLabel('Report'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to claim and report'), findsWidgets);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lost and found'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a link straight to /report signs in first, and the wordmark leads home', (tester) async {
+    await openApp(tester, '/report');
+    expect(find.text('Sign in to claim and report'), findsWidgets);
+    await tester.tap(find.bySemanticsLabel('CampusTrackr home'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lost and found'), findsOneWidget);
+  });
+
   testWidgets('the large title collapses into the bar when it scrolls away', (tester) async {
     await openApp(tester, '/');
     await tester.tap(find.widgetWithText(OutlinedButton, 'Sign in'));

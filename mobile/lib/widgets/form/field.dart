@@ -21,6 +21,7 @@ class Field extends StatefulWidget {
     this.action = TextInputAction.next,
     this.onSubmitted,
     this.onChanged,
+    this.maxLines = 1,
   });
 
   final String label;
@@ -34,6 +35,9 @@ class Field extends StatefulWidget {
   final TextInputAction action;
   final ValueChanged<String>? onSubmitted;
   final ValueChanged<String>? onChanged;
+
+  /// More than 1 makes a text area: it grows to this many lines and Enter starts a new line.
+  final int maxLines;
 
   @override
   State<Field> createState() => _FieldState();
@@ -66,6 +70,7 @@ class _FieldState extends State<Field> {
       enableSuggestions: plain,
       textCapitalization: kind == FieldKind.name ? TextCapitalization.words : TextCapitalization.none,
       keyboardType: switch (kind) {
+        _ when widget.maxLines > 1 => TextInputType.multiline,
         FieldKind.email => TextInputType.emailAddress,
         FieldKind.code => TextInputType.number,
         FieldKind.name => TextInputType.name,
@@ -82,7 +87,9 @@ class _FieldState extends State<Field> {
       inputFormatters: kind == FieldKind.code
           ? [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)]
           : null,
-      textInputAction: widget.action,
+      minLines: widget.maxLines > 1 ? 3 : null,
+      maxLines: widget.maxLines,
+      textInputAction: widget.maxLines > 1 ? TextInputAction.newline : widget.action,
       onSubmitted: widget.onSubmitted,
       onChanged: widget.onChanged,
       style: (kind == FieldKind.code ? AppType.codeInput : AppType.bodyUi).copyWith(color: widget.enabled ? c.ink : c.muted),

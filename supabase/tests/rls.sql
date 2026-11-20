@@ -1,4 +1,4 @@
--- Checks for 0001_core.sql + 0002_seed.sql. Run after prelude.sql and the migrations. Any failure stops psql.
+-- Checks for 0001_core.sql to 0003_storage.sql. Run after prelude.sql and the migrations. Any failure stops psql.
 \set ON_ERROR_STOP 1
 
 -- Two students sign up
@@ -20,9 +20,12 @@ select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111
 insert into public.items (report_type, item_name, category_id, building_id, floor)
 values ('found', 'Vacuum tumbler, black', 'bottles', 'ceafa', 1);
 
+-- (checked as the database owner: the API roles can't read reporter_id since 0003)
+reset role;
 do $$ begin
   assert (select reporter_id from public.items limit 1) = '11111111-1111-1111-1111-111111111111', 'reporter defaults to the signed-in user';
 end $$;
+set role authenticated;
 
 -- Floor 9 does not exist in CEAFA (5 floors)
 do $$ begin
@@ -89,6 +92,64 @@ end $$;
 select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
 do $$ begin
   assert (select count(*) from public.items) = 2, 'reporter sees her resolved report';
+end $$;
+
+-- 0003: nobody reads reporter_id through the API; every other column still reads
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+do $$ begin
+  perform reporter_id from public.items;
+  raise exception 'anon can read reporter_id';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  assert (select item_name from public.items limit 1) = 'Vacuum tumbler, black', 'anon reads the other columns';
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ begin
+  perform reporter_id from public.items;
+  raise exception 'a signed-in user can read reporter_id';
+exception when insufficient_privilege then null;
+end $$;
+
+-- 0003: Ben can't add photos to Ana's report, as rows or as files
+do $$
+declare tumbler text := (select id::text from public.items where item_name = 'Vacuum tumbler, black');
+begin
+  begin
+    insert into public.item_photos (item_id, path, position) values (tumbler::uuid, tumbler || '/0.webp', 0);
+    raise exception 'Ben added a photo row to Ana''s report';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into storage.objects (bucket_id, name) values ('item-photos', tumbler || '/0.webp');
+    raise exception 'Ben uploaded a photo to Ana''s report';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- 0003: Ana can, under her report's folder only
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$
+declare tumbler text := (select id::text from public.items where item_name = 'Vacuum tumbler, black');
+begin
+  insert into public.item_photos (item_id, path, position) values (tumbler::uuid, tumbler || '/0.webp', 0);
+  insert into storage.objects (bucket_id, name) values ('item-photos', tumbler || '/0.webp');
+  begin
+    insert into storage.objects (bucket_id, name) values ('item-photos', 'not-a-report/0.webp');
+    raise exception 'a file outside a report''s folder was allowed';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into storage.objects (bucket_id, name) values ('item-photos', '0.webp');
+    raise exception 'a file at the bucket root was allowed';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+set role anon;
+do $$ begin
+  assert (select count(*) from public.item_photos) = 1, 'anyone sees photos of an open report';
 end $$;
 
 reset role;

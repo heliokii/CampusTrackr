@@ -15,6 +15,7 @@ class FloorPicker extends StatelessWidget {
     required this.onChanged,
     this.counts = const {},
     this.label = 'Floor',
+    this.allowAll = true,
   });
 
   final int levels;
@@ -25,29 +26,36 @@ class FloorPicker extends StatelessWidget {
   final Map<int, int> counts;
   final String label;
 
+  /// Offers "All floors" (filters). A report sits on one floor, so the report form turns it off.
+  final bool allowAll;
+
   @override
   Widget build(BuildContext context) {
     return Semantics(
       container: true,
       label: label,
       explicitChildNodes: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 240),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 4,
-          children: [
-            for (var f = levels; f >= 1; f--)
-              _Slab(
-                text: '${f}F',
-                count: counts[f] ?? 0,
-                selected: value == f,
-                spoken: '${ordinal(f)} floor${(counts[f] ?? 0) > 0 ? ', ${counts[f]} reports' : ''}',
-                onTap: () => onChanged(value == f ? null : f),
-              ),
-            if (levels > 1)
-              _Slab(text: 'All floors', selected: value == null, dashed: true, spoken: 'All floors', onTap: () => onChanged(null)),
-          ],
+      // left-aligned at its own width, even inside a stretching column
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 240),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 4,
+            children: [
+              for (var f = levels; f >= 1; f--)
+                _Slab(
+                  text: '${f}F',
+                  count: counts[f] ?? 0,
+                  selected: value == f,
+                  spoken: '${ordinal(f)} floor${(counts[f] ?? 0) > 0 ? ', ${counts[f]} reports' : ''}',
+                  onTap: () => onChanged(value == f ? null : f),
+                ),
+              if (levels > 1 && allowAll)
+                _Slab(text: 'All floors', selected: value == null, dashed: true, spoken: 'All floors', onTap: () => onChanged(null)),
+            ],
+          ),
         ),
       ),
     );

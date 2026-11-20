@@ -84,6 +84,8 @@ The bottom bar (A3) holds Browse, Map, Report, Claims and Chat; the header holds
 - Item status: `active` → `pending_claim` → `resolved`; back to `active` when a claim is rejected; `archived` after the term limit. Claim status: `pending` → `approved` or `rejected`.
 - **No contact data on items or claims.** Emails live only in Supabase Auth. `profiles` holds no email or phone. Never show a reporter's or claimant's name in public views; show "a verified student" instead.
 - Proof text and proof photos are visible only to the item's reporter and desk staff. Enforce this with RLS policies, not just the UI.
+- The API roles cannot read `items.reporter_id` (column grants in `0003_storage.sql`); select columns by name, never `*`. Policies still compare it; anything else that asks "is this mine?" calls `public.owns_item(id)`. "My reports" (A4) needs an RPC built on it.
+- Report photos live in the public `item-photos` bucket at `<item id>/<position>.webp`; only the item's reporter can add or remove them, and nobody can list the bucket.
 - Chat exists only after a claim is approved.
 - Ask for consent at registration (Data Privacy Act of 2012, RA 10173). Collect only what is needed.
 - OpenStreetMap attribution stays visible on every map and wherever building data is shown: `© OpenStreetMap contributors (ODbL)`.
@@ -188,7 +190,7 @@ mobile/
 
 - [ ] Names for the 12 unnamed Alangilan buildings (with the campus)
 - [x] Repository URL (https://github.com/heliokii/CampusTrackr)
-- [ ] Supabase: run `0001_core.sql` and `0002_seed.sql` in the project's SQL editor; keys go in `mobile/env.json`
+- [ ] Supabase: run `0001_core.sql`, `0002_seed.sql` and `0003_storage.sql` in the project's SQL editor; keys go in `mobile/env.json`
 - [ ] Supabase email templates "Confirm signup" and "Reset password" must show the code (`{{ .Token }}`), and the email OTP length must stay 6 (the app's code field takes 6 digits)
 - [ ] Application ID for the app stores (`com.example.campustrackr` is a placeholder; Google Play rejects it)
 - [ ] Owners of the Google Play Console and Apple Developer accounts (A11)
@@ -234,12 +236,14 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - Deps: `share_plus`
 - **Done when:** a search for "tumbler" finds the sample tumbler; filters keep their state; item screens show the found tag and Return Path; no reporter identity appears anywhere.
 
-### A3 · Report wizard
-- [ ] Bottom bar (Browse, Report, then Map, Claims, Chat as they land), 48dp targets with labels
-- [ ] `/report` in four steps (Type, What, Where and when, Review) with ticket `REPORT · 0N / 04`; values kept when going back
-- [ ] Camera or gallery photo, compressed to WebP on the phone, uploaded to the `item-photos` bucket (migration `0003_storage.sql`), dashed dropzone
-- [ ] Building list + `FloorPicker`; time defaults to now (Asia/Manila)
-- [ ] After submit: the item screen plus **Possible matches** from keyword search
+### A3 · Report wizard ✓ (the live end-to-end check waits for `0003_storage.sql` on the project, section 11)
+- [x] Bottom bar (Browse, Report, then Map, Claims, Chat as they land), 48dp targets with labels
+- [x] `/report` in four steps (Type, What, Where and when, Review) with ticket `REPORT · 0N / 04`; values kept when going back
+- [x] Camera or gallery photo, compressed to WebP on the phone, uploaded to the `item-photos` bucket (migration `0003_storage.sql`), dashed dropzone
+- [x] Building list + `FloorPicker`; time defaults to now (Asia/Manila)
+- [x] After submit: the item screen plus **Possible matches** from keyword search
+- [x] Extras **(proposed)**: up to 3 photos per report (EXIF, including location, is dropped when compressing); **Report it lost** / **Report it found** from an empty search or a lost report, carrying the words into the form (a link only fills an untouched form)
+- [x] Reporter privacy: `0003_storage.sql` also stops the API roles reading `items.reporter_id` (see section 4)
 - Deps: `image_picker`, `flutter_image_compress`
 - **Done when:** a signed-in user files lost and found reports end to end against Supabase.
 

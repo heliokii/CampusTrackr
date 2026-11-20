@@ -1,0 +1,114 @@
+import 'package:campustrackr/data/auth.dart';
+import 'package:campustrackr/data/places.dart';
+import 'package:campustrackr/screens/report_screen.dart';
+import 'package:campustrackr/theme/tokens.dart';
+import 'package:campustrackr/widgets/common/auth_scope.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'app_test.dart' show meetsAccessibilityGuidelines;
+
+// The report form needs an account, which demo mode doesn't have, so it is pumped on its own on a 360dp phone.
+Future<void> pumpReport(
+  WidgetTester tester, {
+  String? type,
+  String? name,
+  Brightness brightness = Brightness.light,
+  double textScale = 1,
+}) async {
+  tester.view.physicalSize = const Size(720, 1560);
+  tester.view.devicePixelRatio = 2;
+  tester.platformDispatcher.platformBrightnessTestValue = brightness;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearAllTestValues);
+  if (buildings.isEmpty) await tester.runAsync(loadPlaces);
+  final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, _) => ReportScreen(type: type, name: name))]);
+  await tester.pumpWidget(
+    AuthScope(
+      auth: AuthController(),
+      child: MaterialApp.router(theme: buildTheme(Brightness.light), darkTheme: buildTheme(Brightness.dark), routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Future<void> tap(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets('a lost report goes through four steps, checking each, and back keeps every value', (tester) async {
+    await pumpReport(tester);
+    expect(find.text('Lost or found?'), findsWidgets);
+    expect(find.text('01 / 04'), findsOneWidget);
+
+    await tap(tester, find.text('I lost something'));
+    expect(find.text('What did you lose?'), findsWidgets);
+    await tap(tester, find.text('Next'));
+    expect(find.text('Name the item in a few words, like "black umbrella".'), findsOneWidget);
+    expect(find.text('Pick the closest category.'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'Black umbrella');
+    await tap(tester, find.text('Accessories'));
+    await tap(tester, find.text('Next'));
+    expect(find.text('Where did you lose it?'), findsWidgets);
+
+    await tap(tester, find.text('Next'));
+    expect(find.text('Pick the building.'), findsOneWidget);
+    await tap(tester, find.text('Choose a building'));
+    await tap(tester, find.text('CICS Building (CICS)'));
+    expect(find.text('All floors'), findsNothing); // a report sits on one floor
+    await tap(tester, find.text('Next'));
+    expect(find.text('Pick the floor.'), findsOneWidget);
+    await tap(tester, find.text('3F'));
+    await tap(tester, find.text('Next'));
+
+    expect(find.text('Check your report'), findsWidgets);
+    expect(find.text('04 / 04'), findsOneWidget);
+    expect(find.text('Black umbrella'), findsOneWidget);
+    expect(find.text('CICS Building, 3rd floor'), findsOneWidget);
+    expect(find.text('Submit report'), findsOneWidget);
+
+    await tap(tester, find.byTooltip('Back'));
+    expect(find.text('CICS Building (CICS)'), findsOneWidget);
+    await tap(tester, find.byTooltip('Back'));
+    expect(find.widgetWithText(TextField, 'Black umbrella'), findsOneWidget);
+  });
+
+  testWidgets('a link from an empty search fills in the kind and the name', (tester) async {
+    await pumpReport(tester, type: 'found', name: 'Blue tumbler');
+    expect(find.text('What did you find?'), findsWidgets);
+    expect(find.widgetWithText(TextField, 'Blue tumbler'), findsOneWidget);
+    expect(find.textContaining('Leave out one detail only the owner would know.'), findsOneWidget);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('the first two steps pass the accessibility guidelines (${brightness.name})', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpReport(tester, brightness: brightness);
+      await meetsAccessibilityGuidelines(tester);
+      await tap(tester, find.text('I found something'));
+      await meetsAccessibilityGuidelines(tester);
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('every step lays out at 200% text size', (tester) async {
+    await pumpReport(tester, type: 'lost', name: 'Keys', textScale: 2);
+    await tap(tester, find.widgetWithText(OutlinedButton, 'Keys')); // the category chip, not the name field
+    await tap(tester, find.text('Next'));
+    expect(tester.takeException(), isNull);
+    await tap(tester, find.text('Choose a building'));
+    // the sheet's list is lazy too
+    await tester.scrollUntilVisible(find.text('Sparta Gymnasium (GYM)'), 200, scrollable: find.byType(Scrollable).last);
+    await tap(tester, find.text('Sparta Gymnasium (GYM)'));
+    await tap(tester, find.text('Next'));
+    expect(find.text('Check your report'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+}

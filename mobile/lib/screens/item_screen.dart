@@ -21,6 +21,7 @@ import '../widgets/ui/return_path.dart';
 import '../widgets/ui/stamp.dart';
 import '../widgets/ui/ticket.dart';
 import 'not_found_screen.dart';
+import 'report_screen.dart';
 
 /// `/item/:id`: decide "is this mine?" and act. Never names who reported it.
 class ItemScreen extends StatefulWidget {
@@ -92,8 +93,6 @@ class _ItemView extends StatelessWidget {
     Widget heading(String text) =>
         Semantics(header: true, child: Text(text, style: AppType.title.copyWith(color: c.ink)));
     return AppScaffold(
-      // opened from a link or after signing in, there is nothing to go back to: show the wordmark home instead
-      root: !context.canPop(),
       title: item.name,
       kicker: Ticket(
         mark: const Icon(LucideIcons.tag),
@@ -174,9 +173,13 @@ class _Actions extends StatelessWidget {
       style: AppType.bodySm.copyWith(color: c.muted),
     );
     if (item.lost) {
-      return note(
-        'Found something like this?',
-        'Hand it to the guard desk, or report it found so the owner can find it.',
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          note('Found something like this?', 'Hand it to the guard desk, or report it found so the owner can find it.'),
+          PrimaryButton(label: 'Report it found', onPressed: () => openReport(context, lost: false, name: item.name)),
+        ],
       );
     }
     if (item.status == ItemStatus.pendingClaim) {

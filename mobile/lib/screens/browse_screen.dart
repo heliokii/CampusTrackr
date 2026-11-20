@@ -19,6 +19,7 @@ import '../widgets/ui/dashed.dart';
 import '../widgets/ui/floor_picker.dart';
 import '../widgets/ui/segmented.dart';
 import '../widgets/ui/ticket.dart';
+import 'report_screen.dart';
 
 /// `/` and `/browse`: find my item fast. Search and filters run on the device over the open reports.
 /// Opening a report pushes it, so this screen stays mounted and keeps its search and filters.
@@ -131,9 +132,16 @@ class _BrowseScreenState extends State<BrowseScreen> {
               child: _Note(
                 dashed: true,
                 title: _filtered || _floor != null ? 'Nothing matches yet.' : 'No open reports yet.',
-                body: _filtered || _floor != null
-                    ? 'Try other words, or report it lost so the finder can find you.'
-                    : 'New reports come in all day.',
+                body: !(_filtered || _floor != null)
+                    ? 'New reports come in all day.'
+                    : _lost == true
+                    ? 'Try other words, or report it found so the owner can find it.'
+                    : 'Try other words, or report it lost so the finder can find you.',
+                // someone browsing lost reports is holding something; everyone else is missing something
+                action: PrimaryButton(
+                  label: _lost == true ? 'Report it found' : 'Report it lost',
+                  onPressed: () => openReport(context, lost: _lost != true, name: _query.text),
+                ),
               ),
             )
           else
@@ -182,16 +190,12 @@ class _BrowseScreenState extends State<BrowseScreen> {
               ],
             ),
             if (building != null && building.levels > 1)
-              // left-aligned, so the slabs keep their own width instead of stretching across the screen
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FloorPicker(
-                  levels: building.levels,
-                  value: _floor,
-                  label: 'Floor in ${building.name}',
-                  counts: {for (final h in onBuilding) h.item.floor: onBuilding.where((o) => o.item.floor == h.item.floor).length},
-                  onChanged: (f) => setState(() => _floor = f),
-                ),
+              FloorPicker(
+                levels: building.levels,
+                value: _floor,
+                label: 'Floor in ${building.name}',
+                counts: {for (final h in onBuilding) h.item.floor: onBuilding.where((o) => o.item.floor == h.item.floor).length},
+                onChanged: (f) => setState(() => _floor = f),
               ),
             if (snap.hasData)
               Row(
