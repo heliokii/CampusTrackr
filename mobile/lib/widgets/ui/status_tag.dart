@@ -16,11 +16,13 @@ class StatusTag extends StatelessWidget {
     return ClipPath(
       clipper: const TagClipper(corner: 8, holeX: 9, holeRadius: 2.75),
       child: Container(
-        height: 24,
-        padding: const EdgeInsets.fromLTRB(18, 0, 10, 0),
+        // at least 24dp; grows with large text instead of clipping the word
+        constraints: const BoxConstraints(minHeight: 24),
+        padding: const EdgeInsets.fromLTRB(18, 2, 10, 2),
         color: lost ? c.ink : c.accent,
         child: Center(
           widthFactor: 1,
+          heightFactor: 1,
           child: Stamp(lost ? 'Lost' : 'Found', small: true, color: lost ? c.page : AppColors.onAccent),
         ),
       ),

@@ -16,6 +16,9 @@ class AppScaffold extends StatefulWidget {
     this.kicker,
     this.root = false,
     this.actions = const [],
+    this.slivers = const [],
+    this.onRefresh,
+    this.onBack,
   });
 
   final String title;
@@ -28,6 +31,15 @@ class AppScaffold extends StatefulWidget {
   final bool root;
   final List<Widget> actions;
 
+  /// Long lists after [children], built lazily and inset by the gutter.
+  final List<Widget> slivers;
+
+  /// Pull to refresh, when set.
+  final RefreshCallback? onRefresh;
+
+  /// Shows the back button with this action instead of popping the page (a wizard's previous step).
+  final VoidCallback? onBack;
+
   @override
   State<AppScaffold> createState() => _AppScaffoldState();
 }
@@ -36,12 +48,13 @@ class _AppScaffoldState extends State<AppScaffold> {
   final _header = GlobalKey();
   var _under = false; // content is under the bar
   var _collapsed = false; // the large title has gone under the bar
+  // Read after each frame: scroll notifications can fire mid-layout (a list shrinking), when sizes can't be read.
+  var _headerHeight = double.infinity;
 
   bool _onScroll(ScrollNotification n) {
     if (n.depth != 0) return false;
-    final height = _header.currentContext?.size?.height ?? double.infinity;
     final under = n.metrics.pixels > 0;
-    final collapsed = n.metrics.pixels >= height;
+    final collapsed = n.metrics.pixels >= _headerHeight;
     if (under != _under || collapsed != _collapsed) {
       setState(() {
         _under = under;
@@ -54,12 +67,11 @@ class _AppScaffoldState extends State<AppScaffold> {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    final back = !widget.root && context.canPop();
+    final back = widget.onBack != null || (!widget.root && context.canPop());
     final ios = Theme.of(context).platform == TargetPlatform.iOS;
-    return Scaffold(
-      body: NotificationListener<ScrollNotification>(
-        onNotification: _onScroll,
-        child: CustomScrollView(
+    final bottom = 48 + MediaQuery.paddingOf(context).bottom;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _headerHeight = _header.currentContext?.size?.height ?? _headerHeight);
+    Widget scroll = CustomScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
@@ -72,7 +84,7 @@ class _AppScaffoldState extends State<AppScaffold> {
                   ? IconButton(
                       tooltip: 'Back',
                       style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-                      onPressed: () => context.pop(),
+                      onPressed: widget.onBack ?? () => context.pop(),
                       icon: Icon(ios ? LucideIcons.chevronLeft : LucideIcons.arrowLeft, size: 24, color: c.ink),
                     )
                   : null,
@@ -108,14 +120,23 @@ class _AppScaffoldState extends State<AppScaffold> {
               ),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(kGutter, 16, kGutter, 48 + MediaQuery.paddingOf(context).bottom),
+              padding: EdgeInsets.fromLTRB(kGutter, 16, kGutter, widget.slivers.isEmpty ? bottom : 0),
               sliver: SliverToBoxAdapter(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 20, children: widget.children),
               ),
             ),
+            for (final sliver in widget.slivers)
+              SliverPadding(padding: const EdgeInsets.symmetric(horizontal: kGutter), sliver: sliver),
+            if (widget.slivers.isNotEmpty) SliverToBoxAdapter(child: SizedBox(height: bottom)),
           ],
-        ),
-      ),
+        );
+    if (widget.onRefresh case final onRefresh?) {
+      // the spinner starts under the bar, not behind it
+      final edge = Theme.of(context).appBarTheme.toolbarHeight! + MediaQuery.paddingOf(context).top;
+      scroll = RefreshIndicator.adaptive(onRefresh: onRefresh, edgeOffset: edge, child: scroll);
+    }
+    return Scaffold(
+      body: NotificationListener<ScrollNotification>(onNotification: _onScroll, child: scroll),
     );
   }
 }

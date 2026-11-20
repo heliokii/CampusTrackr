@@ -1,6 +1,7 @@
-// Writes supabase/migrations/0002_seed.sql from the campus GeoJSON and the category list.
-// Run with `node scripts/gen-seed.mjs` after either source changes. Don't edit the SQL by hand.
-import { readFileSync, writeFileSync } from 'node:fs'
+// Writes supabase/migrations/0002_seed.sql from the campus GeoJSON and the category list,
+// and copies the GeoJSON into the app's assets (Flutter only bundles files inside mobile/).
+// Run with `node scripts/gen-seed.mjs` after either source changes. Don't edit the outputs by hand.
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
 const root = new URL('..', import.meta.url)
@@ -36,4 +37,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const out = new URL('supabase/migrations/0002_seed.sql', root)
   writeFileSync(out, buildSeed(fc, CATEGORIES))
   console.log(`wrote ${out.pathname}`)
+  const asset = new URL('mobile/assets/data/batstateu-alangilan.geojson', root)
+  copyFileSync(new URL('campus-map/batstateu-alangilan.geojson', root), asset)
+  console.log(`wrote ${asset.pathname}`)
 }

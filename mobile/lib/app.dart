@@ -5,6 +5,7 @@ import 'data/auth.dart';
 import 'screens/auth_screen.dart';
 import 'screens/browse_screen.dart';
 import 'screens/forgot_password_screen.dart';
+import 'screens/item_screen.dart';
 import 'screens/not_found_screen.dart';
 import 'theme/tokens.dart';
 import 'widgets/common/auth_scope.dart';
@@ -19,6 +20,7 @@ GoRouter createRouter({required AuthController auth, String initialLocation = '/
   routes: [
     GoRoute(path: '/', builder: (_, _) => const BrowseScreen()),
     GoRoute(path: '/browse', builder: (_, _) => const BrowseScreen()),
+    GoRoute(path: '/item/:id', builder: (_, state) => ItemScreen(id: state.pathParameters['id']!)),
     GoRoute(path: '/auth', builder: (_, _) => const AuthScreen()),
     GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
   ],

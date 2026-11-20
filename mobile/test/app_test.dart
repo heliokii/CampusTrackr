@@ -1,5 +1,6 @@
 import 'package:campustrackr/app.dart';
 import 'package:campustrackr/data/auth.dart';
+import 'package:campustrackr/data/places.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +12,7 @@ Future<void> openApp(WidgetTester tester, String location, {Brightness brightnes
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
+  if (buildings.isEmpty) await tester.runAsync(loadPlaces);
   final auth = AuthController();
   await tester.pumpWidget(CampusTrackrApp(auth: auth, router: createRouter(auth: auth, initialLocation: location)));
   await tester.pumpAndSettle();
@@ -50,7 +52,7 @@ void main() {
         semantics.dispose();
       });
 
-      for (final location in ['/auth', '/forgot-password']) {
+      for (final location in ['/auth', '/forgot-password', '/item/sample-01', '/item/sample-10', '/item/sample-05']) {
         testWidgets('$location passes the accessibility guidelines', (tester) async {
           final semantics = tester.ensureSemantics();
           await openApp(tester, location, brightness: brightness);
@@ -85,7 +87,7 @@ void main() {
     expect(barTitleOpacity(), 1);
   });
 
-  for (final location in ['/', '/auth', '/forgot-password', '/no-such-page']) {
+  for (final location in ['/', '/auth', '/forgot-password', '/no-such-page', '/item/sample-01', '/item/sample-10']) {
     testWidgets('$location lays out at 200% text size', (tester) async {
       await openApp(tester, location, textScale: 2);
       expect(tester.takeException(), isNull);

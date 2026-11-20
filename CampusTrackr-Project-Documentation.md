@@ -422,6 +422,7 @@ Each screen has one `h1` (Page Title) and at most one primary ink button. A tick
 - **Purpose:** find my item, fast, even offline.
 - **Layout:** ticket `BROWSE · {n} ITEMS`, the search field (full width, 16px radius, ink edge), then filter chips: Lost / Found, category, building, floor. Results as item cards in a 1 / 2 / 3-column grid, each with a status tag, building and floor in mono, relative time, and a match reason chip when a search is active. Pagination shows `01 / 12` in tabular mono.
 - **States:** skeleton cards while loading; an empty state with a next step; an offline banner when searching saved items.
+- **In the app *(proposed)*:** results are one scrolling list instead of pages, each report a compact row (thumbnail, tag, name, place, time). Pull down to reload. Floor slabs appear once a building with more than one floor is picked. An empty search offers **Report it lost** (or **Report it found** while the Lost filter is on), carrying the search words into the report.
 
 ### 4.3 Item details · `/item/:id`
 
@@ -429,6 +430,7 @@ Each screen has one `h1` (Page Title) and at most one primary ink button. A tick
 - **Layout:** ticket `FOUND · CICS · 3F`, page title (item name), photo (4:3, inside outline), the **found tag** with Category, Where, When, Status. Then the **Return Path** and the description. On desktop the photo and tag sit side by side (7fr / 5fr).
 - **Actions:** **Claim this item** (primary) for signed-in visitors; **Sign in to claim** for guests; **View claims** for the reporter. A small map shows the building with the floor in orange *(proposed)*.
 - **Privacy:** no name, email or phone of the reporter is ever shown. "Reported by a verified student" is the most this page says.
+- **In the app *(proposed)*:** tap the photo to open it full screen with pinch zoom. **Share** sends the item name and place as plain text (a link comes once the project has a domain). **Possible matches** lists up to 3 open reports of the other kind (lost for a found item, found for a lost one) that share words with this one, same category first, each with its match reason.
 
 ### 4.4 Report wizard · `/report` (protected)
 

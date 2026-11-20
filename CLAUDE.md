@@ -161,7 +161,7 @@ mobile/
     main.dart              # edge-to-edge, backend start-up, runApp
     app.dart               # router and MaterialApp
     theme/tokens.dart      # AppColors, AppType, radii, motion, buildTheme
-    data/                  # Supabase client, auth, format helpers; items and search arrive in A2
+    data/                  # Supabase client, auth, format helpers, places (buildings, categories), items, search, demo data
     screens/               # one file per screen
     widgets/ui/            # signature widgets
     widgets/form/          # Field, FormError, ConsentCheck
@@ -197,6 +197,7 @@ mobile/
 - [ ] Whether dark mode ships in the first release (the theme setting lives in Account, A6)
 - [ ] Retention period for resolved reports (RA 10173)
 - [ ] Paths for the map (`/map`) and desk queue (`/desk`)
+- [ ] A domain for app links: Share sends plain text (item, place, "Search for it on CampusTrackr") until Android App Links and iOS Universal Links can point at `/item/:id`
 - [ ] Filipino copy pass
 - [ ] Before the pilot: keep the session in encrypted storage (supabase_flutter uses SharedPreferences by default, sandboxed but not encrypted), add crash reporting, and honor the phone's Bold Text setting (the variable font's weight is set explicitly)
 
@@ -224,11 +225,13 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - Deps: `supabase_flutter`, `lucide_icons_flutter`
 - **Done when:** analyze and tests pass (guidelines at 360dp in light and dark, 200% text); the debug APK runs on the emulator.
 
-### A2 · Browse and item details
-- [ ] Data layer ported from `web-m2`: items, buildings (from the GeoJSON, copied into `mobile/assets/data/` by the seed script), categories (`assets/data/categories.json`), demo data, keyword search with match reasons (diacritics folded with a small table, since Dart has no NFKD)
-- [ ] `/` and `/browse`: ticket with item count, search, filters (Lost / Found, category, building, floor), item cards with status tag and match reason, loading / empty / error states, OpenStreetMap credit
-- [ ] `/item/:id`: ticket, title, photo or placeholder, found tag, Return Path, description, **Sign in to claim** for guests (`/auth?next=`), not-found state
-- [ ] Spike: `all-MiniLM-L6-v2` through ONNX Runtime on a mid-range Android (load time, embed time, APK size); fallback is a native method channel
+### A2 · Browse and item details ✓ (the ONNX spike moved to A8)
+- [x] Data layer ported from `web-m2`: items, buildings (from the GeoJSON, copied into `mobile/assets/data/` by the seed script), categories (`assets/data/categories.json`), demo data, keyword search with match reasons (diacritics folded with a small table, since Dart has no NFKD)
+- [x] `/` and `/browse`: ticket with item count, search, filters (Lost / Found, category, building, floor), item cards with status tag and match reason, loading / empty / error states, OpenStreetMap credit
+- [x] `/item/:id`: ticket, title, photo or placeholder, found tag, Return Path, description, **Sign in to claim** for guests (`/auth?next=`), not-found state
+- [x] Extras **(proposed)**: pull to refresh on Browse, full-screen photo with pinch zoom, **Share** (text only, see section 11), **Possible matches** on the item screen (open reports of the other kind that share words, same category first, at most 3)
+- Spike: moved to A8, to be measured on a real mid-range phone rather than an emulator
+- Deps: `share_plus`
 - **Done when:** a search for "tumbler" finds the sample tumbler; filters keep their state; item screens show the found tag and Return Path; no reporter identity appears anywhere.
 
 ### A3 · Report wizard
@@ -266,6 +269,7 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - **Done when:** screen reader users can do everything through the building list.
 
 ### A8 · Offline semantic search
+- [ ] Spike first (moved from A2): `all-MiniLM-L6-v2` through ONNX Runtime on a real mid-range Android (load time, embed time, APK size); fallback is a native method channel
 - [ ] `all-MiniLM-L6-v2` bundled, WordPiece tokenizer in Dart (tested against known token ids), vectors in SQLite, BM25 + vectors fused with RRF
 - [ ] Match reasons `SAME MEANING`, `EXACT WORD`, `SAME BUILDING`
 - Deps: `flutter_onnxruntime`, `sqflite`

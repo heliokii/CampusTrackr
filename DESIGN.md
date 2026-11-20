@@ -410,6 +410,7 @@ Plain and firm, like a counter bell.
 - **Solid:** Paper Tint, no edge. Secondary or "coming next" content.
 - **Dark:** Inverse fill, Paper headings, Inverse Text body, Inverse Muted labels. One per group at most, for the feature that deserves the stage (the 3D map).
 - **Item card (proposed):** photo on top (4:3, 1px inside outline at 10% black, 10% white in dark), a small status tag (tag silhouette with a punched hole: **Found** in orange with navy text, **Lost** in an ink fill with paper text), title, `CICS · 3F` in muted mono, relative time in tabular numbers. A grid of found items reads like a lost-and-found shelf.
+- **Item card on phones (proposed):** a compact row so about five reports fit on a screen: Paper card with a 1.5px Hairline edge and 14px radius, an 88px square thumbnail on the left (9px radius, Deep Tint with the category icon when there is no photo), then the status tag, the title (18px, up to 3 lines), `CICS · 3F · 2 HOURS AGO` in muted mono and the match reason. The whole card is one button for screen readers, with the place said in words. The item screen keeps the large photo (4:3; 2:1 for the empty placeholder).
 
 ### Inputs / Fields
 - **Search field:** Paper, 1.5px ink edge, 16px radius, search icon at 20px with a 2.2 stroke, query in ink weight 600. Results sit in the same frame, separated by Hairline rules; weak matches drop to 55% opacity. A blinking orange caret appears only in the static demo.
@@ -446,7 +447,9 @@ Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline
 - **Chat bubbles:** own messages in Harbor Ink with Paper text, others in Paper Tint; 14px radius with the corner nearest the sender cut to 5px. Timestamps in muted mono.
 - **Photo dropzone:** dashed 1.5px ink edge (dashed because nothing is attached yet), Paper Tint fill, 14px radius; turns solid with thumbnails once photos are added.
 - **Offline banner:** full-width ink strip under the header with a mono stamp `OFFLINE` and plain text ("Searching items saved on this phone, last updated 9:42 AM").
-- **Skeletons:** Deep Tint blocks with a linear pulse; replaced by content with a short cross-fade.
+- **Skeletons:** Deep Tint blocks with a linear pulse; replaced by content with a short cross-fade. The app's first skeletons are static (no pulse), so there is nothing to switch off under reduced motion.
+- **Choice sheet (proposed):** a bottom sheet for picking one option (category, building, photo source): Paper, 22px top corners, 1.5px ink edge, a drag handle, a title, then 48dp list rows; the current row gets Paper Tint, a 3px orange bar on the left and a check. Dismissing it changes nothing.
+- **Photo viewer (proposed):** the item photo opens full screen with pinch zoom, a **Close** button and a `01 / 03` counter when there are several.
 
 ## Do's and Don'ts
 

@@ -196,6 +196,18 @@ ThemeData buildTheme(Brightness brightness) {
       side: BorderSide(color: c.ink, width: 1.5),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4))),
     ),
+    // Overlays stand apart by an ink edge, never a shadow (The Flat Paper Rule); 22px like modals
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: c.page,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      modalElevation: 0,
+      dragHandleColor: c.muted,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(AppRadius.xxl)),
+        side: BorderSide(color: c.ink, width: 1.5),
+      ),
+    ),
     // DESIGN.md toast: inverse fill, 14px radius, floating above the bottom edge
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,

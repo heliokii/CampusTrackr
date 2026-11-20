@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'data/auth.dart';
+import 'data/places.dart';
 import 'data/supabase.dart';
 
 Future<void> main() async {
@@ -12,7 +13,7 @@ Future<void> main() async {
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(systemNavigationBarColor: Colors.transparent, systemNavigationBarContrastEnforced: false),
   );
-  await initBackend();
+  await Future.wait([initBackend(), loadPlaces()]);
   final auth = AuthController();
   runApp(CampusTrackrApp(auth: auth, router: createRouter(auth: auth)));
 }
