@@ -1,6 +1,5 @@
-// Filing a report: the wizard's draft, its checks, photo compression and the upload.
+// Filing a report: the wizard's draft, its checks and the upload (photos are compressed in photos.dart).
 import 'package:flutter/foundation.dart';
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'auth.dart' show FieldErrors;
@@ -60,16 +59,6 @@ FieldErrors validateStep(ReportDraft d, int step, {DateTime? now}) {
   }
   return errors;
 }
-
-/// A photo as WebP, about 1600px on its short side, without its EXIF data (which can hold the place it was taken).
-/// Null when the file can't be read as an image.
-Future<Uint8List?> compressPhoto(XFile file) => FlutterImageCompress.compressWithFile(
-  file.path,
-  minWidth: 1600,
-  minHeight: 1600,
-  quality: 80,
-  format: CompressFormat.webp,
-);
 
 /// Saves the report, then its photos under `<item id>/<n>.webp`. A photo that fails is counted, never
 /// a reason to lose the report: the report is already saved by then.

@@ -39,3 +39,6 @@ $$;
 grant usage on schema storage to anon, authenticated;
 grant all on storage.objects to anon, authenticated;
 grant select on storage.buckets to anon, authenticated;
+
+-- Realtime's publication (tables join it in the migrations)
+create publication supabase_realtime;

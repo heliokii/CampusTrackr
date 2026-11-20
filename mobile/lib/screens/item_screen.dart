@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../data/claims.dart';
 import '../data/format.dart';
 import '../data/items.dart';
 import '../data/places.dart';
@@ -20,6 +21,7 @@ import '../widgets/ui/found_tag.dart';
 import '../widgets/ui/return_path.dart';
 import '../widgets/ui/stamp.dart';
 import '../widgets/ui/ticket.dart';
+import 'claim_sheet.dart';
 import 'not_found_screen.dart';
 import 'report_screen.dart';
 
@@ -35,6 +37,26 @@ class ItemScreen extends StatefulWidget {
 
 class _ItemScreenState extends State<ItemScreen> {
   late Future<Item?> _item = getItem(widget.id);
+
+  // the signed-in person's relation to the item (their report? their claim?); null for guests and in demo mode
+  Future<Viewer>? _viewer;
+  var _signedIn = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final signedIn = AuthScope.of(context).signedIn && !isDemo;
+    if (signedIn != _signedIn) {
+      _signedIn = signedIn;
+      _viewer = signedIn ? viewerOf(widget.id) : null;
+    }
+  }
+
+  // after a claim: the item is now held, and the claim is the viewer's
+  void _reload() => setState(() {
+    _item = getItem(widget.id);
+    if (_signedIn) _viewer = viewerOf(widget.id);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -74,16 +96,28 @@ class _ItemScreenState extends State<ItemScreen> {
             lead: 'The report may have been closed after the item went home, or the link is incomplete.',
           );
         }
-        return _ItemView(item: item);
+        return FutureBuilder(
+          future: _viewer,
+          builder: (context, viewer) => _ItemView(
+            item: item,
+            // a viewer that failed to load is treated as unknown: claiming still works, and the database has the last word
+            viewer: viewer.data,
+            viewerLoading: _viewer != null && viewer.connectionState != ConnectionState.done,
+            onClaimed: _reload,
+          ),
+        );
       },
     );
   }
 }
 
 class _ItemView extends StatelessWidget {
-  const _ItemView({required this.item});
+  const _ItemView({required this.item, required this.viewer, required this.viewerLoading, required this.onClaimed});
 
   final Item item;
+  final Viewer? viewer;
+  final bool viewerLoading;
+  final VoidCallback onClaimed;
 
   @override
   Widget build(BuildContext context) {
@@ -132,8 +166,11 @@ class _ItemView extends StatelessWidget {
             ('Status', statusText(item)),
           ],
         ),
-        _Actions(item: item),
-        if (!item.lost) ...[heading('On its way back'), ReturnPath(step: returnStep(item.status))],
+        _Actions(item: item, viewer: viewer, loading: viewerLoading, onClaimed: onClaimed),
+        if (!item.lost) ...[
+          heading('On its way back'),
+          ReturnPath(step: returnStep(item.status, claim: viewer?.claim?.status)),
+        ],
         heading('Description'),
         Text(
           item.description.isEmpty ? 'No description given.' : item.description,
@@ -146,11 +183,14 @@ class _ItemView extends StatelessWidget {
   }
 }
 
-// What this visitor can do next. Claims arrive in A4; until then signed-in people see a placeholder.
+// What this visitor can do next: sign in, claim, wait for the finder, or (on their own report) check claims.
 class _Actions extends StatelessWidget {
-  const _Actions({required this.item});
+  const _Actions({required this.item, required this.viewer, required this.loading, required this.onClaimed});
 
   final Item item;
+  final Viewer? viewer;
+  final bool loading;
+  final VoidCallback onClaimed;
 
   @override
   Widget build(BuildContext context) {
@@ -168,44 +208,67 @@ class _Actions extends StatelessWidget {
         ],
       ),
     );
+    Widget stack(List<Widget> children) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 12, children: children);
     final privacy = Text(
       'To claim, you describe something not visible in the photo. The finder sees your proof; your contact details stay hidden.',
       style: AppType.bodySm.copyWith(color: c.muted),
     );
+    final toClaims = OutlinedButton(onPressed: () => context.go('/manage-dashboard'), child: const Text('View claims'));
+    if (loading) return const SizedBox.shrink();
+    final mine = viewer?.mine ?? false;
+    final claim = viewer?.claim;
+
     if (item.lost) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          note('Found something like this?', 'Hand it to the guard desk, or report it found so the owner can find it.'),
-          PrimaryButton(label: 'Report it found', onPressed: () => openReport(context, lost: false, name: item.name)),
-        ],
-      );
+      if (mine) return note('This is your report.', 'Finders see it, and it stays with your other reports on the Claims tab.');
+      return stack([
+        note('Found something like this?', 'Hand it to the guard desk, or report it found so the owner can find it.'),
+        PrimaryButton(label: 'Report it found', onPressed: () => openReport(context, lost: false, name: item.name)),
+      ]);
+    }
+    if (mine) {
+      return stack([
+        note('This is your report.', switch (claim?.status) {
+          ClaimStatus.pending => 'Someone has claimed it. Check their proof on the Claims tab.',
+          ClaimStatus.approved => 'You approved a claim. A private chat to plan the handover arrives in the next update.',
+          _ => 'Claims on it show up on the Claims tab, with the proof the claimant gives.',
+        }),
+        toClaims,
+      ]);
+    }
+    if (claim?.status == ClaimStatus.pending) {
+      return note('Your claim is with the finder.', "We'll tell you when they reply.");
+    }
+    if (claim?.status == ClaimStatus.approved) {
+      return note('Claim approved.', 'A private chat to plan the handover arrives in the next update.');
     }
     if (item.status == ItemStatus.pendingClaim) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 12,
-        children: [
-          note('Someone has claimed this item.', "The finder is checking their proof. If it's yours too, check back soon."),
-          privacy,
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
-      children: [
-        if (signedIn)
-          Text('Claiming opens in the next update.', style: AppType.bodyUi.copyWith(color: c.text))
-        else
-          PrimaryButton(
-            label: 'Sign in to claim',
-            onPressed: () => context.push('/auth?next=${Uri.encodeComponent('/item/${item.id}')}'),
-          ),
+      return stack([
+        note('Someone has claimed this item.', "The finder is checking their proof. If it's yours too, check back soon."),
         privacy,
-      ],
-    );
+      ]);
+    }
+    final rejected = claim?.status == ClaimStatus.rejected;
+    final reason = claim?.rejectReason ?? '';
+    return stack([
+      if (rejected)
+        note(
+          "Your last claim wasn't approved.",
+          reason.isEmpty ? 'You can try again with a detail only the owner would know.' : 'The finder said: "$reason"',
+        ),
+      if (signedIn)
+        PrimaryButton(
+          label: rejected ? 'Claim again' : 'Claim this item',
+          onPressed: () async {
+            if (await showClaimSheet(context, item)) onClaimed();
+          },
+        )
+      else
+        PrimaryButton(
+          label: 'Sign in to claim',
+          onPressed: () => context.push('/auth?next=${Uri.encodeComponent('/item/${item.id}')}'),
+        ),
+      privacy,
+    ]);
   }
 }
 

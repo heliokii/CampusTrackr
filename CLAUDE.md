@@ -42,7 +42,7 @@ When they disagree, `DESIGN.md` wins on visuals and the documentation wins on pr
 - **Icons:** Lucide only (`lucide_icons_flutter`), one stroke weight per surface
 - **Fonts:** the Archivo variable TTF (weight and width axes) and IBM Plex Mono Medium TTF, bundled in `mobile/assets/fonts/` (OFL)
 - **Backend:** Supabase (PostgreSQL, Auth, Storage, Realtime, RLS) through `supabase_flutter`
-- **Email:** EmailJS (submitted, approved, rejected **(proposed)**), A4
+- **Email:** EmailJS, called by a Supabase Edge Function (`supabase/functions/notify-email`) when a notification is written: claim received, approved, rejected. Never from the app, which holds no other student's email and no EmailJS key (A4)
 - **On-device AI:** ONNX Runtime with `all-MiniLM-L6-v2`, vectors in SQLite, A8 (spike in A2)
 - **Map:** `maplibre_gl` + GeoJSON from OpenStreetMap (no paid map key), A7
 - **Tests:** `flutter test` (unit and widget tests with Flutter's accessibility guidelines); the seed check runs with `node --test` · **CI:** GitHub Actions builds a demo APK
@@ -86,6 +86,7 @@ The bottom bar (A3) holds Browse, Map, Report, Claims and Chat; the header holds
 - Proof text and proof photos are visible only to the item's reporter and desk staff. Enforce this with RLS policies, not just the UI.
 - The API roles cannot read `items.reporter_id` (column grants in `0003_storage.sql`); select columns by name, never `*`. Policies still compare it; anything else that asks "is this mine?" calls `public.owns_item(id)`. "My reports" (A4) needs an RPC built on it.
 - Report photos live in the public `item-photos` bucket at `<item id>/<position>.webp`; only the item's reporter can add or remove them, and nobody can list the bucket.
+- Claims: one pending claim per item at a time; only found reports can be claimed, never your own. A claim, its proof and its proof photo (private `proofs` bucket, signed links) are readable only by the claimant, the item's reporter and desk staff. A decision is made once. Notifications hold no text, only kind and item.
 - Chat exists only after a claim is approved.
 - Ask for consent at registration (Data Privacy Act of 2012, RA 10173). Collect only what is needed.
 - OpenStreetMap attribution stays visible on every map and wherever building data is shown: `© OpenStreetMap contributors (ODbL)`.
@@ -152,6 +153,7 @@ Calm, plain, short. Sentence case, verbs on buttons, digits for numbers, no excl
 .github/workflows/ci.yml   # analyze, tests, seed check, demo APK
 supabase/migrations/       # SQL, one file per milestone
 supabase/tests/            # RLS checks (run against a scratch Postgres)
+supabase/functions/        # notify-email: emails a new notification (deployed with the Supabase CLI)
 scripts/                   # gen-seed.mjs: seed SQL from the GeoJSON and categories
 campus-map/                # batstateu-alangilan.geojson: the 17 buildings and their floors
 mobile/
@@ -195,7 +197,8 @@ mobile/
 - [ ] Application ID for the app stores (`com.example.campustrackr` is a placeholder; Google Play rejects it)
 - [ ] Owners of the Google Play Console and Apple Developer accounts (A11)
 - [ ] Prices for Campus, Multi-campus and Venue plans (after the pilot)
-- [ ] EmailJS template for rejected claims (A4)
+- [ ] Emails: deploy `supabase/functions/notify-email`, set its secrets, add the database webhook and the EmailJS templates (documentation section 17.3); the template for rejected claims still needs its wording
+- [ ] Supabase: run `0004_claims.sql` after `0003_storage.sql`
 - [ ] Whether dark mode ships in the first release (the theme setting lives in Account, A6)
 - [ ] Retention period for resolved reports (RA 10173)
 - [ ] Paths for the map (`/map`) and desk queue (`/desk`)
@@ -247,12 +250,13 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - Deps: `image_picker`, `flutter_image_compress`
 - **Done when:** a signed-in user files lost and found reports end to end against Supabase.
 
-### A4 · Claims, dashboard, notifications
-- [ ] Migration `0004_claims.sql`: `claims`, `notifications`, private `proofs` bucket, triggers that write notifications, RLS (proof visible only to claimant, reporter, desk)
-- [ ] Claim sheet with a privacy note; Return Path moves to Claimed
-- [ ] `/manage-dashboard` tabs: Responses received, My claims, My reports; Approve / Reject with optional reason
-- [ ] Bell with unread badge; EmailJS on submit, approve, reject (needs "allow non-browser apps" in EmailJS)
-- Deps: `emailjs`
+### A4 · Claims, dashboard, notifications ✓ (live two-account check and emails wait for the setup in section 11)
+- [x] Migration `0004_claims.sql`: `claims`, `notifications`, private `proofs` bucket, triggers that write notifications, RLS (proof visible only to claimant, reporter, desk)
+- [x] Claim sheet with a privacy note; Return Path moves to Claimed
+- [x] `/manage-dashboard` tabs: Responses received, My claims, My reports; Approve / Reject with optional reason
+- [x] Bell with unread badge (Realtime); emails on submit, approve, reject from the `notify-email` Edge Function, not the app (decided in A4: the app must never hold another student's email or the EmailJS keys)
+- [x] One claim at a time per item (decided in A4); Claims is the third tab; the bell opens a sheet, no new route (decided in A4)
+- Deps: none (the planned `emailjs` package isn't needed)
 - **Done when:** claim → approve and claim → reject both work for two test accounts, with emails and notifications.
 
 ### A5 · Chat

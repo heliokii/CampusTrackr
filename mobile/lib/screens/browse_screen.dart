@@ -9,13 +9,15 @@ import '../data/supabase.dart';
 import '../theme/tokens.dart';
 import '../widgets/common/account_button.dart';
 import '../widgets/common/app_scaffold.dart';
+import '../widgets/common/auth_scope.dart';
 import '../widgets/common/choice_sheet.dart';
 import '../widgets/common/demo_notice.dart';
 import '../widgets/common/item_card.dart';
+import '../widgets/common/note.dart';
+import '../widgets/common/notification_bell.dart';
 import '../widgets/common/pill_chip.dart';
 import '../widgets/common/primary_button.dart';
 import '../widgets/form/search_field.dart';
-import '../widgets/ui/dashed.dart';
 import '../widgets/ui/floor_picker.dart';
 import '../widgets/ui/segmented.dart';
 import '../widgets/ui/ticket.dart';
@@ -121,7 +123,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
             )
           else if (snap.hasError)
             SliverToBoxAdapter(
-              child: _Note(
+              child: Note(
                 title: "Couldn't load reports.",
                 body: 'Check your connection and try again.',
                 action: PrimaryButton(label: 'Try again', onPressed: _refresh),
@@ -129,7 +131,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
             )
           else if (hits.isEmpty)
             SliverToBoxAdapter(
-              child: _Note(
+              child: Note(
                 dashed: true,
                 title: _filtered || _floor != null ? 'Nothing matches yet.' : 'No open reports yet.',
                 body: !(_filtered || _floor != null)
@@ -169,7 +171,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
             label: 'Open reports · Alangilan',
             count: items == null ? '—' : items.length.toString().padLeft(2, '0'),
           ),
-          actions: const [AccountButton()],
+          actions: [if (AuthScope.of(context).signedIn) const NotificationBell(), const AccountButton()],
           onRefresh: _refresh,
           slivers: results,
           children: [
@@ -251,38 +253,5 @@ class _Skeleton extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-// Empty and error states: one sentence, one next step. Dashed when nothing is there yet.
-class _Note extends StatelessWidget {
-  const _Note({required this.title, required this.body, this.action, this.dashed = false});
-
-  final String title, body;
-  final Widget? action;
-  final bool dashed;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final box = Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(color: c.tint, borderRadius: BorderRadius.circular(AppRadius.lg)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
-        children: [
-          Text(title, style: AppType.title.copyWith(fontSize: 18, color: c.ink)),
-          Text(body, style: AppType.bodyUi.copyWith(color: c.text)),
-          if (action != null) Padding(padding: const EdgeInsets.only(top: 8), child: action),
-        ],
-      ),
-    );
-    return dashed
-        ? CustomPaint(
-            foregroundPainter: DashedEdge(color: c.ink, radius: AppRadius.lg),
-            child: box,
-          )
-        : box;
   }
 }

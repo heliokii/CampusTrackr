@@ -3,6 +3,7 @@
 // Reporter identity is never selected: public views must not show who reported an item.
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'claims.dart' show ClaimStatus;
 import 'demo_items.dart';
 import 'format.dart';
 import 'places.dart';
@@ -62,7 +63,8 @@ class Item {
   }
 }
 
-const _columns =
+/// Every public column of a report, with its photos. Never reporter_id (unreadable since 0003_storage.sql).
+const itemColumns =
     'id, report_type, item_name, category_id, description, building_id, floor, happened_at, status, created_at, item_photos(path, position)';
 
 String _photoUrl(String path) => supabase.storage.from('item-photos').getPublicUrl(path);
@@ -89,7 +91,7 @@ Future<List<Item>> listItems({bool refresh = false}) {
 Future<List<Item>> _fetchItems() async {
   final rows = await supabase
       .from('items')
-      .select(_columns)
+      .select(itemColumns)
       .inFilter('status', ['active', 'pending_claim'])
       .order('created_at', ascending: false)
       .limit(500);
@@ -100,7 +102,7 @@ Future<List<Item>> _fetchItems() async {
 Future<Item?> getItem(String id) async {
   if (isDemo) return demoItems.where((it) => it.id == id).firstOrNull;
   try {
-    final row = await supabase.from('items').select(_columns).eq('id', id).maybeSingle();
+    final row = await supabase.from('items').select(itemColumns).eq('id', id).maybeSingle();
     return row == null ? null : Item.fromRow(row);
   } on PostgrestException catch (e) {
     if (e.code == '22P02') return null; // an id that isn't a uuid is simply not found
@@ -108,9 +110,11 @@ Future<Item?> getItem(String id) async {
   }
 }
 
-/// Return Path step: 1 Reported, 2 Claimed, 4 Returned. Step 3 (Approved) needs claims, which arrive in A4.
-int returnStep(ItemStatus status) => switch (status) {
+/// Return Path step: 1 Reported, 2 Claimed, 3 Approved, 4 Returned. [claim] is the latest claim the viewer
+/// can see (their own, or any on their report); visitors only know the item's status.
+int returnStep(ItemStatus status, {ClaimStatus? claim}) => switch (status) {
   ItemStatus.resolved => 4,
+  _ when claim == ClaimStatus.approved => 3,
   ItemStatus.pendingClaim => 2,
   _ => 1,
 };

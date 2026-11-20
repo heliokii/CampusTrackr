@@ -152,5 +152,132 @@ do $$ begin
   assert (select count(*) from public.item_photos) = 1, 'anyone sees photos of an open report';
 end $$;
 
+-- 0004: Cara, a third student with nothing to do with the tumbler; Ana also has a lost report
+reset role;
+insert into auth.users (id, email) values ('33333333-3333-3333-3333-333333333333', 'cara@example.edu');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.items (report_type, item_name, category_id, building_id, floor) values ('lost', 'Blue notebook', 'books-notes', 'cics', 2);
+
+-- 0004: nobody claims their own report
+do $$ begin
+  insert into public.claims (item_id, proof) select id, 'My initials are inside the lid' from public.items where item_name = 'Vacuum tumbler, black';
+  raise exception 'Ana claimed her own report';
+exception when insufficient_privilege then null;
+end $$;
+
+-- 0004: Ben claims the tumbler; it is held
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+insert into public.claims (item_id, proof) select id, 'A scratch shaped like a 7 under the base' from public.items where item_name = 'Vacuum tumbler, black';
+do $$ begin
+  assert (select status from public.items where item_name = 'Vacuum tumbler, black') = 'pending_claim', 'a claim holds the item';
+  assert (select count(*) from public.notifications) = 0, 'the claimant is not told about his own claim';
+end $$;
+do $$ begin
+  insert into public.claims (item_id, proof) select id, 'It is blue with my name inside' from public.items where item_name = 'Blue notebook';
+  raise exception 'a lost report was claimed';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+select set_config('test.claim', (select id::text from public.claims limit 1), false);
+set role authenticated;
+
+-- 0004: Cara can't claim a held item, see Ben's claim, or put a photo in its folder
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+do $$ begin
+  insert into public.claims (item_id, proof) select id, 'It is mine, black and steel' from public.items where item_name = 'Vacuum tumbler, black';
+  raise exception 'a second claim was allowed';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  assert (select count(*) from public.claims) = 0, 'Cara sees no claims';
+end $$;
+do $$ begin
+  insert into storage.objects (bucket_id, name) values ('proofs', current_setting('test.claim') || '/9.webp');
+  raise exception 'Cara uploaded into Ben''s claim';
+exception when insufficient_privilege then null;
+end $$;
+
+-- 0004: Ben adds his proof photo once, under his claim's folder, and can't decide his own claim
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$
+declare claim text := current_setting('test.claim');
+begin
+  insert into storage.objects (bucket_id, name) values ('proofs', claim || '/0.webp');
+  update public.claims set proof_path = claim || '/0.webp';
+  begin
+    update public.claims set proof_path = claim || '/1.webp';
+    raise exception 'the proof photo was replaced';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.claims set status = 'approved';
+    raise exception 'Ben approved his own claim';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- 0004: Cara can't see the proof photo; Ana, the finder, sees the claim and its photo, and rejects it with a reason
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+do $$ begin
+  assert (select count(*) from storage.objects where bucket_id = 'proofs') = 0, 'Cara sees no proof photos';
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  assert (select count(*) from public.claims) = 1, 'Ana sees the claim on her report';
+  assert (select count(*) from storage.objects where bucket_id = 'proofs') = 1, 'Ana sees its proof photo';
+  assert (select count(*) from public.notifications where kind = 'claim_received') = 1, 'Ana was told about the claim';
+  update public.claims set status = 'rejected', reject_reason = 'The dent is on the other side.';
+  assert (select status from public.items where item_name = 'Vacuum tumbler, black') = 'active', 'a rejection reopens the item';
+  assert (select decided_at is not null from public.claims), 'the decision is timed';
+end $$;
+do $$ begin
+  update public.claims set status = 'approved';
+  raise exception 'a decided claim changed';
+exception when check_violation then null;
+end $$;
+
+-- 0004: Ben is told, marks it read, and can't rewrite or forge notifications
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ begin
+  assert (select kind from public.notifications) = 'claim_rejected', 'Ben was told about the rejection';
+  update public.notifications set read_at = now();
+  assert (select read_at is not null from public.notifications), 'Ben marked it read';
+end $$;
+do $$ begin
+  update public.notifications set kind = 'claim_approved';
+  raise exception 'a notification was rewritten';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  insert into public.notifications (user_id, kind, item_id)
+  select '22222222-2222-2222-2222-222222222222', 'claim_approved', id from public.items limit 1;
+  raise exception 'a notification was forged';
+exception when insufficient_privilege then null;
+end $$;
+
+-- 0004: Ben tries again with a better detail; Ana approves; the item stays held for the handover
+insert into public.claims (item_id, proof) select id, 'A cat sticker on the lid, half peeled off' from public.items where item_name = 'Vacuum tumbler, black';
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  update public.claims set status = 'approved' where status = 'pending';
+  assert (select status from public.items where item_name = 'Vacuum tumbler, black') = 'pending_claim', 'an approval keeps the item held';
+  assert (select count(*) from public.my_items()) = 3, 'My reports lists all of Ana''s, the resolved one too';
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ begin
+  assert (select count(*) from public.notifications where kind = 'claim_approved') = 1, 'Ben was told about the approval';
+  assert (select count(*) from public.my_items()) = 0, 'Ben has no reports';
+end $$;
+
+-- 0004: visitors see no claims at all
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+do $$ begin
+  perform 1 from public.claims;
+  raise exception 'anon can read claims';
+exception when insufficient_privilege then null;
+end $$;
+
 reset role;
 \echo 'RLS checks passed'

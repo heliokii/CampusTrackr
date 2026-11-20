@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -18,8 +17,8 @@ import '../widgets/common/press_scale.dart';
 import '../widgets/common/primary_button.dart';
 import '../widgets/form/field.dart';
 import '../widgets/form/form_error.dart';
+import '../widgets/form/photo_field.dart';
 import '../widgets/form/picker_field.dart';
-import '../widgets/ui/dashed.dart';
 import '../widgets/ui/floor_picker.dart';
 import '../widgets/ui/found_tag.dart';
 import '../widgets/ui/ticket.dart';
@@ -54,7 +53,6 @@ class _ReportScreenState extends State<ReportScreen> {
   var _step = 1;
   var _errors = <String, String>{};
   var _busy = false;
-  var _addingPhoto = false;
   String? _formError;
   final _name = TextEditingController();
   final _description = TextEditingController();
@@ -115,35 +113,6 @@ class _ReportScreenState extends State<ReportScreen> {
     _errors = {};
     _formError = null;
   });
-
-  Future<void> _addPhoto() async {
-    final source = await showChoiceSheet(
-      context,
-      title: 'Add a photo',
-      options: const [('camera', 'Take a photo'), ('gallery', 'Choose from gallery')],
-    );
-    if (source == null) return;
-    setState(() => _addingPhoto = true);
-    String? problem;
-    try {
-      final file = await ImagePicker().pickImage(source: source == 'camera' ? ImageSource.camera : ImageSource.gallery);
-      if (file != null) {
-        final bytes = await compressPhoto(file);
-        if (bytes == null) {
-          problem = "Couldn't use that photo. Try another one.";
-        } else {
-          _draft.photos.add(bytes);
-        }
-      }
-    } on PlatformException {
-      problem = source == 'camera'
-          ? "Couldn't open the camera. Check that CampusTrackr may use it in your phone's settings."
-          : "Couldn't open your photos. Check that CampusTrackr may use them in your phone's settings.";
-    }
-    if (!mounted) return;
-    setState(() => _addingPhoto = false);
-    if (problem != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(problem)));
-  }
 
   Future<void> _pickBuilding() async {
     final id = await showChoiceSheet(
@@ -319,7 +288,14 @@ class _ReportScreenState extends State<ReportScreen> {
         error: _errors['description'],
         onChanged: (v) => _draft.description = v,
       ),
-      _Photos(photos: _draft.photos, busy: _addingPhoto, onAdd: _addPhoto, onRemove: (i) => setState(() => _draft.photos.removeAt(i))),
+      PhotoField(
+        label: 'Photos',
+        help: 'Up to $maxPhotos. Leave faces and ID numbers out of the picture.',
+        photos: _draft.photos,
+        max: maxPhotos,
+        onAdd: (bytes) => setState(() => _draft.photos.add(bytes)),
+        onRemove: (i) => setState(() => _draft.photos.removeAt(i)),
+      ),
       PrimaryButton(label: 'Next', onPressed: _next),
     ];
   }
@@ -394,7 +370,7 @@ class _ReportScreenState extends State<ReportScreen> {
         Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: [for (final p in _draft.photos) _Thumb(bytes: p)],
+          children: [for (final p in _draft.photos) PhotoThumb(bytes: p)],
         ),
       Text(
         _draft.description.trim().isEmpty ? 'No description.' : _draft.description.trim(),
@@ -485,114 +461,6 @@ class _TypeCard extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-// Photo dropzone: dashed while empty (nothing attached yet), solid once it holds photos.
-class _Photos extends StatelessWidget {
-  const _Photos({required this.photos, required this.busy, required this.onAdd, required this.onRemove});
-
-  final List<Uint8List> photos;
-  final bool busy;
-  final VoidCallback onAdd;
-  final ValueChanged<int> onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    final full = photos.length >= maxPhotos;
-    final add = Semantics(
-      button: true,
-      label: busy ? 'Adding photo' : 'Add a photo',
-      excludeSemantics: true,
-      onTap: busy || full ? null : onAdd,
-      child: InkWell(
-        onTap: busy || full ? null : onAdd,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        // at least the size of a thumbnail; grows (and wraps its words) with large text
-        child: Container(
-          width: photos.isEmpty ? double.infinity : 88,
-          constraints: const BoxConstraints(minHeight: 88),
-          padding: const EdgeInsets.all(8),
-          alignment: Alignment.center,
-          child: busy
-              ? SizedBox.square(dimension: 22, child: CircularProgressIndicator.adaptive(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(c.ink)))
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 8,
-                  children: [
-                    Icon(LucideIcons.imagePlus, size: 24, color: c.ink),
-                    if (photos.isEmpty)
-                      Flexible(child: Text('Add a photo', style: AppType.bodyUiStrong.copyWith(color: c.ink))),
-                  ],
-                ),
-        ),
-      ),
-    );
-    final box = Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: c.tint,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: photos.isEmpty ? null : Border.all(color: c.ink, width: 1.5),
-      ),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          for (final (i, p) in photos.indexed)
-            Stack(
-              children: [
-                _Thumb(bytes: p),
-                Positioned(
-                  top: -4,
-                  right: -4,
-                  child: IconButton(
-                    tooltip: 'Remove photo ${i + 1}',
-                    style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
-                    onPressed: () => onRemove(i),
-                    icon: DecoratedBox(
-                      decoration: BoxDecoration(color: c.inverse, shape: BoxShape.circle),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(LucideIcons.x, size: 16, color: AppColors.onInverse),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          if (!full) add,
-        ],
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 6,
-      children: [
-        Semantics(header: true, child: Text('Photos', style: AppType.bodyUiStrong.copyWith(color: c.ink))),
-        photos.isEmpty ? CustomPaint(foregroundPainter: DashedEdge(color: c.ink, radius: AppRadius.lg), child: box) : box,
-        Text(
-          'Up to $maxPhotos. Leave faces and ID numbers out of the picture.',
-          style: AppType.bodySm.copyWith(color: c.muted),
-        ),
-      ],
-    );
-  }
-}
-
-class _Thumb extends StatelessWidget {
-  const _Thumb({required this.bytes});
-
-  final Uint8List bytes;
-
-  @override
-  Widget build(BuildContext context) {
-    final pixels = (88 * MediaQuery.devicePixelRatioOf(context)).round();
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.md),
-      child: Image.memory(bytes, width: 88, height: 88, fit: BoxFit.cover, cacheWidth: pixels, excludeFromSemantics: true),
     );
   }
 }
