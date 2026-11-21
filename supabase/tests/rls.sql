@@ -353,5 +353,26 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 
+-- 0006: Ana puts up a profile photo in her own folder only; nobody else sees it
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into storage.objects (bucket_id, name) values ('avatars', '11111111-1111-1111-1111-111111111111/avatar.webp');
+do $$ begin
+  assert (select count(*) from storage.objects where bucket_id = 'avatars') = 1, 'Ana sees her photo';
+  insert into storage.objects (bucket_id, name) values ('avatars', '22222222-2222-2222-2222-222222222222/avatar.webp');
+  raise exception 'Ana put a photo in Ben''s folder';
+exception when insufficient_privilege then null;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ begin
+  assert (select count(*) from storage.objects where bucket_id = 'avatars') = 0, 'Ben can''t see Ana''s photo';
+  update storage.objects set name = '22222222-2222-2222-2222-222222222222/avatar.webp' where bucket_id = 'avatars';
+end $$;
+reset role;
+do $$ begin
+  assert (select name from storage.objects where bucket_id = 'avatars') = '11111111-1111-1111-1111-111111111111/avatar.webp',
+    'Ben can''t move Ana''s photo';
+end $$;
+
 reset role;
 \echo 'RLS checks passed'

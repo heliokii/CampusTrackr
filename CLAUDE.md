@@ -165,7 +165,7 @@ mobile/
     main.dart              # edge-to-edge, backend start-up, runApp
     app.dart               # router and MaterialApp
     theme/tokens.dart      # AppColors, AppType, radii, motion, buildTheme
-    data/                  # Supabase client, auth, format helpers, places (buildings, categories), items, search, demo data
+    data/                  # Supabase client, auth, format helpers, places (buildings, categories), items, search, claims, chat, account, settings, demo data
     screens/               # one file per screen
     widgets/ui/            # signature widgets
     widgets/form/          # Field, FormError, ConsentCheck
@@ -198,7 +198,7 @@ mobile/
 - [ ] Owners of the Google Play Console and Apple Developer accounts (A11)
 - [ ] Prices for Campus, Multi-campus and Venue plans (after the pilot)
 - [ ] Emails: deploy `supabase/functions/notify-email`, set its secrets, add the database webhook and the EmailJS templates (documentation section 17.3); the template for rejected claims still needs its wording
-- [ ] Supabase: run `0004_claims.sql` after `0003_storage.sql`, then `0005_chat.sql`
+- [ ] Supabase: run `0004_claims.sql` after `0003_storage.sql`, then `0005_chat.sql` and `0006_account.sql`
 - [ ] Whether dark mode ships in the first release (the theme setting lives in Account, A6)
 - [ ] Retention period for resolved reports (RA 10173)
 - [ ] Paths for the map (`/map`) and desk queue (`/desk`)
@@ -266,9 +266,10 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - Deps: none
 - **Done when:** two accounts chat in real time and the item reaches Returned.
 
-### A6 · Home and account
-- [ ] `/home` as the first-launch welcome screen, also reachable from Account **(proposed)**: wordmark, pitch, Lost / Found actions, three steps
-- [ ] `/account`: profile, avatar upload, stats, theme setting (System / Light / Dark) saved on the phone
+### A6 · Home and account ✓ (avatar upload waits for `0006_account.sql` on the project, section 11)
+- [x] `/home` as the first-launch welcome screen, also reachable from Account **(proposed)**: wordmark, pitch, Lost / Found actions, three steps
+- [x] `/account`: profile, avatar upload (private `avatars` bucket, migration `0006_account.sql`), stats, theme setting (System / Light / Dark) saved on the phone
+- [x] The header's account icon opens Account, where Sign out now lives (decided in A6)
 - Deps: `shared_preferences`
 - **Done when:** Home matches the proposal cover in both themes; the theme choice survives a restart.
 

@@ -87,6 +87,9 @@ abstract final class AppType {
   );
 
   static final wordmarkSm = _archivo(20, 800, width: 112, height: 1, trackingEm: -0.045);
+
+  /// The cover wordmark on Home (clamp(36px, 12.2cqi, 168px) on a 360dp phone).
+  static final wordmark = _archivo(40, 800, width: 112, height: .88, trackingEm: -0.045);
   static final pageTitle = _archivo(26, 760, width: 108, height: 1.1, trackingEm: -0.025);
   static final title = _archivo(20, 700, width: 104, height: 1.25, trackingEm: -0.01);
   static final lead = _archivo(18, 400);

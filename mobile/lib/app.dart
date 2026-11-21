@@ -3,11 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/auth.dart';
 import 'data/notifications.dart';
+import 'data/settings.dart';
+import 'screens/account_screen.dart';
 import 'screens/auth_screen.dart';
 import 'screens/browse_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/forgot_password_screen.dart';
+import 'screens/home_screen.dart';
 import 'screens/item_screen.dart';
 import 'screens/not_found_screen.dart';
 import 'screens/report_screen.dart';
@@ -63,6 +66,9 @@ GoRouter createRouter({required AuthController auth, String initialLocation = '/
       GoRoute(path: '/chat/:id', redirect: (_, state) => signInFirst(state), builder: (_, state) => ThreadScreen(id: state.pathParameters['id']!)),
       GoRoute(path: '/auth', builder: (_, _) => const AuthScreen()),
       GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
+      // the first-launch welcome (proposed), also opened from Account
+      GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
+      GoRoute(path: '/account', redirect: (_, state) => signInFirst(state), builder: (_, _) => const AccountScreen()),
     ],
     errorBuilder: (_, _) => const NotFoundScreen(),
   );
@@ -96,7 +102,7 @@ class _Tabs extends StatelessWidget {
   );
 }
 
-/// Light and dark follow the phone's setting; the Account picker arrives in A6.
+/// Light and dark follow the phone unless Account picks one ([themeMode], kept on the phone).
 class CampusTrackrApp extends StatefulWidget {
   const CampusTrackrApp({super.key, required this.auth, required this.router});
 
@@ -122,12 +128,16 @@ class _CampusTrackrAppState extends State<CampusTrackrApp> {
     auth: widget.auth,
     child: NotificationsScope(
       notifications: _notifications,
-      child: MaterialApp.router(
-        title: 'CampusTrackr',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        routerConfig: widget.router,
+      child: ValueListenableBuilder(
+        valueListenable: themeMode,
+        builder: (context, mode, _) => MaterialApp.router(
+          title: 'CampusTrackr',
+          debugShowCheckedModeBanner: false,
+          theme: buildTheme(Brightness.light),
+          darkTheme: buildTheme(Brightness.dark),
+          themeMode: mode,
+          routerConfig: widget.router,
+        ),
       ),
     ),
   );

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'data/auth.dart';
 import 'data/places.dart';
+import 'data/settings.dart';
 import 'data/supabase.dart';
 
 Future<void> main() async {
@@ -13,7 +14,8 @@ Future<void> main() async {
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(systemNavigationBarColor: Colors.transparent, systemNavigationBarContrastEnforced: false),
   );
-  await Future.wait([initBackend(), loadPlaces()]);
+  await Future.wait([initBackend(), loadPlaces(), loadSettings()]);
   final auth = AuthController();
-  runApp(CampusTrackrApp(auth: auth, router: createRouter(auth: auth)));
+  // the welcome screen opens on first launch only
+  runApp(CampusTrackrApp(auth: auth, router: createRouter(auth: auth, initialLocation: seenHome ? '/' : '/home')));
 }

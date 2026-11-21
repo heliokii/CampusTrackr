@@ -416,6 +416,7 @@ Each screen has one `h1` (Page Title) and at most one primary ink button. A tick
 - **Purpose:** explain the app in ten seconds and send people to the right action.
 - **Layout:** the proposal cover. Mono top rule (`BATSTATEU ALANGILAN · CAMPUSTRACKR`), the wordmark Campus**Trackr**, the pitch with the highlighter mark, two actions: **I lost something** (primary) and **I found something** (secondary). Isometric campus figure beside the pitch on desktop, below it on mobile. Then the three steps with the dashed line, the search example, and the four pillars.
 - **Live numbers:** show real counts only (items returned this term). Hide the line when the count is zero. Never show placeholder statistics.
+- **In the app *(proposed)*:** the welcome screen on first launch, and again from Account (**About CampusTrackr**). Top rule `BATSTATEU ALANGILAN · CAMPUSTRACKR`, the wordmark, the pitch with the highlighter mark, **I lost something** (goes to Browse: search first, and an empty search offers Report it lost) and **I found something** (the report form, signing in first), then the three steps on a dashed line. Either action marks the welcome as seen on this phone. The isometric figure, dot field, search demo, pillars and live numbers are left for later; the public can't count returned items yet, so the live line stays hidden.
 
 ### 4.2 Browse · `/` and `/browse`
 
@@ -475,6 +476,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 ### 4.9 Account · `/account` (protected)
 
 - Profile card with avatar upload (photo outline applies), activity stats in tabular numbers (reports filed, items returned, claims made), and a theme setting *(proposed: System / Light / Dark)*.
+- **In the app *(proposed)*:** the header's account icon opens it (Sign out moved here). The profile card shows the photo or initials, the name and the email, marked "Only you see this"; tapping the photo takes or picks a new one (512px WebP, private `avatars` bucket). "Items returned" counts both ways home: your reports marked returned and the items you got back. The theme choice is kept on the phone and works without the network. The name can't be edited yet.
 
 ### 4.10 Forgot and reset password · `/forgot-password`, `/reset-password`
 
@@ -894,6 +896,8 @@ erDiagram
 
 **Handover chat (`0005_chat.sql`):** a trigger opens one `conversations` row when a claim goes from pending to approved, keyed by that claim (`claim_id` is the primary key, so the chat needs no id of its own), with the item, the finder (the item's reporter) and the owner (the claimant). Only those two read the chat and its `messages` (`in_conversation()`), and they can only write as themselves; the API roles may insert just `conversation_id` and `body`, and nobody edits or deletes a message. A new item policy lets the owner keep reading the item after it is returned. The finder marks it returned through the existing reporter update (`items.status = resolved`). Messages are published to Realtime. *(Proposed changes to the planned model: no `last_message_at`, since the list sorts by its last message, and no `is_read`, since there are no read receipts yet.)* The two can see each other's user ids, which link to nothing: profiles are read-own and `items.reporter_id` stays hidden.
 
+**Profile photos (`0006_account.sql`):** a private `avatars` bucket (WebP, 1 MB) where each person reads, adds, replaces and removes only `<their user id>/avatar.webp`, recorded in `profiles.avatar_path` and shown through signed links. Nobody else sees a name or a photo.
+
 **Reporter privacy and photos (`0003_storage.sql`):** the API roles can select every `items` column except `reporter_id`; row policies still compare it, and `public.owns_item(id)` (security definer) answers "is this mine?" for the photo policies. Report photos live in the public `item-photos` bucket (WebP only, 5 MB) at `<item id>/<position>.webp`; only the item's reporter can add or remove them, and the bucket can't be listed.
 
 **SQL checks:** `supabase/tests/prelude.sql` stands in for Supabase's `auth` and `storage` schemas and API roles on plain Postgres; `supabase/tests/rls.sql` asserts the rules above (visibility, impersonation, role escalation, floor range, reporter privacy, photo uploads). Run both, with the migrations in between, against a scratch Postgres (for example `docker run postgres:17`).
@@ -966,7 +970,7 @@ CampusTrackr/
 │   │   ├── app.dart              # Router (go_router) and MaterialApp
 │   │   ├── theme/tokens.dart     # DESIGN.md tokens: AppColors, AppType, radii, motion, theme
 │   │   ├── data/                 # supabase.dart (client or demo mode), auth.dart, format.dart
-│   │   ├── screens/              # browse, item, report, dashboard, chat, thread, auth, forgot_password, not_found
+│   │   ├── screens/              # home, browse, item, report, dashboard, chat, thread, account, auth, forgot_password, not_found
 │   │   └── widgets/
 │   │       ├── ui/               # Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason, Segmented
 │   │       ├── form/             # Field, FormError, ConsentCheck
@@ -974,7 +978,7 @@ CampusTrackr/
 │   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
 ├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
 ├── supabase/
-│   ├── migrations/               # 0001_core.sql to 0005_chat.sql (one file per milestone)
+│   ├── migrations/               # 0001_core.sql to 0006_account.sql (one file per milestone)
 │   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
 ├── CLAUDE.md · DESIGN.md · README.md
 └── CampusTrackr_Proposal.html · CampusTrackr-Project-Documentation.md
@@ -1039,6 +1043,7 @@ Widget tests run on a 360dp phone in light and dark:
   - the large title collapses into the bar on scroll; every screen lays out at 200% text.
 - **`auth_test.dart`**: sign-in and create-account checks, the messages for failed calls, safe `?next=` paths, and the account screens in demo mode.
 - **`ui_test.dart`** and **`format_test.dart`**: the signature widgets (order, semantics, states) and display helpers.
+- **`account_test.dart`**: the theme and the welcome survive a restart, initials, the returned count, Account (profile, counts, theme switch, failed load) and Home (both actions), with the guidelines and 200% text.
 - **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned for the finder only, empty and error states, the guidelines, 200% text).
 - **From A3**, the full journey (sign in, report an item with a photo, see it in the catalog) runs against a test Supabase project.
 
