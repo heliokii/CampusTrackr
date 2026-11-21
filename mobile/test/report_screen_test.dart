@@ -1,6 +1,12 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:campustrackr/data/auth.dart';
+import 'package:campustrackr/data/offline.dart';
 import 'package:campustrackr/data/places.dart';
+import 'package:campustrackr/data/report.dart';
 import 'package:campustrackr/screens/report_screen.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:campustrackr/theme/tokens.dart';
 import 'package:campustrackr/widgets/common/auth_scope.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +24,8 @@ Future<void> pumpReport(
   String? floor,
   Brightness brightness = Brightness.light,
   double textScale = 1,
+  Future<({String id, int failedPhotos})> Function(Map<String, dynamic>, List<Uint8List>)? send,
+  Future<void> Function(Map<String, dynamic>, List<Uint8List>)? keep,
 }) async {
   tester.view.physicalSize = const Size(720, 1560);
   tester.view.devicePixelRatio = 2;
@@ -27,7 +35,19 @@ Future<void> pumpReport(
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   if (buildings.isEmpty) await tester.runAsync(loadPlaces);
   final router = GoRouter(
-    routes: [GoRoute(path: '/', builder: (_, _) => ReportScreen(type: type, name: name, building: building, floor: floor))],
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (_, _) => ReportScreen(
+          type: type,
+          name: name,
+          building: building,
+          floor: floor,
+          send: send ?? (_, _) => throw StateError('not sent in tests'),
+          keep: keep ?? (_, _) async {},
+        ),
+      ),
+    ],
   );
   await tester.pumpWidget(
     AuthScope(
@@ -102,6 +122,60 @@ void main() {
     expect(find.text('What did you find?'), findsWidgets);
     expect(find.widgetWithText(TextField, 'Blue tumbler'), findsOneWidget);
     expect(find.textContaining('Leave out one detail only the owner would know.'), findsOneWidget);
+  });
+
+  group('submit', () {
+    tearDown(() {
+      offline.value = false;
+      queuedReports.value = 0;
+    });
+
+    // a found umbrella at CICS 3F, filled in up to the review step
+    Future<void> review(
+      WidgetTester tester, {
+      required Future<({String id, int failedPhotos})> Function(Map<String, dynamic>, List<Uint8List>) send,
+      Future<void> Function(Map<String, dynamic>, List<Uint8List>)? keep,
+    }) async {
+      await pumpReport(tester, type: 'found', name: 'Black umbrella', building: 'cics', floor: '3', send: send, keep: keep);
+      await tap(tester, find.text('Accessories'));
+      await tap(tester, find.text('Next'));
+      await tap(tester, find.text('Next'));
+      expect(find.text('Check your report'), findsWidgets);
+    }
+
+    testWidgets('with no answer from the server, the report waits on the phone', (tester) async {
+      final kept = <Map<String, dynamic>>[];
+      await review(
+        tester,
+        send: (_, _) => throw const SocketException('Failed host lookup'),
+        keep: (row, _) async {
+          kept.add(row);
+          queuedReports.value++;
+        },
+      );
+      await tap(tester, find.text('Submit report'));
+
+      expect(kept.single, containsPair('item_name', 'Black umbrella'));
+      expect(kept.single['id'], matches(RegExp(r'^[0-9a-f-]{36}$')));
+      expect(find.text("Saved on this phone. It sends when you're back online."), findsOneWidget);
+      expect(find.text('Lost or found?'), findsWidgets); // a fresh form
+      expect(find.text('1 report waiting to send'), findsOneWidget);
+      expect(find.text("Your report saves on this phone and sends when you're back online."), findsOneWidget);
+    });
+
+    testWidgets('a refusal from the server keeps the form and says so', (tester) async {
+      var kept = false;
+      await review(
+        tester,
+        send: (_, _) => throw const PostgrestException(message: 'new row violates check constraint', code: '23514'),
+        keep: (_, _) async => kept = true,
+      );
+      await tap(tester, find.text('Submit report'));
+
+      expect(kept, isFalse);
+      expect(find.text("Couldn't send your report. Check your connection and try again."), findsOneWidget);
+      expect(find.text('Check your report'), findsWidgets);
+    });
   });
 
   for (final brightness in Brightness.values) {

@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/items.dart';
+import '../data/offline.dart';
 import '../data/places.dart';
 import '../data/search.dart';
 import '../data/semantic.dart';
@@ -24,6 +25,7 @@ import '../widgets/common/pill_chip.dart';
 import '../widgets/common/primary_button.dart';
 import '../widgets/form/search_field.dart';
 import '../widgets/ui/floor_picker.dart';
+import '../widgets/ui/offline_banner.dart';
 import '../widgets/ui/segmented.dart';
 import '../widgets/ui/ticket.dart';
 import 'report_screen.dart';
@@ -64,6 +66,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
   void initState() {
     super.initState();
     _applyPlace();
+    offline.addListener(_onOffline);
     if (semanticOn) {
       semantic.addListener(_onSemantic);
       // the model loads once the screen is up and the phone is idle, never on the start-up path
@@ -76,6 +79,15 @@ class _BrowseScreenState extends State<BrowseScreen> {
     if (!mounted) return;
     setState(() {});
     if (_meant != _query.text.trim()) _queueMeaning();
+  }
+
+  // the banner comes and goes; back online, the fresh reports (just loaded) replace the saved ones
+  void _onOffline() {
+    if (!mounted) return;
+    setState(() {
+      if (!offline.value) _items = listItems();
+    });
+    if (!offline.value && semanticOn) _items.then(semantic.index, onError: (Object _) {});
   }
 
   // a short pause after typing, so the model reads the query once, not on every letter
@@ -110,6 +122,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   @override
   void dispose() {
+    offline.removeListener(_onOffline);
     if (semanticOn) semantic.removeListener(_onSemantic);
     _typing?.cancel();
     _query.dispose();
@@ -245,6 +258,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
             count: items == null ? '—' : items.length.toString().padLeft(2, '0'),
           ),
           actions: [if (AuthScope.of(context).signedIn) const NotificationBell(), const AccountButton()],
+          banner: offline.value ? OfflineBanner(offlineText(itemsLoadedAt)) : null,
           onRefresh: _refresh,
           slivers: results,
           children: [

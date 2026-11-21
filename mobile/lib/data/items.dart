@@ -1,11 +1,15 @@
 // Item data access, ported from the web app's items.js (git tag web-m2).
 // Demo mode reads sample reports; live mode reads Supabase.
 // Reporter identity is never selected: public views must not show who reported an item.
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'claims.dart' show ClaimStatus;
 import 'demo_items.dart';
 import 'format.dart';
+import 'offline.dart';
 import 'places.dart';
 import 'supabase.dart';
 
@@ -88,25 +92,54 @@ Future<List<Item>> listItems({bool refresh = false}) {
 }
 
 // shortcut: loads up to 500 open reports and filters on the device; move filters to SQL if a site passes 500 open reports
-Future<List<Item>> _fetchItems() async {
-  final rows = await supabase
+Future<List<Item>> _fetchItems() => loadOpenItems(
+  () => supabase
       .from('items')
       .select(itemColumns)
       .inFilter('status', ['active', 'pending_claim'])
       .order('created_at', ascending: false)
-      .limit(500);
-  return rows.map(Item.fromRow).toList();
+      .limit(500),
+);
+
+/// When the reports in hand came from the server: the last load, or the saved copy's time while offline.
+DateTime? itemsLoadedAt;
+
+/// Loads the open reports and keeps a copy on the phone (A9). With no answer from the server, the copy instead;
+/// a refusal from the server is still an error.
+Future<List<Item>> loadOpenItems(
+  Future<List<Map<String, dynamic>>> Function() fetch, {
+  Future<OfflineStore> Function() store = localStore,
+}) async {
+  try {
+    // a dead zone can hold a request for minutes; after 10 s the saved copy is the better answer
+    final rows = await fetch().timeout(const Duration(seconds: 10));
+    final at = itemsLoadedAt = DateTime.now();
+    offline.value = false;
+    unawaited(store().then((s) => s.saveCatalog(rows, at)).catchError((Object e) => debugPrint('catalog not saved: $e')));
+    return rows.map(Item.fromRow).toList();
+  } catch (e) {
+    if (!isOfflineError(e)) rethrow;
+    final saved = await store().then((s) => s.loadCatalog()).catchError((Object _) => null);
+    if (saved == null) rethrow;
+    itemsLoadedAt = saved.savedAt;
+    offline.value = true;
+    return saved.rows.map(Item.fromRow).toList();
+  }
 }
 
-/// Null when the item does not exist or this person can't see it.
+/// Null when the item does not exist or this person can't see it. Offline, the saved copy (open reports only).
 Future<Item?> getItem(String id) async {
   if (isDemo) return demoItems.where((it) => it.id == id).firstOrNull;
   try {
-    final row = await supabase.from('items').select(itemColumns).eq('id', id).maybeSingle();
+    final row = await supabase.from('items').select(itemColumns).eq('id', id).maybeSingle().timeout(const Duration(seconds: 10));
     return row == null ? null : Item.fromRow(row);
   } on PostgrestException catch (e) {
     if (e.code == '22P02') return null; // an id that isn't a uuid is simply not found
     rethrow;
+  } catch (_) {
+    final saved = (await listItems()).where((it) => it.id == id).firstOrNull;
+    if (saved == null) rethrow;
+    return saved;
   }
 }
 

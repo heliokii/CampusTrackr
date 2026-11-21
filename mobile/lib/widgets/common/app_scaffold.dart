@@ -19,9 +19,13 @@ class AppScaffold extends StatefulWidget {
     this.slivers = const [],
     this.onRefresh,
     this.onBack,
+    this.banner,
   });
 
   final String title;
+
+  /// A full-width strip right under the bar (the offline banner).
+  final Widget? banner;
 
   /// A ticket above the title, only when it carries data the title doesn't.
   final Widget? kicker;
@@ -107,17 +111,24 @@ class _AppScaffoldState extends State<AppScaffold> {
               actions: widget.actions,
             ),
             SliverToBoxAdapter(
-              child: Padding(
-                key: _header, // a box, so its height can be read
-                padding: const EdgeInsets.fromLTRB(kGutter, 24, kGutter, 0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 20,
-                  children: [
-                    ?widget.kicker,
-                    Semantics(header: true, child: Text(widget.title, style: AppType.pageTitle.copyWith(color: c.ink))),
-                  ],
-                ),
+              // a box, so its height can be read; the banner is in it, so the title collapses when it reaches the bar
+              child: Column(
+                key: _header,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ?widget.banner,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(kGutter, 24, kGutter, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 20,
+                      children: [
+                        ?widget.kicker,
+                        Semantics(header: true, child: Text(widget.title, style: AppType.pageTitle.copyWith(color: c.ink))),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
             SliverPadding(

@@ -2,7 +2,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'data/auth.dart';
+import 'data/items.dart';
 import 'data/notifications.dart';
+import 'data/offline.dart';
+import 'data/report.dart';
 import 'data/settings.dart';
 import 'screens/account_screen.dart';
 import 'screens/auth_screen.dart';
@@ -126,11 +129,39 @@ class CampusTrackrApp extends StatefulWidget {
 class _CampusTrackrAppState extends State<CampusTrackrApp> {
   // follows the session: loads and listens while someone is signed in
   late final _notifications = NotificationsController(widget.auth);
+  final _messenger = GlobalKey<ScaffoldMessengerState>();
+
+  // Wi-Fi without internet sends no network event, so coming back to the app tries again
+  final _life = AppLifecycleListener(
+    onResume: () {
+      if (offline.value) listItems(refresh: true);
+    },
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    offline.addListener(_sendWaiting);
+    widget.auth.addListener(_sendWaiting);
+    _sendWaiting();
+  }
 
   @override
   void dispose() {
+    offline.removeListener(_sendWaiting);
+    widget.auth.removeListener(_sendWaiting);
+    _life.dispose();
     _notifications.dispose();
     super.dispose();
+  }
+
+  // reports filed without a connection go out once it's back, or when their account signs in; a toast says so
+  Future<void> _sendWaiting() async {
+    if (offline.value) return;
+    final n = await sendQueued();
+    if (n == 0 || !mounted) return;
+    listItems(refresh: true);
+    _messenger.currentState?.showSnackBar(SnackBar(content: Text(n == 1 ? 'Your saved report was sent.' : '$n saved reports were sent.')));
   }
 
   @override
@@ -141,6 +172,7 @@ class _CampusTrackrAppState extends State<CampusTrackrApp> {
       child: ValueListenableBuilder(
         valueListenable: themeMode,
         builder: (context, mode, _) => MaterialApp.router(
+          scaffoldMessengerKey: _messenger,
           title: 'CampusTrackr',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(Brightness.light),

@@ -424,6 +424,7 @@ Each screen has one `h1` (Page Title) and at most one primary ink button. A tick
 - **Layout:** ticket `BROWSE · {n} ITEMS`, the search field (full width, 16px radius, ink edge), then filter chips: Lost / Found, category, building, floor. Results as item cards in a 1 / 2 / 3-column grid, each with a status tag, building and floor in mono, relative time, and a match reason chip when a search is active. Pagination shows `01 / 12` in tabular mono.
 - **States:** skeleton cards while loading; an empty state with a next step; an offline banner when searching saved items.
 - **In the app *(proposed)*:** results are one scrolling list instead of pages, each report a compact row (thumbnail, tag, name, place, time). Pull down to reload. Floor slabs appear once a building with more than one floor is picked. An empty search offers **Report it lost** (or **Report it found** while the Lost filter is on), carrying the search words into the report.
+- **Offline (A9):** every load keeps a copy of the open reports on the phone. With no answer from the server (airplane mode, a dead zone, Wi-Fi without internet; after 10 s), Browse shows that copy under the offline banner ("Searching items saved on this phone, last updated 9:42 AM."), and search, filters and meaning work on it. A report tapped offline opens from the copy. Photos aren't saved, so offline cards show the category placeholder. When the network returns, the fresh reports replace the copy and the banner leaves.
 
 ### 4.3 Item details · `/item/:id`
 
@@ -445,6 +446,8 @@ Four steps, one per screen on mobile, with the ticket counting `REPORT · 01 / 0
 After submit: a toast, the new item's page, and a **Possible matches** panel when the keyword or semantic engine finds candidates. Entered values persist when going back (WCAG 3.3.7) and as an offline draft.
 
 *In the app (proposed):* Report is a tab, so a half-filled report survives a look at Browse. Up to 3 photos, compressed to WebP on the phone, with their location data removed. Guests who tap Report sign in first and come back to the form. **Report it lost** on an empty search, and **Report it found** on a lost report, open the form at step 2 with the words already in the name (only when the form is untouched).
+
+*Offline (A9):* a report that gets no answer from the server (after 15 s) waits on the phone with its photos, and the form starts fresh with the toast "Saved on this phone. It sends when you're back online." It goes out when the connection returns, at the next start, or when its account signs in again, with a toast ("Your saved report was sent."). While offline the form shows the banner "Your report saves on this phone and sends when you're back online.", and step 1 shows how many reports wait *(proposed)*. The phone picks each report's id, so a report whose answer was lost and is sent again is filed once *(proposed)*. A half-filled form isn't kept across a restart; only submitted reports wait.
 
 ### 4.5 Claim modal · on `/item/:id` (protected)
 
@@ -604,7 +607,7 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 
 ## 9. Offline, Empty, Error and Privacy States
 
-- **Offline:** an ink banner under the header (`OFFLINE` stamp plus plain text). Search runs on saved items and vectors. New reports save as drafts and send when the connection returns, with a toast when they do.
+- **Offline:** an ink banner under the header (`OFFLINE` stamp plus plain text). Search runs on saved items and vectors. New reports save as drafts and send when the connection returns, with a toast when they do. *In the app (A9):* the banner shows on Browse and Report and is read out when it appears; the copy of the open reports and the waiting reports live in SQLite on the phone (section 15.1, "On the phone"). Claims, the dashboard, chat and Account still need a connection and say so ("Check your connection and try again.").
 - **Loading:** skeleton cards in deep tint; never a full-screen spinner on Browse.
 - **Empty:** the isometric campus or a single tag illustration, one sentence, one next step.
 - **Errors:** say what happened and what to do next, keep the user's input, and offer **Try again**.
@@ -913,6 +916,8 @@ erDiagram
 
 **SQL checks:** `supabase/tests/prelude.sql` stands in for Supabase's `auth` and `storage` schemas and API roles on plain Postgres; `supabase/tests/rls.sql` asserts the rules above (visibility, impersonation, role escalation, floor range, reporter privacy, photo uploads). Run both, with the migrations in between, against a scratch Postgres (for example `docker run postgres:17`).
 
+**On the phone (A9, SQLite, not in Supabase):** `offline.db` holds `catalog` (one row: the last list of open reports as JSON of the public columns, never `reporter_id`, and when it came), `reports` (reports waiting to be sent: the insert row with its id, the account, when it was filed) and `report_photos` (their WebP photos, one per row). A waiting report leaves the phone only once it is filed, and only as the account that filed it; it stays after sign-out. The search vectors are a separate file (`vectors-minilm-l6-v2-qint8.db`, section 12). Both files sit in the app's private storage and aren't encrypted.
+
 ### 15.2 Analytical star schema (data warehouse)
 
 ```mermaid
@@ -981,10 +986,10 @@ CampusTrackr/
 │   │   ├── main.dart             # Edge-to-edge, backend start-up
 │   │   ├── app.dart              # Router (go_router) and MaterialApp
 │   │   ├── theme/tokens.dart     # DESIGN.md tokens: AppColors, AppType, radii, motion, theme
-│   │   ├── data/                 # supabase.dart (client or demo mode), auth.dart, format.dart
+│   │   ├── data/                 # supabase.dart (client or demo mode), auth.dart, format.dart, offline.dart (saved reports, waiting reports, network state; A9)
 │   │   ├── screens/              # home, browse, map, item, report, dashboard, chat, thread, account, auth, forgot_password, not_found
 │   │   └── widgets/
-│   │       ├── ui/               # Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason, Segmented
+│   │       ├── ui/               # Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason, Segmented, OfflineBanner
 │   │       ├── form/             # Field, FormError, ConsentCheck
 │   │       └── common/           # AppScaffold, Wordmark, PressScale, PrimaryButton, AuthScope, AccountButton, DemoNotice
 │   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
@@ -1060,6 +1065,7 @@ Widget tests run on a 360dp phone in light and dark:
 - **`campus_map_test.dart`**: the campus from the bundled GeoJSON (outline, roads, 17 buildings, bounds, centers), one slab per floor with its gap, the picked floor in orange with the floors above it hidden, hotspot tint short of the selection color, open-report counts; the map panel without its map (list, building, floors, View items here, Report here, the picker), the guidelines and 200% text.
 - **`account_test.dart`**: the theme and the welcome survive a restart, initials, the returned count, Account (profile, counts, theme switch, failed load) and Home (both actions), with the guidelines and 200% text.
 - **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned for the finder only, empty and error states, the guidelines, 200% text).
+- **`offline_test.dart`**: a load keeps a copy of the open reports; with no answer (no network, a timeout) the copy comes back with its time and the app is marked offline, while a refusal from the server stays an error; waiting reports go only as their account, a refused one stays while the rest go on, no answer stops the run; report ids are UUID v4; the banner's words. **`browse_test.dart`** and **`report_screen_test.dart`** add the banner (search still works, the guidelines, 200% text) and a report kept on the phone when sending gets no answer (toast, fresh form, waiting note).
 - **From A3**, the full journey (sign in, report an item with a photo, see it in the catalog) runs against a test Supabase project.
 
 ### 18.2 GitHub Actions CI (`.github/workflows/ci.yml`)

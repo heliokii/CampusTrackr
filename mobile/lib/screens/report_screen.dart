@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/format.dart';
 import '../data/items.dart';
+import '../data/offline.dart';
 import '../data/places.dart';
 import '../data/report.dart';
 import '../theme/tokens.dart';
@@ -12,6 +13,7 @@ import '../widgets/common/account_button.dart';
 import '../widgets/common/app_scaffold.dart';
 import '../widgets/common/auth_scope.dart';
 import '../widgets/common/choice_sheet.dart';
+import '../widgets/common/note.dart';
 import '../widgets/common/pill_chip.dart';
 import '../widgets/common/press_scale.dart';
 import '../widgets/common/primary_button.dart';
@@ -21,6 +23,7 @@ import '../widgets/form/photo_field.dart';
 import '../widgets/form/picker_field.dart';
 import '../widgets/ui/floor_picker.dart';
 import '../widgets/ui/found_tag.dart';
+import '../widgets/ui/offline_banner.dart';
 import '../widgets/ui/ticket.dart';
 import 'map_screen.dart';
 
@@ -44,7 +47,15 @@ void openReport(BuildContext context, {bool? lost, String name = '', String? bui
 /// `/report`: four steps (Type, What, Where and when, Review). The draft lives here, so going back,
 /// switching tabs and coming back keep every value.
 class ReportScreen extends StatefulWidget {
-  const ReportScreen({super.key, this.type, this.name, this.building, this.floor});
+  const ReportScreen({
+    super.key,
+    this.type,
+    this.name,
+    this.building,
+    this.floor,
+    this.send = sendReport,
+    this.keep = queueReport,
+  });
 
   /// 'lost' or 'found' from a link; anything else is ignored.
   final String? type;
@@ -52,6 +63,10 @@ class ReportScreen extends StatefulWidget {
 
   /// A building id and floor from a link (the map); an unknown building or floor is ignored.
   final String? building, floor;
+
+  /// Files the report; with no answer from the server, [keep] saves it on the phone to send later.
+  final Future<({String id, int failedPhotos})> Function(Map<String, dynamic> row, List<Uint8List> photos) send;
+  final Future<void> Function(Map<String, dynamic> row, List<Uint8List> photos) keep;
 
   @override
   State<ReportScreen> createState() => _ReportScreenState();
@@ -195,24 +210,21 @@ class _ReportScreenState extends State<ReportScreen> {
       _busy = true;
       _formError = null;
     });
+    final row = reportRow(_draft);
+    final photos = [..._draft.photos];
     try {
-      final filed = await fileReport(_draft);
+      final filed = await widget.send(row, photos);
       listItems(refresh: true);
       if (!mounted) return;
       HapticFeedback.lightImpact();
-      setState(() {
-        _draft = ReportDraft();
-        _name.clear();
-        _description.clear();
-        _step = 1;
-        _busy = false;
-      });
+      _reset();
       final n = filed.failedPhotos;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(n == 0 ? 'Report filed.' : "Report filed. $n ${n == 1 ? "photo didn't" : "photos didn't"} upload.")),
       );
       context.push('/item/${filed.id}');
-    } catch (_) {
+    } catch (e) {
+      if (isOfflineError(e) && await _keep(row, photos)) return;
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       setState(() {
@@ -221,6 +233,31 @@ class _ReportScreenState extends State<ReportScreen> {
       });
     }
   }
+
+  // No answer from the server: the report waits on the phone and goes out once it's back online.
+  // False when it couldn't be saved either, so the form keeps its values.
+  Future<bool> _keep(Map<String, dynamic> row, List<Uint8List> photos) async {
+    try {
+      await widget.keep(row, photos);
+    } catch (e) {
+      debugPrint('report not kept: $e');
+      return false;
+    }
+    offline.value = true;
+    if (!mounted) return true;
+    HapticFeedback.lightImpact();
+    _reset();
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Saved on this phone. It sends when you're back online.")));
+    return true;
+  }
+
+  void _reset() => setState(() {
+    _draft = ReportDraft();
+    _name.clear();
+    _description.clear();
+    _step = 1;
+    _busy = false;
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -237,19 +274,24 @@ class _ReportScreenState extends State<ReportScreen> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_busy) _back();
       },
-      child: AppScaffold(
-        key: ValueKey(_step), // each step starts at the top
-        root: _step == 1,
-        onBack: _step > 1 && !_busy ? _back : null,
-        title: title,
-        kicker: Ticket(mark: const Icon(LucideIcons.squarePen), label: 'Report', count: '0$_step / 04'),
-        actions: [if (_step == 1) const AccountButton()],
-        children: switch (_step) {
-          1 => _typeStep(),
-          2 => _whatStep(),
-          3 => _whereStep(),
-          _ => _reviewStep(),
-        },
+      // the banner and the waiting note follow the connection and the queue
+      child: ListenableBuilder(
+        listenable: Listenable.merge([offline, queuedReports]),
+        builder: (context, _) => AppScaffold(
+          key: ValueKey(_step), // each step starts at the top
+          root: _step == 1,
+          onBack: _step > 1 && !_busy ? _back : null,
+          title: title,
+          kicker: Ticket(mark: const Icon(LucideIcons.squarePen), label: 'Report', count: '0$_step / 04'),
+          actions: [if (_step == 1) const AccountButton()],
+          banner: offline.value ? const OfflineBanner("Your report saves on this phone and sends when you're back online.") : null,
+          children: switch (_step) {
+            1 => _typeStep(),
+            2 => _whatStep(),
+            3 => _whereStep(),
+            _ => _reviewStep(),
+          },
+        ),
       ),
     );
   }
@@ -269,6 +311,13 @@ class _ReportScreenState extends State<ReportScreen> {
       picked: _draft.lost == false,
       onTap: () => _pickType(false),
     ),
+    // dashed: not filed yet
+    if (queuedReports.value case final n when n > 0)
+      Note(
+        dashed: true,
+        title: '$n ${n == 1 ? 'report' : 'reports'} waiting to send',
+        body: "Saved on this phone. It goes out when you're back online.",
+      ),
   ];
 
   List<Widget> _whatStep() {

@@ -45,6 +45,7 @@ When they disagree, `DESIGN.md` wins on visuals and the documentation wins on pr
 - **Email:** EmailJS, called by a Supabase Edge Function (`supabase/functions/notify-email`) when a notification is written: claim received, approved, rejected. Never from the app, which holds no other student's email and no EmailJS key (A4)
 - **On-device AI:** ONNX Runtime (`flutter_onnxruntime`) with `all-MiniLM-L6-v2` (int8, `mobile/assets/models/`), WordPiece in Dart, vectors in SQLite (`sqflite`), A8
 - **Map:** `maplibre_gl` + GeoJSON from OpenStreetMap (no paid map key), A7
+- **Offline:** the last list of open reports and the reports waiting to be sent in SQLite (`offline.db`, `lib/data/offline.dart`); `connectivity_plus` for the network state, A9
 - **Tests:** `flutter test` (unit and widget tests with Flutter's accessibility guidelines); the seed check runs with `node --test` · **CI:** GitHub Actions builds a demo APK
 - **Demo mode:** with no keys passed at build time, the app runs on clearly fake sample data and shows a `DEMO DATA` stamp, and accounts are off. CI runs in demo mode, so it needs no secrets
 - **Keys:** `mobile/env.json` (gitignored; copy `mobile/env.example.json`) with `SUPABASE_URL` (the API URL, `https://<project>.supabase.co`) and `SUPABASE_PUBLISHABLE_KEY` (the public anon key; never the secret key)
@@ -124,7 +125,7 @@ The bottom bar (A3) holds Browse, Map, Report, Claims and Chat; the header holds
 - No hex outside `tokens.dart`; tokens only. Exception: map data colors (building pastels) in the map module.
 - Phones first (360dp and up); controls are 48dp tall. Large titles collapse into the bar; behavior follows each platform (see `DESIGN.md`, Layout).
 
-**Signature widgets** in `mobile/lib/widgets/ui/`: `Ticket`, `FoundTag`, `StatusTag`, `ReturnPath`, `FloorPicker`, `MatchReason`, `Segmented`, and later `OfflineBanner`. Build each once and reuse it; specs are in `DESIGN.md`, Components.
+**Signature widgets** in `mobile/lib/widgets/ui/`: `Ticket`, `FoundTag`, `StatusTag`, `ReturnPath`, `FloorPicker`, `MatchReason`, `Segmented`, `OfflineBanner`. Build each once and reuse it; specs are in `DESIGN.md`, Components.
 
 ## 6. Motion
 
@@ -165,7 +166,7 @@ mobile/
     main.dart              # edge-to-edge, backend start-up, runApp
     app.dart               # router and MaterialApp
     theme/tokens.dart      # AppColors, AppType, radii, motion, buildTheme
-    data/                  # Supabase client, auth, format helpers, places (buildings, categories), items, search, claims, chat, account, settings, demo data
+    data/                  # Supabase client, auth, format helpers, places (buildings, categories), items, search, claims, chat, account, settings, offline, demo data
     screens/               # one file per screen
     widgets/ui/            # signature widgets
     widgets/form/          # Field, FormError, ConsentCheck
@@ -203,11 +204,12 @@ mobile/
 - [ ] Retention period for resolved reports (RA 10173)
 - [ ] Paths for the map (`/map`, built in A7) and desk queue (`/desk`)
 - [ ] Names for the map: the 3D map draws no text labels (no glyph server offline); decide whether to bundle glyphs for building abbreviations
-- [ ] On a phone (A7, A8): see the 3D map draw and respond to taps; time the model's load and one query on a mid-range Android; check "water bottle" finds the vacuum tumbler in airplane mode (demo build). The emulator on the dev PC hung at start-up in A7 and A8
+- [ ] On a phone (A7, A8, A9): see the 3D map draw and respond to taps; time the model's load and one query on a mid-range Android; check "water bottle" finds the vacuum tumbler in airplane mode (demo build); against Supabase, load Browse, restart in airplane mode (saved reports, banner, an item opens), file a report offline and see it sent with a toast when the network returns. The emulator on the dev PC hung at start-up in A7 and A8
 - [ ] Retune the meaning threshold (0.28) on the pilot's real reports; decide whether Possible matches on the item screen should use meaning too
 - [ ] App size (measured in A8): the universal release APK is 181.8 MB (three ABIs); per phone (arm64) about 84 MB, of which search adds about 52 MB (full ONNX Runtime 28.6 MB, model 23 MB) and the map about 11 MB. Over the 40 MB target: decide between a reduced ONNX Runtime build (only this model's operators), downloading the model after install, or accepting the size; ship an app bundle or per-ABI APKs to testers either way
 - [ ] A domain for app links: Share sends plain text (item, place, "Search for it on CampusTrackr") until Android App Links and iOS Universal Links can point at `/item/:id`
 - [ ] Filipino copy pass
+- [ ] Offline (A9): offline cards show the category placeholder (photos aren't cached on the phone); a queued report the server keeps refusing stays counted with no way to discard it; a half-filled form isn't kept across a restart
 - [ ] Before the pilot: keep the session in encrypted storage (supabase_flutter uses SharedPreferences by default, sandboxed but not encrypted), add crash reporting, and honor the phone's Bold Text setting (the variable font's weight is set explicitly)
 
 ## 12. Build plan
@@ -292,8 +294,11 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - Deps: `flutter_onnxruntime`, `sqflite`
 - **Done when:** "water bottle" finds "vacuum tumbler" with the network off.
 
-### A9 · Offline
-- [ ] Catalog cached in SQLite, offline banner, report drafts queued and sent when back online
+### A9 · Offline ✓ (the airplane-mode check on a phone waits for a real Android, section 11)
+- [x] Catalog cached in SQLite (`offline.db`: the last list of open reports, kept after every load and used when a load gets no answer, 10 s timeout); an item tapped offline opens from it
+- [x] Offline banner (`OfflineBanner`, ink strip under the bar) on Browse ("Searching items saved on this phone, last updated 9:42 AM.") and Report
+- [x] Reports filed with no answer from the server wait on the phone (with photos) and go out when the connection returns, at start-up, or when their account signs in, with a toast; Report shows how many wait **(proposed)**
+- [x] The phone picks each report's id, so a report sent twice (an answer lost in a dead zone) is filed once **(proposed; no migration)**; queued reports stay after sign-out and go only as their own account (decided in A9)
 - Deps: `connectivity_plus`
 - **Done when:** Browse and search work in airplane mode.
 

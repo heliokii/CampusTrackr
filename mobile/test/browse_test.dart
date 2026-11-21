@@ -1,3 +1,4 @@
+import 'package:campustrackr/data/offline.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -84,6 +85,41 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('13 reports'), findsOneWidget);
+  });
+
+  group('offline', () {
+    setUp(() => offline.value = true);
+    tearDown(() => offline.value = false);
+
+    testWidgets('the banner says what search runs on, and search still works', (tester) async {
+      await openApp(tester, '/');
+      expect(find.text('OFFLINE'), findsOneWidget);
+      expect(find.text('Searching the sample reports on this phone.'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'tumbler');
+      await tester.pumpAndSettle();
+      await scrollTo(tester, find.text('Vacuum tumbler, black'));
+      expect(find.text('Vacuum tumbler, black'), findsOneWidget);
+
+      offline.value = false; // back online: the banner leaves
+      await tester.pumpAndSettle();
+      expect(find.text('OFFLINE'), findsNothing);
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('the banner passes the accessibility guidelines (${brightness.name})', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await openApp(tester, '/', brightness: brightness);
+        expect(find.bySemanticsLabel(RegExp('^Offline\nSearching the sample reports')), findsOneWidget);
+        await meetsAccessibilityGuidelines(tester);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('the banner lays out at 200% text size', (tester) async {
+      await openApp(tester, '/', textScale: 2);
+      expect(find.text('OFFLINE'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   for (final brightness in Brightness.values) {
