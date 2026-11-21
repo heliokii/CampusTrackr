@@ -14,6 +14,8 @@ Future<void> pumpReport(
   WidgetTester tester, {
   String? type,
   String? name,
+  String? building,
+  String? floor,
   Brightness brightness = Brightness.light,
   double textScale = 1,
 }) async {
@@ -24,7 +26,9 @@ Future<void> pumpReport(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   if (buildings.isEmpty) await tester.runAsync(loadPlaces);
-  final router = GoRouter(routes: [GoRoute(path: '/', builder: (_, _) => ReportScreen(type: type, name: name))]);
+  final router = GoRouter(
+    routes: [GoRoute(path: '/', builder: (_, _) => ReportScreen(type: type, name: name, building: building, floor: floor))],
+  );
   await tester.pumpWidget(
     AuthScope(
       auth: AuthController(),
@@ -78,6 +82,19 @@ void main() {
     expect(find.text('CICS Building (CICS)'), findsOneWidget);
     await tap(tester, find.byTooltip('Back'));
     expect(find.widgetWithText(TextField, 'Black umbrella'), findsOneWidget);
+  });
+
+  testWidgets("the map's Report here fills in the place and still asks lost or found", (tester) async {
+    await pumpReport(tester, building: 'cics', floor: '3');
+    expect(find.text('Lost or found?'), findsWidgets);
+    await tap(tester, find.text('I found something'));
+    await tester.enterText(find.byType(TextField).first, 'Black umbrella');
+    await tap(tester, find.text('Accessories'));
+    await tap(tester, find.text('Next'));
+    expect(find.text('CICS Building (CICS)'), findsOneWidget);
+    expect(find.text('Pick on the map'), findsOneWidget);
+    await tap(tester, find.text('Next'));
+    expect(find.text('CICS Building, 3rd floor'), findsOneWidget);
   });
 
   testWidgets('a link from an empty search fills in the kind and the name', (tester) async {

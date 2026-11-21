@@ -201,7 +201,8 @@ mobile/
 - [ ] Supabase: run `0004_claims.sql` after `0003_storage.sql`, then `0005_chat.sql` and `0006_account.sql`
 - [ ] Whether dark mode ships in the first release (the theme setting lives in Account, A6)
 - [ ] Retention period for resolved reports (RA 10173)
-- [ ] Paths for the map (`/map`) and desk queue (`/desk`)
+- [ ] Paths for the map (`/map`, built in A7) and desk queue (`/desk`)
+- [ ] Names for the map: the 3D map draws no text labels (no glyph server offline); decide whether to bundle glyphs for building abbreviations
 - [ ] A domain for app links: Share sends plain text (item, place, "Search for it on CampusTrackr") until Android App Links and iOS Universal Links can point at `/item/:id`
 - [ ] Filipino copy pass
 - [ ] Before the pilot: keep the session in encrypted storage (supabase_flutter uses SharedPreferences by default, sandboxed but not encrypted), add crash reporting, and honor the phone's Bold Text setting (the variable font's weight is set explicitly)
@@ -273,9 +274,10 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - Deps: `shared_preferences`
 - **Done when:** Home matches the proposal cover in both themes; the theme choice survives a restart.
 
-### A7 · Campus map
-- [ ] `/map`: `maplibre_gl` with the GeoJSON floors, building list panel, `FloorPicker`, **View items here** / **Report here**, hotspot tint by active items, OpenStreetMap attribution
-- [ ] Map picker inside the report wizard
+### A7 · Campus map ✓
+- [x] `/map`: `maplibre_gl` with the GeoJSON floors, building list panel, `FloorPicker`, **View items here** / **Report here**, hotspot tint by active items, OpenStreetMap attribution
+- [x] Map picker inside the report wizard (the map screen as a picker, no route of its own)
+- [x] Map is the second tab; no text labels on the map, so it needs no glyph server and works offline (decided in A7); maplibre_gl needs JDK 21 (CI) and iOS 15.5
 - Deps: `maplibre_gl`
 - **Done when:** screen reader users can do everything through the building list.
 

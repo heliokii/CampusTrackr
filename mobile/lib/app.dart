@@ -12,6 +12,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/item_screen.dart';
+import 'screens/map_screen.dart';
 import 'screens/not_found_screen.dart';
 import 'screens/report_screen.dart';
 import 'screens/thread_screen.dart';
@@ -22,7 +23,7 @@ import 'widgets/common/notifications_scope.dart';
 
 /// Paths mirror the web routes so shared links keep their shape.
 /// Signed-in people who land on `/auth` go on to `?next=` (same-app paths only) or Browse.
-/// Browse, Report, Claims and Chat are tabs that keep their state (a half-filled report survives a look at Browse);
+/// Browse, Map, Report, Claims and Chat are tabs that keep their state (a half-filled report survives a look at Browse);
 /// item, chat thread, account and error screens cover the bottom bar.
 GoRouter createRouter({required AuthController auth, String initialLocation = '/'}) {
   String? signInFirst(GoRouterState state) => auth.signedIn ? null : '/auth?next=${Uri.encodeComponent(state.uri.toString())}';
@@ -37,17 +38,23 @@ GoRouter createRouter({required AuthController auth, String initialLocation = '/
         branches: [
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/', builder: (_, _) => const BrowseScreen()),
-              GoRoute(path: '/browse', builder: (_, _) => const BrowseScreen()),
+              GoRoute(path: '/', builder: (_, state) => _browse(state)),
+              GoRoute(path: '/browse', builder: (_, state) => _browse(state)),
             ],
           ),
+          // built the first time the tab opens, never on the start-up path
+          StatefulShellBranch(routes: [GoRoute(path: '/map', builder: (_, _) => const MapScreen())]),
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/report',
                 redirect: (_, state) => signInFirst(state),
-                builder: (_, state) =>
-                    ReportScreen(type: state.uri.queryParameters['type'], name: state.uri.queryParameters['name']),
+                builder: (_, state) => ReportScreen(
+                  type: state.uri.queryParameters['type'],
+                  name: state.uri.queryParameters['name'],
+                  building: state.uri.queryParameters['building'],
+                  floor: state.uri.queryParameters['floor'],
+                ),
               ),
             ],
           ),
@@ -74,8 +81,11 @@ GoRouter createRouter({required AuthController auth, String initialLocation = '/
   );
 }
 
+BrowseScreen _browse(GoRouterState state) =>
+    BrowseScreen(building: state.uri.queryParameters['building'], floor: state.uri.queryParameters['floor']);
+
 // Each tab's path and whether it needs an account, in the bottom bar's order (the shell branches follow it).
-const _tabs = [('/', false), ('/report', true), ('/manage-dashboard', true), ('/chat', true)];
+const _tabs = [('/', false), ('/map', false), ('/report', true), ('/manage-dashboard', true), ('/chat', true)];
 
 // The bottom bar under the tabs. Guests who tap a tab that needs an account sign in first and come back.
 class _Tabs extends StatelessWidget {

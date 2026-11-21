@@ -487,6 +487,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - The proposal's H.2 map as a full screen. A panel (left on desktop, bottom sheet on mobile) lists buildings with floor pips; picking one shows its name, floors and the floor picker, then **View items here** and **Report here**.
 - Picking floor N hides the floors above it. Building color tints by active reports (hotspot), and the panel states the count in words.
 - Keyboard and screen-reader users use the building list; the map canvas is a supplement, not the only path.
+- **In the app *(proposed)*:** Map is the second tab. The 3D campus fills the screen (inline style with a background only, so no tile server and no network); the panel is a bottom sheet with the 17 buildings (floor pips, open reports as a two-digit count), and a picked building shows its kicker, name, floors and **FloorPicker** with counts. Tapping a slab on the map picks that building and floor. **View items here** opens Browse filtered to the building and floor (`/browse?building=&floor=`); **Report here** opens the report form with the place filled in. The report wizard's step 3 has **Pick on the map**, the same screen as a picker with **Use this place**. There are no text labels on the map (a glyph server would need the network); the panel names everything. The OpenStreetMap credit sits on the map and under the building. In dark mode the ground, site and roads take the dark page, tint and line colors; the building pastels stay.
 
 ### 4.12 Security desk queue · `/desk` *(proposed, desk role)*
 
@@ -970,7 +971,7 @@ CampusTrackr/
 │   │   ├── app.dart              # Router (go_router) and MaterialApp
 │   │   ├── theme/tokens.dart     # DESIGN.md tokens: AppColors, AppType, radii, motion, theme
 │   │   ├── data/                 # supabase.dart (client or demo mode), auth.dart, format.dart
-│   │   ├── screens/              # home, browse, item, report, dashboard, chat, thread, account, auth, forgot_password, not_found
+│   │   ├── screens/              # home, browse, map, item, report, dashboard, chat, thread, account, auth, forgot_password, not_found
 │   │   └── widgets/
 │   │       ├── ui/               # Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason, Segmented
 │   │       ├── form/             # Field, FormError, ConsentCheck
@@ -1043,6 +1044,7 @@ Widget tests run on a 360dp phone in light and dark:
   - the large title collapses into the bar on scroll; every screen lays out at 200% text.
 - **`auth_test.dart`**: sign-in and create-account checks, the messages for failed calls, safe `?next=` paths, and the account screens in demo mode.
 - **`ui_test.dart`** and **`format_test.dart`**: the signature widgets (order, semantics, states) and display helpers.
+- **`campus_map_test.dart`**: the campus from the bundled GeoJSON (outline, roads, 17 buildings, bounds, centers), one slab per floor with its gap, the picked floor in orange with the floors above it hidden, hotspot tint short of the selection color, open-report counts; the map panel without its map (list, building, floors, View items here, Report here, the picker), the guidelines and 200% text.
 - **`account_test.dart`**: the theme and the welcome survive a restart, initials, the returned count, Account (profile, counts, theme switch, failed load) and Home (both actions), with the guidelines and 200% text.
 - **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned for the finder only, empty and error states, the guidelines, 200% text).
 - **From A3**, the full journey (sign in, report an item with a photo, see it in the catalog) runs against a test Supabase project.

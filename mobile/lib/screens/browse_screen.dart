@@ -26,7 +26,10 @@ import 'report_screen.dart';
 /// `/` and `/browse`: find my item fast. Search and filters run on the device over the open reports.
 /// Opening a report pushes it, so this screen stays mounted and keeps its search and filters.
 class BrowseScreen extends StatefulWidget {
-  const BrowseScreen({super.key});
+  const BrowseScreen({super.key, this.building, this.floor});
+
+  /// A building id and floor from a link (the map's "View items here"); unknown ones are ignored.
+  final String? building, floor;
 
   @override
   State<BrowseScreen> createState() => _BrowseScreenState();
@@ -46,6 +49,27 @@ class _BrowseScreenState extends State<BrowseScreen> {
   };
 
   bool get _filtered => _query.text.trim().isNotEmpty || _kind != 0 || _category != null || _building != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _applyPlace();
+  }
+
+  @override
+  void didUpdateWidget(BrowseScreen old) {
+    super.didUpdateWidget(old);
+    if (old.building != widget.building || old.floor != widget.floor) _applyPlace();
+  }
+
+  // the place filters from a link; the other filters stay as they were
+  void _applyPlace() {
+    final b = buildingById(widget.building);
+    if (b == null) return;
+    final floor = int.tryParse(widget.floor ?? '');
+    _building = b.id;
+    _floor = floor != null && floor >= 1 && floor <= b.levels ? floor : null;
+  }
 
   @override
   void dispose() {

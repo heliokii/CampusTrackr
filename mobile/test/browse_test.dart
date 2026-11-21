@@ -58,6 +58,16 @@ void main() {
     expect(find.text('3F'), findsNothing); // the floor picker leaves with the building
   });
 
+  testWidgets('a link from the map opens Browse on that building and floor', (tester) async {
+    await openApp(tester, '/browse?building=cics&floor=3');
+    await scrollTo(tester, find.text('Blue lunch box with stickers'));
+    expect(find.text('Vacuum tumbler, black'), findsNothing);
+    expect(find.text('Clear filters'), findsOneWidget);
+
+    await openApp(tester, '/browse?building=nowhere&floor=99'); // an unknown place is ignored
+    expect(find.text('Clear filters'), findsNothing);
+  });
+
   testWidgets('a search with no results offers a next step', (tester) async {
     await openApp(tester, '/');
     await tester.enterText(find.byType(TextField), 'saxophone');

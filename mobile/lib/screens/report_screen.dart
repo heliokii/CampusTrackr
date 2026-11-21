@@ -22,11 +22,17 @@ import '../widgets/form/picker_field.dart';
 import '../widgets/ui/floor_picker.dart';
 import '../widgets/ui/found_tag.dart';
 import '../widgets/ui/ticket.dart';
+import 'map_screen.dart';
 
 /// Opens the report form, signing in first when needed. [lost] and [name] prefill it (from an empty search
-/// or a lost report's "Report it found").
-void openReport(BuildContext context, {bool? lost, String name = ''}) {
-  final query = {if (lost != null) 'type': lost ? 'lost' : 'found', if (name.trim().isNotEmpty) 'name': name.trim()};
+/// or a lost report's "Report it found"); [building] and [floor] too (the map's "Report here").
+void openReport(BuildContext context, {bool? lost, String name = '', String? building, int? floor}) {
+  final query = {
+    if (lost != null) 'type': lost ? 'lost' : 'found',
+    if (name.trim().isNotEmpty) 'name': name.trim(),
+    'building': ?building,
+    'floor': ?floor?.toString(),
+  };
   final target = Uri(path: '/report', queryParameters: query.isEmpty ? null : query).toString();
   if (AuthScope.read(context).signedIn) {
     context.go(target);
@@ -38,11 +44,14 @@ void openReport(BuildContext context, {bool? lost, String name = ''}) {
 /// `/report`: four steps (Type, What, Where and when, Review). The draft lives here, so going back,
 /// switching tabs and coming back keep every value.
 class ReportScreen extends StatefulWidget {
-  const ReportScreen({super.key, this.type, this.name});
+  const ReportScreen({super.key, this.type, this.name, this.building, this.floor});
 
   /// 'lost' or 'found' from a link; anything else is ignored.
   final String? type;
   final String? name;
+
+  /// A building id and floor from a link (the map); an unknown building or floor is ignored.
+  final String? building, floor;
 
   @override
   State<ReportScreen> createState() => _ReportScreenState();
@@ -66,7 +75,9 @@ class _ReportScreenState extends State<ReportScreen> {
   @override
   void didUpdateWidget(ReportScreen old) {
     super.didUpdateWidget(old);
-    if (old.type != widget.type || old.name != widget.name) _prefill();
+    if (old.type != widget.type || old.name != widget.name || old.building != widget.building || old.floor != widget.floor) {
+      _prefill();
+    }
   }
 
   @override
@@ -83,10 +94,29 @@ class _ReportScreenState extends State<ReportScreen> {
       'found' => false,
       _ => null,
     };
-    if (lost == null || !_draft.pristine) return;
+    if (!_draft.pristine) return;
+    // a place from the map; the form stays on step 1 when no type came with it
+    if (buildingById(widget.building) case final b?) {
+      final floor = int.tryParse(widget.floor ?? '');
+      _draft.buildingId = b.id;
+      _draft.floor = floor != null && floor >= 1 && floor <= b.levels ? floor : null;
+    }
+    if (lost == null) return;
     _draft.lost = lost;
     _name.text = _draft.name = widget.name?.trim() ?? '';
     _step = 2;
+  }
+
+  Future<void> _pickOnMap() async {
+    final place = await pickPlace(context);
+    if (place == null || !mounted) return;
+    setState(() {
+      _draft.buildingId = place.buildingId;
+      _draft.floor = place.floor;
+      _errors
+        ..remove('building')
+        ..remove('floor');
+    });
   }
 
   void _pickType(bool lost) {
@@ -311,6 +341,14 @@ class _ReportScreenState extends State<ReportScreen> {
         icon: LucideIcons.mapPin,
         error: _errors['building'],
         onTap: _pickBuilding,
+      ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton.icon(
+          onPressed: _pickOnMap,
+          icon: Icon(LucideIcons.map, size: 18, color: AppColors.of(context).ink),
+          label: const Text('Pick on the map'),
+        ),
       ),
       if (b != null && b.levels > 1)
         Column(
