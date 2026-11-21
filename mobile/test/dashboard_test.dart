@@ -71,6 +71,16 @@ void main() {
     expect(find.text('Vacuum tumbler, black'), findsOneWidget);
   });
 
+  testWidgets('an approved claim leads to its chat, on both sides', (tester) async {
+    final approved = Claim(id: 'c3', itemId: 'i1', proof: 'A cat sticker on the lid', status: ClaimStatus.approved, createdAt: _now, item: _tumbler);
+    await pumpAlone(tester, DashboardScreen(load: () async => (received: [approved], mine: [approved], reports: <Item>[])));
+    expect(find.text('You approved this claim. Plan the handover in a private chat.'), findsOneWidget);
+    expect(find.text('Open chat'), findsOneWidget);
+    await tapVisible(tester, find.text('My claims'));
+    expect(find.text('Approved. A private chat is open to plan the handover.'), findsOneWidget);
+    expect(find.text('Open chat'), findsOneWidget);
+  });
+
   testWidgets('empty and failed loads say what to do next', (tester) async {
     await pumpAlone(tester, DashboardScreen(load: () async => (received: <Claim>[], mine: <Claim>[], reports: <Item>[])));
     expect(find.text('No claims on your reports yet.'), findsOneWidget);

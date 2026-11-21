@@ -1,4 +1,4 @@
--- Checks for 0001_core.sql to 0003_storage.sql. Run after prelude.sql and the migrations. Any failure stops psql.
+-- Checks for the migrations (0001_core.sql onwards). Run after prelude.sql and the migrations. Any failure stops psql.
 \set ON_ERROR_STOP 1
 
 -- Two students sign up
@@ -276,6 +276,80 @@ select set_config('request.jwt.claim.sub', '', false);
 do $$ begin
   perform 1 from public.claims;
   raise exception 'anon can read claims';
+exception when insufficient_privilege then null;
+end $$;
+
+-- 0005: the approval opened one private chat, for Ana and Ben; the rejected claim opened none
+reset role;
+do $$ begin
+  assert (select count(*) from public.conversations) = 1, 'one chat, for the approved claim only';
+  assert (select finder_id = '11111111-1111-1111-1111-111111111111' and owner_id = '22222222-2222-2222-2222-222222222222'
+          from public.conversations), 'the finder and the owner are in it';
+end $$;
+select set_config('test.chat', (select claim_id::text from public.conversations), false);
+set role authenticated;
+
+-- 0005: Ben writes first; he can't write as Ana, edit a message or mark the item returned
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+insert into public.messages (conversation_id, body) values (current_setting('test.chat')::uuid, 'Hi, can we meet at the CICS lobby?');
+do $$ begin
+  assert (select count(*) from public.conversations) = 1, 'Ben sees his chat';
+  assert (select sender_id from public.messages) = auth.uid(), 'the message is from Ben';
+  update public.items set status = 'resolved' where item_name = 'Vacuum tumbler, black';
+  assert (select status from public.items where item_name = 'Vacuum tumbler, black') = 'pending_claim', 'Ben can''t mark it returned';
+end $$;
+do $$ begin
+  insert into public.messages (conversation_id, sender_id, body)
+  values (current_setting('test.chat')::uuid, '11111111-1111-1111-1111-111111111111', 'Sure');
+  raise exception 'Ben wrote as Ana';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  update public.messages set body = 'Never mind';
+  raise exception 'a message was edited';
+exception when insufficient_privilege then null;
+end $$;
+
+-- 0005: Cara sees neither the chat nor its messages, and can't write in it
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+do $$ begin
+  assert (select count(*) from public.conversations) = 0, 'Cara sees no chats';
+  assert (select count(*) from public.messages) = 0, 'Cara sees no messages';
+end $$;
+do $$ begin
+  insert into public.messages (conversation_id, body) values (current_setting('test.chat')::uuid, 'Is it really yours?');
+  raise exception 'Cara wrote in a chat that is not hers';
+exception when insufficient_privilege then null;
+end $$;
+
+-- 0005: Ana replies and marks the tumbler returned; Ben still sees the item he got back, Cara no longer does
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.messages (conversation_id, body) values (current_setting('test.chat')::uuid, 'Sure, see you at 3 PM.');
+do $$ begin
+  assert (select count(*) from public.messages) = 2, 'Ana sees both messages';
+  update public.items set status = 'resolved' where item_name = 'Vacuum tumbler, black';
+  assert (select status from public.items where item_name = 'Vacuum tumbler, black') = 'resolved', 'Ana marked it returned';
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+do $$ begin
+  assert (select count(*) from public.items where item_name = 'Vacuum tumbler, black') = 1, 'Ben still sees the item he got back';
+end $$;
+select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
+do $$ begin
+  assert (select count(*) from public.items where item_name = 'Vacuum tumbler, black') = 0, 'a returned item leaves Browse';
+end $$;
+
+-- 0005: visitors see no chats
+set role anon;
+select set_config('request.jwt.claim.sub', '', false);
+do $$ begin
+  perform 1 from public.conversations;
+  raise exception 'anon can read chats';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  perform 1 from public.messages;
+  raise exception 'anon can read messages';
 exception when insufficient_privilege then null;
 end $$;
 

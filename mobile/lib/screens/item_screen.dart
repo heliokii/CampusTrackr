@@ -225,21 +225,33 @@ class _Actions extends StatelessWidget {
         PrimaryButton(label: 'Report it found', onPressed: () => openReport(context, lost: false, name: item.name)),
       ]);
     }
+    final returned = item.status == ItemStatus.resolved;
+    // after an approval the handover is planned in a private chat, keyed by the claim
+    final openChat = claim?.status == ClaimStatus.approved
+        ? PrimaryButton(label: 'Open chat', onPressed: () => context.push('/chat/${claim!.id}'))
+        : null;
     if (mine) {
       return stack([
         note('This is your report.', switch (claim?.status) {
+          _ when returned => 'Returned. This report is now closed.',
           ClaimStatus.pending => 'Someone has claimed it. Check their proof on the Claims tab.',
-          ClaimStatus.approved => 'You approved a claim. A private chat to plan the handover arrives in the next update.',
+          ClaimStatus.approved => 'You approved a claim. A private chat is open to plan the handover.',
           _ => 'Claims on it show up on the Claims tab, with the proof the claimant gives.',
         }),
+        ?openChat,
         toClaims,
       ]);
     }
     if (claim?.status == ClaimStatus.pending) {
       return note('Your claim is with the finder.', "We'll tell you when they reply.");
     }
-    if (claim?.status == ClaimStatus.approved) {
-      return note('Claim approved.', 'A private chat to plan the handover arrives in the next update.');
+    if (openChat != null) {
+      return stack([
+        returned
+            ? note('Returned.', 'This report is now closed. The chat stays open if you need it.')
+            : note('Claim approved.', 'A private chat is open to plan the handover.'),
+        openChat,
+      ]);
     }
     if (item.status == ItemStatus.pendingClaim) {
       return stack([

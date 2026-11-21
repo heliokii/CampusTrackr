@@ -87,14 +87,17 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('guests tapping Claims, or opening /manage-dashboard, sign in first', (tester) async {
-    await openApp(tester, '/');
-    await tester.tap(find.bySemanticsLabel('Claims'));
-    await tester.pumpAndSettle();
-    expect(find.text('Sign in to claim and report'), findsWidgets);
-
-    await openApp(tester, '/manage-dashboard');
-    expect(find.text('Sign in to claim and report'), findsWidgets);
+  testWidgets('guests tapping Claims or Chat, or opening their links, sign in first', (tester) async {
+    for (final tab in ['Claims', 'Chat']) {
+      await openApp(tester, '/');
+      await tester.tap(find.bySemanticsLabel(tab));
+      await tester.pumpAndSettle();
+      expect(find.text('Sign in to claim and report'), findsWidgets);
+    }
+    for (final link in ['/manage-dashboard', '/chat', '/chat/some-claim']) {
+      await openApp(tester, link);
+      expect(find.text('Sign in to claim and report'), findsWidgets);
+    }
   });
 
   testWidgets('a link straight to /report signs in first, and the wordmark leads home', (tester) async {

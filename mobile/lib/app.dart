@@ -5,11 +5,13 @@ import 'data/auth.dart';
 import 'data/notifications.dart';
 import 'screens/auth_screen.dart';
 import 'screens/browse_screen.dart';
+import 'screens/chat_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import 'screens/item_screen.dart';
 import 'screens/not_found_screen.dart';
 import 'screens/report_screen.dart';
+import 'screens/thread_screen.dart';
 import 'theme/tokens.dart';
 import 'widgets/common/auth_scope.dart';
 import 'widgets/common/bottom_bar.dart';
@@ -17,8 +19,8 @@ import 'widgets/common/notifications_scope.dart';
 
 /// Paths mirror the web routes so shared links keep their shape.
 /// Signed-in people who land on `/auth` go on to `?next=` (same-app paths only) or Browse.
-/// Browse, Report and Claims are tabs that keep their state (a half-filled report survives a look at Browse);
-/// item, account and error screens cover the bottom bar.
+/// Browse, Report, Claims and Chat are tabs that keep their state (a half-filled report survives a look at Browse);
+/// item, chat thread, account and error screens cover the bottom bar.
 GoRouter createRouter({required AuthController auth, String initialLocation = '/'}) {
   String? signInFirst(GoRouterState state) => auth.signedIn ? null : '/auth?next=${Uri.encodeComponent(state.uri.toString())}';
   return GoRouter(
@@ -51,9 +53,14 @@ GoRouter createRouter({required AuthController auth, String initialLocation = '/
               GoRoute(path: '/manage-dashboard', redirect: (_, state) => signInFirst(state), builder: (_, _) => const DashboardScreen()),
             ],
           ),
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/chat', redirect: (_, state) => signInFirst(state), builder: (_, _) => const ChatScreen())],
+          ),
         ],
       ),
       GoRoute(path: '/item/:id', builder: (_, state) => ItemScreen(id: state.pathParameters['id']!)),
+      // the thread covers the bottom bar, so the composer has the room
+      GoRoute(path: '/chat/:id', redirect: (_, state) => signInFirst(state), builder: (_, state) => ThreadScreen(id: state.pathParameters['id']!)),
       GoRoute(path: '/auth', builder: (_, _) => const AuthScreen()),
       GoRoute(path: '/forgot-password', builder: (_, _) => const ForgotPasswordScreen()),
     ],
@@ -61,7 +68,10 @@ GoRouter createRouter({required AuthController auth, String initialLocation = '/
   );
 }
 
-// The bottom bar under the tabs. Report and Claims need an account, so guests sign in first and come back.
+// Each tab's path and whether it needs an account, in the bottom bar's order (the shell branches follow it).
+const _tabs = [('/', false), ('/report', true), ('/manage-dashboard', true), ('/chat', true)];
+
+// The bottom bar under the tabs. Guests who tap a tab that needs an account sign in first and come back.
 class _Tabs extends StatelessWidget {
   const _Tabs({required this.shell, required this.auth});
 
@@ -74,8 +84,9 @@ class _Tabs extends StatelessWidget {
     bottomNavigationBar: BottomBar(
       index: shell.currentIndex,
       onTap: (i) {
-        if (i > 0 && !auth.signedIn) {
-          context.push('/auth?next=${Uri.encodeComponent(i == 1 ? '/report' : '/manage-dashboard')}');
+        final (path, needsAccount) = _tabs[i];
+        if (needsAccount && !auth.signedIn) {
+          context.push('/auth?next=${Uri.encodeComponent(path)}');
           return;
         }
         // tapping the current tab again goes back to its first screen

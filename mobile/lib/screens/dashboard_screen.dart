@@ -258,9 +258,13 @@ class _ResponseCard extends StatelessWidget {
                 OutlinedButton(onPressed: () => _decide(context, approve: false), child: const Text('Reject')),
               ],
             ),
-            ClaimStatus.approved => Text(
-              'You approved this claim. A private chat to plan the handover arrives in the next update.',
-              style: AppType.bodySm.copyWith(color: c.muted),
+            ClaimStatus.approved => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                Text('You approved this claim. Plan the handover in a private chat.', style: AppType.bodySm.copyWith(color: c.muted)),
+                OutlinedButton(onPressed: () => context.push('/chat/${claim.id}'), child: const Text('Open chat')),
+              ],
             ),
             ClaimStatus.rejected => Text(
               reason.isEmpty ? 'You rejected this claim.' : 'You rejected this claim: "$reason"',
@@ -404,7 +408,7 @@ class _DecisionSheetState extends State<DecisionSheet> {
             ),
             Text(
               approve
-                  ? "We'll tell the claimant. A private chat to plan the handover opens in the next update."
+                  ? "We'll tell the claimant, and a private chat opens for the two of you to plan the handover."
                   : "We'll tell the claimant, and the item opens to other claims again.",
               style: AppType.bodyUi.copyWith(color: c.text),
             ),
@@ -447,7 +451,7 @@ class _MyClaim extends StatelessWidget {
     final reason = claim.rejectReason ?? '';
     final status = switch (claim.status) {
       ClaimStatus.pending => 'Waiting for the finder to check your proof.',
-      ClaimStatus.approved => 'Approved. A private chat to plan the handover arrives in the next update.',
+      ClaimStatus.approved => 'Approved. A private chat is open to plan the handover.',
       ClaimStatus.rejected => reason.isEmpty ? "Not approved." : 'Not approved. The finder said: "$reason"',
     };
     return Column(
@@ -466,6 +470,8 @@ class _MyClaim extends StatelessWidget {
             Expanded(child: Text(status, style: AppType.bodySm.copyWith(color: c.text))),
           ],
         ),
+        if (claim.status == ClaimStatus.approved)
+          OutlinedButton(onPressed: () => context.push('/chat/${claim.id}'), child: const Text('Open chat')),
       ],
     );
   }

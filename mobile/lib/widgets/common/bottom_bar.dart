@@ -5,14 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../theme/tokens.dart';
 
 /// DESIGN.md bottom bar: labeled icons, the current tab in ink with a 3px orange bar on top, the others muted.
-/// Browse, Report and Claims for now; Map and Chat join as their milestones land.
+/// Browse, Report, Claims and Chat for now; Map joins in A7.
 class BottomBar extends StatelessWidget {
   const BottomBar({super.key, required this.index, required this.onTap});
 
   final int index;
   final ValueChanged<int> onTap;
 
-  static const tabs = [(LucideIcons.search, 'Browse'), (LucideIcons.squarePen, 'Report'), (LucideIcons.inbox, 'Claims')];
+  static const tabs = [
+    (LucideIcons.search, 'Browse'),
+    (LucideIcons.squarePen, 'Report'),
+    (LucideIcons.inbox, 'Claims'),
+    (LucideIcons.messagesSquare, 'Chat'),
+  ];
 
   @override
   Widget build(BuildContext context) {

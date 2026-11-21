@@ -68,7 +68,7 @@ node ../scripts/gen-seed.mjs                    # after changing the campus GeoJ
 | `/item/:id` | Item details | Public, claim needs sign-in | Decide "is this mine?" and claim |
 | `/report` | Report wizard | Protected | Four steps: Type, What, Where and when, Review |
 | `/manage-dashboard` | Dashboard | Protected | Tabs: Responses received, My claims, My reports |
-| `/chat` | Chat | Protected | Plan the handover privately |
+| `/chat`, `/chat/:id` | Chat list, thread | Protected | Plan the handover privately (the thread id is the claim's) |
 | `/auth`, `/forgot-password` | Account access | Public | Sign in, register (with consent), reset by email code |
 | `/account` | Account | Protected | Profile, stats, theme setting |
 | `/map` **(proposed)** | Campus map | Public | Pick building and floor; view or report there |
@@ -198,7 +198,7 @@ mobile/
 - [ ] Owners of the Google Play Console and Apple Developer accounts (A11)
 - [ ] Prices for Campus, Multi-campus and Venue plans (after the pilot)
 - [ ] Emails: deploy `supabase/functions/notify-email`, set its secrets, add the database webhook and the EmailJS templates (documentation section 17.3); the template for rejected claims still needs its wording
-- [ ] Supabase: run `0004_claims.sql` after `0003_storage.sql`
+- [ ] Supabase: run `0004_claims.sql` after `0003_storage.sql`, then `0005_chat.sql`
 - [ ] Whether dark mode ships in the first release (the theme setting lives in Account, A6)
 - [ ] Retention period for resolved reports (RA 10173)
 - [ ] Paths for the map (`/map`) and desk queue (`/desk`)
@@ -259,9 +259,11 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - Deps: none (the planned `emailjs` package isn't needed)
 - **Done when:** claim → approve and claim → reject both work for two test accounts, with emails and notifications.
 
-### A5 · Chat
-- [ ] Migration `0005_chat.sql`: `conversations` (created when a claim is approved), `messages`, RLS for the two participants
-- [ ] `/chat` list and thread, realtime messages announced to screen readers, handover chips, **Mark as returned** → item `resolved`
+### A5 · Chat ✓ (the live two-account check waits for `0005_chat.sql` on the project, section 11)
+- [x] Migration `0005_chat.sql`: `conversations` (created when a claim is approved, keyed by the claim), `messages`, RLS for the two participants; the owner still reads the item once it is returned
+- [x] `/chat` list and thread (`/chat/:id`, the claim id; decided in A5), realtime messages announced to screen readers, handover chips, **Mark as returned** → item `resolved`
+- [x] **Open chat** on approved claims (Claims tab and item screen); Chat is the fourth tab (Map joins in A7)
+- Deps: none
 - **Done when:** two accounts chat in real time and the item reaches Returned.
 
 ### A6 · Home and account
