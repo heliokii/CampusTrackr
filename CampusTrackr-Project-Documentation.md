@@ -718,6 +718,16 @@ Running an embedding model on the phone with **ONNX Runtime** and comparing it a
 
 The match reason shown in the UI ([section 3](#3-from-proposal-to-app-signature-motifs)) comes from this pipeline: a high semantic score with no shared tokens shows `SAME MEANING`; a BM25 hit on a token shows `EXACT WORD`.
 
+**In the app (A8):**
+
+- **Model:** `sentence-transformers/all-MiniLM-L6-v2`, the int8 ONNX file made for ARM64 CPUs (23 MB, `mobile/assets/models/`, Apache 2.0, see `NOTICE.txt`), run through `flutter_onnxruntime` (ONNX Runtime 1.28). Inputs are `input_ids`, `attention_mask` and `token_type_ids` (int64); the output `last_hidden_state` is mean-pooled and scaled to length 1, as the model's sentence-transformers configuration does.
+- **Tokenizer:** BERT WordPiece in Dart (`lib/data/wordpiece.dart`, uncased, accents stripped, punctuation split, 256 tokens at most). `test/wordpiece_test.dart` checks it against ids from Hugging Face's `BertWordPieceTokenizer` on the same vocabulary (`test/fixtures/wordpiece.json`).
+- **Vectors:** each open report is read once as "name. description" and stored in SQLite (`sqflite`, one file per model) with the exact text it came from. A report whose words change is read again; the rest come back from the file at launch.
+- **Ranking:** three rankings are fused with RRF (k = 60). Words use BM25 (k1 1.2, b 0.75) over the same folded words as before. Meaning keeps reports at a cosine of 0.28 or more; on the demo reports, "water bottle" scores 0.36 for the vacuum tumbler and 0.26 for a backpack *(threshold tuned on 13 sample reports; retune on pilot data)*. The third is a building the query names, by abbreviation or full name. Each result shows one reason: `EXACT WORD · …` when it shares words, else `SAME MEANING`, else `SAME BUILDING · CICS`.
+- **When it loads:** after Browse's first frame, as an idle task, never on the start-up path. The query is read 250 ms after typing stops. Until the model is ready, or if it can't load, search runs on words and buildings alone. Possible matches on the item screen still use keywords.
+- **Measured on this PC (Python, onnxruntime 1.31, the same model and ids):** "water bottle" ranks the green water bottle first (0.68) and the vacuum tumbler second (0.36). The load and embed times on a real mid-range Android, and the done-when check on a phone, are still to do (CLAUDE.md, section 11).
+- **App size:** search adds about 52 MB per phone (the full ONNX Runtime library, 28.6 MB on arm64, and the 23 MB model); the arm64 install is about 84 MB, over the 40 MB target. Options are in CLAUDE.md, section 11.
+
 ---
 
 ## 13. Interactive 3D Campus Map
@@ -966,6 +976,7 @@ CampusTrackr/
 │   ├── android/ · ios/           # Platform projects (launch screen, manifest, predictive back)
 │   ├── assets/fonts/             # Archivo (variable), IBM Plex Mono Medium, OFL licences
 │   ├── assets/data/categories.json  # Category list (also seeds the database)
+│   ├── assets/models/            # all-MiniLM-L6-v2 (int8 ONNX), vocab.txt, NOTICE.txt (A8)
 │   ├── lib/
 │   │   ├── main.dart             # Edge-to-edge, backend start-up
 │   │   ├── app.dart              # Router (go_router) and MaterialApp
@@ -1044,6 +1055,8 @@ Widget tests run on a 360dp phone in light and dark:
   - the large title collapses into the bar on scroll; every screen lays out at 200% text.
 - **`auth_test.dart`**: sign-in and create-account checks, the messages for failed calls, safe `?next=` paths, and the account screens in demo mode.
 - **`ui_test.dart`** and **`format_test.dart`**: the signature widgets (order, semantics, states) and display helpers.
+- **`wordpiece_test.dart`**: the Dart tokenizer gives Hugging Face's ids for 13 sentences (punctuation, accents, numbers, an email, Chinese characters, an over-long word), cuts long text to 256, and maps a word with no pieces to `[UNK]`.
+- **`semantic_test.dart`**: pooling, BM25, RRF, buildings named in a query, "water bottle" finding the vacuum tumbler by meaning (with stand-in vectors), the reason text, the index reading each report once and again when it changes, and keyword search going on without the model.
 - **`campus_map_test.dart`**: the campus from the bundled GeoJSON (outline, roads, 17 buildings, bounds, centers), one slab per floor with its gap, the picked floor in orange with the floors above it hidden, hotspot tint short of the selection color, open-report counts; the map panel without its map (list, building, floors, View items here, Report here, the picker), the guidelines and 200% text.
 - **`account_test.dart`**: the theme and the welcome survive a restart, initials, the returned count, Account (profile, counts, theme switch, failed load) and Home (both actions), with the guidelines and 200% text.
 - **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned for the finder only, empty and error states, the guidelines, 200% text).

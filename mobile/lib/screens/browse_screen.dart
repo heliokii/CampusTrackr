@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/items.dart';
 import '../data/places.dart';
 import '../data/search.dart';
+import '../data/semantic.dart';
 import '../data/supabase.dart';
 import '../theme/tokens.dart';
 import '../widgets/common/account_button.dart';
@@ -50,10 +55,42 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   bool get _filtered => _query.text.trim().isNotEmpty || _kind != 0 || _category != null || _building != null;
 
+  // the query's vector (A8), and the query it belongs to: a vector for older words is never used
+  Float32List? _meaning;
+  var _meant = '';
+  Timer? _typing;
+
   @override
   void initState() {
     super.initState();
     _applyPlace();
+    if (semanticOn) {
+      semantic.addListener(_onSemantic);
+      // the model loads once the screen is up and the phone is idle, never on the start-up path
+      WidgetsBinding.instance.addPostFrameCallback((_) => SchedulerBinding.instance.scheduleTask(semantic.warmUp, Priority.idle));
+    }
+  }
+
+  // new vectors (the model finished, or read more reports) can change the results
+  void _onSemantic() {
+    if (!mounted) return;
+    setState(() {});
+    if (_meant != _query.text.trim()) _queueMeaning();
+  }
+
+  // a short pause after typing, so the model reads the query once, not on every letter
+  void _queueMeaning() {
+    if (!semanticOn || !semantic.ready) return;
+    _typing?.cancel();
+    _typing = Timer(const Duration(milliseconds: 250), () async {
+      final q = _query.text.trim();
+      final vector = await semantic.embedQuery(q);
+      if (!mounted || q != _query.text.trim()) return;
+      setState(() {
+        _meaning = vector;
+        _meant = q;
+      });
+    });
   }
 
   @override
@@ -73,6 +110,8 @@ class _BrowseScreenState extends State<BrowseScreen> {
 
   @override
   void dispose() {
+    if (semanticOn) semantic.removeListener(_onSemantic);
+    _typing?.cancel();
     _query.dispose();
     super.dispose();
   }
@@ -83,7 +122,9 @@ class _BrowseScreenState extends State<BrowseScreen> {
       _items = next;
     });
     try {
-      await next;
+      final items = await next;
+      // new and edited reports get their vectors (does nothing until the model is ready)
+      if (semanticOn) semantic.index(items);
     } catch (_) {
       // the error state below says what happened; the spinner just stops
     }
@@ -130,7 +171,15 @@ class _BrowseScreenState extends State<BrowseScreen> {
         // floor counts ignore the floor filter, so every floor shows what it holds
         final onBuilding = items == null
             ? const <Hit>[]
-            : searchItems(items, q: _query.text, lost: _lost, category: _category, building: _building);
+            : searchItems(
+                items,
+                q: _query.text,
+                lost: _lost,
+                category: _category,
+                building: _building,
+                meaning: _meant == _query.text.trim() ? _meaning : null,
+                vectors: semantic.vectors,
+              );
         final hits = _floor == null
             ? onBuilding
             : [
@@ -175,7 +224,7 @@ class _BrowseScreenState extends State<BrowseScreen> {
               itemCount: hits.length,
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, i) =>
-                  ItemCard(item: hits[i].item, matched: hits[i].matched, onTap: () => context.push('/item/${hits[i].item.id}')),
+                  ItemCard(item: hits[i].item, matched: hits[i].matched, kind: hits[i].kind, onTap: () => context.push('/item/${hits[i].item.id}')),
             ),
           SliverToBoxAdapter(
             child: Padding(
@@ -200,7 +249,13 @@ class _BrowseScreenState extends State<BrowseScreen> {
           slivers: results,
           children: [
             if (isDemo) const DemoNotice('These are made-up sample reports, so you can try search and filters.'),
-            SearchField(controller: _query, onChanged: (_) => setState(() {})),
+            SearchField(
+              controller: _query,
+              onChanged: (_) {
+                setState(() {});
+                _queueMeaning();
+              },
+            ),
             Segmented(labels: const ['All', 'Found', 'Lost'], value: _kind, onChanged: (i) => setState(() => _kind = i)),
             Wrap(
               spacing: 8,

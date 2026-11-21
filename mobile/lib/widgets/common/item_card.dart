@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/format.dart';
 import '../../data/items.dart';
 import '../../data/places.dart';
+import '../../data/search.dart';
 import '../../theme/tokens.dart';
 import '../ui/match_reason.dart';
 import '../ui/stamp.dart';
@@ -13,13 +14,14 @@ import 'press_scale.dart';
 /// One report in a list (proposed for phones): thumbnail left, tag, name, place and time right.
 /// Read as one button by screen readers, with the place in words.
 class ItemCard extends StatelessWidget {
-  const ItemCard({super.key, required this.item, required this.onTap, this.matched = const []});
+  const ItemCard({super.key, required this.item, required this.onTap, this.matched = const [], this.kind = MatchKind.none});
 
   final Item item;
   final VoidCallback onTap;
 
-  /// Query words found in the report, shown as the match reason.
+  /// Query words found in the report, and why it matched the search; shown as the match reason.
   final List<String> matched;
+  final MatchKind kind;
 
   @override
   Widget build(BuildContext context) {
@@ -27,11 +29,13 @@ class ItemCard extends StatelessWidget {
     final b = buildingById(item.buildingId);
     final when = relativeTime(item.createdAt);
     final pending = item.status == ItemStatus.pendingClaim;
+    final place = b == null ? '' : (b.abbr.isEmpty ? b.name : b.abbr);
+    final reason = MatchReason.text(matched, kind, place);
     final spoken = [
       '${item.lost ? 'Lost' : 'Found'}: ${item.name}',
       '${placeLong(b, item.floor)}, $when',
       if (pending) 'Claim pending',
-      if (matched.isNotEmpty) 'Matches ${matched.join(', ')}',
+      ?reason,
     ].join('. ');
     const shape = RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(AppRadius.lg)));
     return Semantics(
@@ -82,7 +86,7 @@ class ItemCard extends StatelessWidget {
                           style: AppType.title.copyWith(fontSize: 18, color: c.ink),
                         ),
                         Stamp('${placeShort(b, item.floor)} · $when', small: true, color: c.muted),
-                        MatchReason(words: matched),
+                        MatchReason(words: matched, kind: kind, place: place),
                       ],
                     ),
                   ),

@@ -43,7 +43,7 @@ When they disagree, `DESIGN.md` wins on visuals and the documentation wins on pr
 - **Fonts:** the Archivo variable TTF (weight and width axes) and IBM Plex Mono Medium TTF, bundled in `mobile/assets/fonts/` (OFL)
 - **Backend:** Supabase (PostgreSQL, Auth, Storage, Realtime, RLS) through `supabase_flutter`
 - **Email:** EmailJS, called by a Supabase Edge Function (`supabase/functions/notify-email`) when a notification is written: claim received, approved, rejected. Never from the app, which holds no other student's email and no EmailJS key (A4)
-- **On-device AI:** ONNX Runtime with `all-MiniLM-L6-v2`, vectors in SQLite, A8 (spike in A2)
+- **On-device AI:** ONNX Runtime (`flutter_onnxruntime`) with `all-MiniLM-L6-v2` (int8, `mobile/assets/models/`), WordPiece in Dart, vectors in SQLite (`sqflite`), A8
 - **Map:** `maplibre_gl` + GeoJSON from OpenStreetMap (no paid map key), A7
 - **Tests:** `flutter test` (unit and widget tests with Flutter's accessibility guidelines); the seed check runs with `node --test` · **CI:** GitHub Actions builds a demo APK
 - **Demo mode:** with no keys passed at build time, the app runs on clearly fake sample data and shows a `DEMO DATA` stamp, and accounts are off. CI runs in demo mode, so it needs no secrets
@@ -203,6 +203,9 @@ mobile/
 - [ ] Retention period for resolved reports (RA 10173)
 - [ ] Paths for the map (`/map`, built in A7) and desk queue (`/desk`)
 - [ ] Names for the map: the 3D map draws no text labels (no glyph server offline); decide whether to bundle glyphs for building abbreviations
+- [ ] On a phone (A7, A8): see the 3D map draw and respond to taps; time the model's load and one query on a mid-range Android; check "water bottle" finds the vacuum tumbler in airplane mode (demo build). The emulator on the dev PC hung at start-up in A7 and A8
+- [ ] Retune the meaning threshold (0.28) on the pilot's real reports; decide whether Possible matches on the item screen should use meaning too
+- [ ] App size (measured in A8): the universal release APK is 181.8 MB (three ABIs); per phone (arm64) about 84 MB, of which search adds about 52 MB (full ONNX Runtime 28.6 MB, model 23 MB) and the map about 11 MB. Over the 40 MB target: decide between a reduced ONNX Runtime build (only this model's operators), downloading the model after install, or accepting the size; ship an app bundle or per-ABI APKs to testers either way
 - [ ] A domain for app links: Share sends plain text (item, place, "Search for it on CampusTrackr") until Android App Links and iOS Universal Links can point at `/item/:id`
 - [ ] Filipino copy pass
 - [ ] Before the pilot: keep the session in encrypted storage (supabase_flutter uses SharedPreferences by default, sandboxed but not encrypted), add crash reporting, and honor the phone's Bold Text setting (the variable font's weight is set explicitly)
@@ -281,10 +284,11 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - Deps: `maplibre_gl`
 - **Done when:** screen reader users can do everything through the building list.
 
-### A8 · Offline semantic search
-- [ ] Spike first (moved from A2): `all-MiniLM-L6-v2` through ONNX Runtime on a real mid-range Android (load time, embed time, APK size); fallback is a native method channel
-- [ ] `all-MiniLM-L6-v2` bundled, WordPiece tokenizer in Dart (tested against known token ids), vectors in SQLite, BM25 + vectors fused with RRF
-- [ ] Match reasons `SAME MEANING`, `EXACT WORD`, `SAME BUILDING`
+### A8 · Offline semantic search (built; the phone check and the spike's timings wait for a real Android, section 11)
+- [ ] Spike first (moved from A2): `all-MiniLM-L6-v2` through ONNX Runtime on a real mid-range Android (load time, embed time, APK size); fallback is a native method channel. APK size measured (see section 11); load and embed times not yet, since no phone or working emulator was at hand
+- [x] `all-MiniLM-L6-v2` bundled (int8 ARM64 ONNX, 23 MB), WordPiece tokenizer in Dart (tested against Hugging Face's ids), vectors in SQLite, BM25 + vectors fused with RRF (plus a named building, decided in A8)
+- [x] Match reasons `SAME MEANING`, `EXACT WORD`, `SAME BUILDING`
+- [x] Model loads as an idle task after Browse's first frame; search falls back to keywords until it is ready or if it can't load; iOS moves to 16.0 (ONNX Runtime's pod)
 - Deps: `flutter_onnxruntime`, `sqflite`
 - **Done when:** "water bottle" finds "vacuum tumbler" with the network off.
 
