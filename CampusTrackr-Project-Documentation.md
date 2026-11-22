@@ -597,7 +597,7 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 | Moment | Copy |
 | :--- | :--- |
 | Primary actions | **I lost something** · **I found something** · **Claim this item** · **Approve claim** · **Reject** · **Mark as returned** · **View items here** · **Report here** |
-| Search placeholder | "Describe it: color, brand, where you last had it" |
+| Search placeholder | "Describe it: color, brand, place" (one line at 360dp) |
 | Empty search | "Nothing matches yet. Try other words, or report it lost so the finder can find you." |
 | Empty floor (map) | "Nothing found on the 3rd floor yet." |
 | Claim privacy note | "The finder sees your proof. Your contact details stay hidden." |
@@ -1056,6 +1056,7 @@ Flutter 3.50 stable, Android Studio with the Android SDK (licences accepted), an
 | `flutter build apk --release --split-per-abi` | Builds one APK per processor type, signed with the debug key unless `android/key.properties` exists, for testers. |
 | `flutter build appbundle --release --dart-define-from-file=env.json` | Builds the app bundle for Google Play, signed with the upload key (`store/README.md`). |
 | `flutter test tool/app_icon_test.dart` | Draws the app icon into the Android and iOS projects, after changing its drawing. |
+| `flutter test tool/screens_test.dart` | Renders every screen on sample data at 360 dp, light and dark, to `build/screens/` (design reviews without a phone; a start for store screenshots). |
 | `node ../scripts/gen-seed.mjs` | Regenerates `0002_seed.sql` after the GeoJSON or categories change. |
 | `node --test ../scripts/gen-seed.test.mjs` | Checks that the seed is up to date. |
 

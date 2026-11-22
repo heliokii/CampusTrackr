@@ -170,13 +170,12 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
             ),
             Text('System follows your phone. The choice stays on this phone.', style: AppType.bodySm.copyWith(color: c.muted)),
-            const SizedBox(height: 4),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton(onPressed: () => context.push('/home'), child: const Text('About CampusTrackr')),
             ),
             OutlinedButton(onPressed: _signOut, child: const Text('Sign out')),
-            Center(child: TextButton(onPressed: _delete, child: const Text('Delete account'))),
+            Align(alignment: AlignmentDirectional.centerStart, child: TextButton(onPressed: _delete, child: const Text('Delete account'))),
           ],
         );
       },

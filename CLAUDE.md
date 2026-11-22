@@ -175,7 +175,7 @@ mobile/
     widgets/form/          # Field, FormError, ConsentCheck
     widgets/common/        # AppScaffold, Wordmark, PressScale, PrimaryButton, AuthScope, ...
   test/                    # unit and widget tests
-  tool/                    # app_icon_test.dart: draws the app icon (flutter test tool/app_icon_test.dart)
+  tool/                    # run by hand: app_icon_test.dart draws the app icon; screens_test.dart renders every screen to build/screens/
 ```
 
 - One widget per file; colors only through `AppColors.of(context)`; text styles from `AppType`.

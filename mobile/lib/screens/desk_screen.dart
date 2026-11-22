@@ -174,7 +174,8 @@ class _DeskCard extends StatelessWidget {
                       spacing: 2,
                       children: [
                         Text(item.name, style: AppType.title.copyWith(fontSize: 18, color: c.ink)),
-                        Stamp('${placeShort(buildingById(item.buildingId), item.floor)} · logged ${relativeTime(entry.loggedAt)}', small: true, color: c.muted),
+                        Stamp(placeShort(buildingById(item.buildingId), item.floor), small: true, color: c.muted),
+                        Stamp('Logged ${relativeTime(entry.loggedAt)}', small: true, color: c.muted),
                       ],
                     ),
                   ),

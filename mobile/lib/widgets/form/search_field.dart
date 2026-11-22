@@ -34,7 +34,7 @@ class SearchField extends StatelessWidget {
                   textInputAction: TextInputAction.search,
                   style: AppType.bodyUiStrong.copyWith(color: c.ink),
                   decoration: InputDecoration(
-                    hintText: 'Describe it: color, brand, where you last had it',
+                    hintText: 'Describe it: color, brand, place',
                     hintMaxLines: 2,
                     hintStyle: AppType.bodyUi.copyWith(color: c.muted),
                     contentPadding: const EdgeInsets.symmetric(vertical: 14),

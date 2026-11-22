@@ -103,7 +103,7 @@ class HomeScreen extends StatelessWidget {
 
 const _steps = [
   ('Report', 'The finder or the owner files a report: photo, category, description, and the building and floor.'),
-  ('Match', 'Search in plain words, and the app suggests likely matches.'),
+  ('Match', 'Search in plain words. The app compares meaning, not just keywords, and suggests likely matches.'),
   ('Claim and return', 'The owner proves the item is theirs. Once the finder approves, a private chat opens to set a safe handover spot on campus.'),
 ];
 
