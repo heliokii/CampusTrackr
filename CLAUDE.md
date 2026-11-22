@@ -90,6 +90,7 @@ The bottom bar (A3) holds Browse, Map, Report, Claims and Chat; the header holds
 - Claims: one pending claim per item at a time; only found reports can be claimed, never your own. A claim, its proof and its proof photo (private `proofs` bucket, signed links) are readable only by the claimant, the item's reporter and desk staff. A decision is made once. Notifications hold no text, only kind and item.
 - Chat exists only after a claim is approved.
 - Ask for consent at registration (Data Privacy Act of 2012, RA 10173). Collect only what is needed.
+- Students delete their own account in the app (A11): files first, then the auth user, so everything else goes by cascade. Keep `store/privacy-policy.md` and `store/data-safety.md` true whenever the app starts collecting something new.
 - OpenStreetMap attribution stays visible on every map and wherever building data is shown: `© OpenStreetMap contributors (ODbL)`.
 - Never invent items, users, return counts, metrics or testimonials. Seed and demo data must be clearly fake (`Sample item`).
 
@@ -154,9 +155,11 @@ Calm, plain, short. Sentence case, verbs on buttons, digits for numbers, no excl
 .github/workflows/ci.yml   # analyze, tests, seed check, demo APK
 supabase/migrations/       # SQL, one file per milestone
 supabase/tests/            # RLS checks (run against a scratch Postgres)
-supabase/functions/        # notify-email: emails a new notification (deployed with the Supabase CLI)
+supabase/functions/        # notify-email: emails a new notification; delete-account: deletes a student's account (Supabase CLI)
 scripts/                   # gen-seed.mjs: seed SQL from the GeoJSON and categories
 campus-map/                # batstateu-alangilan.geojson: the 17 buildings and their floors
+store/                     # release steps, store listing, privacy policy, Data safety answers, pilot data plan (A11)
+codemagic.yaml             # iPhone builds to TestFlight on a cloud Mac (A11)
 mobile/
   pubspec.yaml             # dependencies, bundled fonts
   env.example.json         # Supabase keys template (copy to env.json, gitignored)
@@ -172,6 +175,7 @@ mobile/
     widgets/form/          # Field, FormError, ConsentCheck
     widgets/common/        # AppScaffold, Wordmark, PressScale, PrimaryButton, AuthScope, ...
   test/                    # unit and widget tests
+  tool/                    # app_icon_test.dart: draws the app icon (flutter test tool/app_icon_test.dart)
 ```
 
 - One widget per file; colors only through `AppColors.of(context)`; text styles from `AppType`.
@@ -195,8 +199,11 @@ mobile/
 - [x] Repository URL (https://github.com/heliokii/CampusTrackr)
 - [ ] Supabase: run `0001_core.sql`, `0002_seed.sql` and `0003_storage.sql` in the project's SQL editor; keys go in `mobile/env.json`
 - [ ] Supabase email templates "Confirm signup" and "Reset password" must show the code (`{{ .Token }}`), and the email OTP length must stay 6 (the app's code field takes 6 digits)
-- [ ] Application ID for the app stores (`com.example.campustrackr` is a placeholder; Google Play rejects it)
-- [ ] Owners of the Google Play Console and Apple Developer accounts (A11)
+- [x] Application ID for the app stores: `io.github.heliokii.campustrackr` (A11)
+- [ ] Owners of the Google Play Console and Apple Developer accounts (A11); the upload keystore and `key.properties` (`store/README.md`), kept where two team members can reach them
+- [ ] Publish the privacy policy (`store/privacy-policy.md`) at a public URL and a page for deletion requests without the app; fill its `[BRACKETS]` (controller, contact, DPO, Supabase region, retention) with the campus
+- [ ] Supabase: run `0008_deletion.sql`, then `supabase functions deploy delete-account`
+- [ ] Feature graphic for Google Play (1024 × 500) and the store screenshots (`store/listing.md`)
 - [ ] Prices for Campus, Multi-campus and Venue plans (after the pilot)
 - [ ] Emails: deploy `supabase/functions/notify-email`, set its secrets, add the database webhook and the EmailJS templates (documentation section 17.3); the template for rejected claims still needs its wording
 - [ ] Supabase: run `0004_claims.sql` after `0003_storage.sql`, then `0005_chat.sql`, `0006_account.sql` and `0007_desk.sql`; make the desk accounts staff in the SQL editor (`update public.profiles set role = 'desk' where id = '<user id>'`)
@@ -309,9 +316,12 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - Deps: none
 - **Done when:** a desk account logs, checks and releases an item; students cannot open `/desk`.
 
-### A11 · Release
-- [ ] Real application ID, app icon, store listing, privacy policy and Data safety form (RA 10173)
-- [ ] Google Play: closed test (12 testers for 14 days for new personal accounts; check the current rule), then production
-- [ ] iPhone: Apple Developer account, build on a cloud Mac (Codemagic), TestFlight
-- [ ] Accessibility guidelines pass on every screen in both themes; docs synced (sections 15 to 18); pilot data plan with the campus
+### A11 · Release (the app's side is done; the store accounts and campus decisions are the team's, section 11)
+- [x] Application ID `io.github.heliokii.campustrackr` (decided in A11) on Android and iOS; app icon (a found tag on ink, drawn by `mobile/tool/app_icon_test.dart`: legacy, adaptive and themed Android icons, iOS icons without alpha); release signing from `android/key.properties` (gitignored)
+- [x] Store listing, privacy policy and Data safety / App Privacy answers in `store/` (RA 10173), with `[BRACKETS]` for the campus's answers
+- [x] **Delete account** in Account **(proposed: Google Play and RA 10173 require it)**: the `delete-account` Edge Function removes the student's files and auth user, migration `0008_deletion.sql` reopens items their claims held; desk accounts are closed by the campus admin
+- [ ] Google Play: closed test (12 testers for 14 days for new personal accounts; check the current rule), then production (steps in `store/README.md`)
+- [ ] iPhone: Apple Developer account, build on a cloud Mac (`codemagic.yaml`, runs on `v*` tags), TestFlight
+- [x] Accessibility guidelines pass on every screen and sheet in both themes (widget tests); docs synced (sections 15 to 18); CI uploads one APK per processor type
+- [ ] Pilot data plan agreed with the campus (`store/pilot-data-plan.md`)
 - **Done when:** the app is in the stores for the pilot and the open items in section 11 are resolved or owned.

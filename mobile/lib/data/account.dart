@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'claims.dart';
 import 'desk.dart';
 import 'items.dart';
+import 'offline.dart';
 import 'supabase.dart';
 
 /// [staff]: desk staff or an admin, who also get the security desk.
@@ -52,3 +53,21 @@ Future<String> uploadAvatar(Uint8List webp) async {
 
 /// A link to the photo that works for an hour (the bucket is private).
 Future<String> avatarUrl(String path) => supabase.storage.from('avatars').createSignedUrl(path, 3600);
+
+/// Deletes the account and everything in it (the delete-account Edge Function, A11), then the reports still waiting
+/// on this phone. The caller signs out afterwards.
+Future<void> deleteAccount() async {
+  final me = supabase.auth.currentUser!.id;
+  await supabase.functions.invoke('delete-account');
+  try {
+    final store = await localStore();
+    for (final r in await store.queued(me)) {
+      await store.remove(r.row['id'] as String);
+    }
+  } catch (e) {
+    debugPrint('queued reports not cleared: $e'); // they only ever send as this account, which is gone
+  }
+}
+
+/// Desk and admin accounts are removed by the campus admin; the function says so with a 409.
+bool deskAccountRefused(Object error) => error is FunctionException && error.status == 409;

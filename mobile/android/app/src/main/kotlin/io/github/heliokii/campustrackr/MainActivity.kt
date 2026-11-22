@@ -1,4 +1,4 @@
-package com.example.campustrackr
+package io.github.heliokii.campustrackr
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -481,6 +481,8 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - Profile card with avatar upload (photo outline applies), activity stats in tabular numbers (reports filed, items returned, claims made), and a theme setting *(proposed: System / Light / Dark)*.
 - **In the app *(proposed)*:** the header's account icon opens it (Sign out moved here). The profile card shows the photo or initials, the name and the email, marked "Only you see this"; tapping the photo takes or picks a new one (512px WebP, private `avatars` bucket). "Items returned" counts both ways home: your reports marked returned and the items you got back. The theme choice is kept on the phone and works without the network. The name can't be edited yet.
 
+- **Delete account (A11, *proposed*: required by Google Play and RA 10173):** a text button under **Sign out** opens a sheet ("Delete your account?": profile, reports, claims, chats and photos are deleted, waiting claims are withdrawn, it can't be undone) with **Delete my account**. The `delete-account` Edge Function removes the files, then the auth user; the app clears the reports waiting on the phone, signs out and goes to Browse. Desk and admin accounts are told the campus security office closes them. Desk staff also get **Open the security desk** here.
+
 ### 4.10 Forgot and reset password · `/forgot-password`, `/reset-password`
 
 - One field per screen, ticket `ACCOUNT · RESET`, a clear success message that does not reveal whether an email has an account.
@@ -922,6 +924,8 @@ erDiagram
 
 **Handover chat (`0005_chat.sql`):** a trigger opens one `conversations` row when a claim goes from pending to approved, keyed by that claim (`claim_id` is the primary key, so the chat needs no id of its own), with the item, the finder (the item's reporter) and the owner (the claimant). Only those two read the chat and its `messages` (`in_conversation()`), and they can only write as themselves; the API roles may insert just `conversation_id` and `body`, and nobody edits or deletes a message. A new item policy lets the owner keep reading the item after it is returned. The finder marks it returned through the existing reporter update (`items.status = resolved`). Messages are published to Realtime. *(Proposed changes to the planned model: no `last_message_at`, since the list sorts by its last message, and no `is_read`, since there are no read receipts yet.)* The two can see each other's user ids, which link to nothing: profiles are read-own and `items.reporter_id` stays hidden.
 
+**Deleting an account (`0008_deletion.sql`, A11):** the `delete-account` Edge Function checks the caller's session, refuses desk and admin accounts, removes the student's report photos, proof photos (theirs and those on claims to their reports) and profile photo, then deletes the auth user; profiles, reports, claims, notifications and chats go by cascade. A trigger reopens an item (`active`) when a pending or approved claim on it is deleted this way. The desk keeps its release time, with the releaser and the claim emptied.
+
 **Security desk (`0007_desk.sql`):** `desk_items` (the item, its shelf or box, who logged it and when, who released it, when, and the approved claim it went to), readable only by staff (`is_staff()`: the `desk` and `admin` roles, set in the SQL editor). Staff may insert only the item and the shelf, as themselves, and only for found reports; nobody updates or deletes a row. `release_item(item)` (security definer) needs staff, an approved claim and an unreleased row, records the release and closes the report (`resolved`). Desk items are ordinary found reports filed from the desk account, so claims, notifications and the handover chat work as for any report.
 
 **Profile photos (`0006_account.sql`):** a private `avatars` bucket (WebP, 1 MB) where each person reads, adds, replaces and removes only `<their user id>/avatar.webp`, recorded in `profiles.avatar_path` and shown through signed links. Nobody else sees a name or a photo.
@@ -1009,9 +1013,12 @@ CampusTrackr/
 │   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
 ├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
 ├── supabase/
-│   ├── migrations/               # 0001_core.sql to 0007_desk.sql (one file per milestone)
+│   ├── migrations/               # 0001_core.sql to 0008_deletion.sql (one file per milestone)
+│   ├── functions/                # notify-email (claim emails), delete-account (A11)
 │   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
 ├── CLAUDE.md · DESIGN.md · README.md
+├── store/                        # release steps, store listing, privacy policy, Data safety answers, pilot data plan (A11)
+├── codemagic.yaml                # iPhone builds to TestFlight on a cloud Mac (A11)
 └── CampusTrackr_Proposal.html · CampusTrackr-Project-Documentation.md
 ```
 
@@ -1046,7 +1053,9 @@ Flutter 3.50 stable, Android Studio with the Android SDK (licences accepted), an
 | `flutter run --dart-define-from-file=env.json` | Runs the app against Supabase. |
 | `flutter analyze` | Static analysis; must pass before any commit. |
 | `flutter test` | Unit and widget tests; must pass before any commit. |
-| `flutter build apk --release` | Builds an APK signed with the debug key, for testers. |
+| `flutter build apk --release --split-per-abi` | Builds one APK per processor type, signed with the debug key unless `android/key.properties` exists, for testers. |
+| `flutter build appbundle --release --dart-define-from-file=env.json` | Builds the app bundle for Google Play, signed with the upload key (`store/README.md`). |
+| `flutter test tool/app_icon_test.dart` | Draws the app icon into the Android and iOS projects, after changing its drawing. |
 | `node ../scripts/gen-seed.mjs` | Regenerates `0002_seed.sql` after the GeoJSON or categories change. |
 | `node --test ../scripts/gen-seed.test.mjs` | Checks that the seed is up to date. |
 
@@ -1077,7 +1086,8 @@ Widget tests run on a 360dp phone in light and dark:
 - **`wordpiece_test.dart`**: the Dart tokenizer gives Hugging Face's ids for 13 sentences (punctuation, accents, numbers, an email, Chinese characters, an over-long word), cuts long text to 256, and maps a word with no pieces to `[UNK]`.
 - **`semantic_test.dart`**: pooling, BM25, RRF, buildings named in a query, "water bottle" finding the vacuum tumbler by meaning (with stand-in vectors), the reason text, the index reading each report once and again when it changes, and keyword search going on without the model.
 - **`campus_map_test.dart`**: the campus from the bundled GeoJSON (outline, roads, 17 buildings, bounds, centers), one slab per floor with its gap, the picked floor in orange with the floors above it hidden, hotspot tint short of the selection color, open-report counts; the map panel without its map (list, building, floors, View items here, Report here, the picker), the guidelines and 200% text.
-- **`account_test.dart`**: the theme and the welcome survive a restart, initials, the returned count, Account (profile, counts, theme switch, failed load) and Home (both actions), with the guidelines and 200% text.
+- **`account_test.dart`**: the theme and the welcome survive a restart, initials, the returned count, Account (profile, counts, theme switch, failed load, deleting the account after a confirm, a desk account sent to the security office, the desk link for staff) and Home (both actions), with the guidelines (the delete sheet too) and 200% text.
+- **`report_screen_test.dart`**: the four steps with their checks, values kept going back, links that fill the form, a report kept on the phone when sending gets no answer, and the guidelines on every step.
 - **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned for the finder only, empty and error states, the guidelines, 200% text).
 - **`desk_test.dart`**: where an item stands at the desk (on shelf, claim to check, to release, released; a rejected claim puts it back), reading a desk row, the shelf check, and the desk on stand-in data (the tabs, a claim to check, a release and its record, the page for anyone but staff, a failed load, an intake that fails and is tried again with the same report id), with the guidelines and 200% text.
 - **`offline_test.dart`**: a load keeps a copy of the open reports; with no answer (no network, a timeout) the copy comes back with its time and the app is marked offline, while a refusal from the server stays an error; waiting reports go only as their account, a refused one stays while the rest go on, no answer stops the run; report ids are UUID v4; the banner's words. **`browse_test.dart`** and **`report_screen_test.dart`** add the banner (search still works, the guidelines, 200% text) and a report kept on the phone when sending gets no answer (toast, fresh form, waiting note).
@@ -1090,7 +1100,7 @@ Runs on every push and pull request to `main`:
 1. Checks out the repository and sets up Java 17 and Flutter 3.50.
 2. `flutter pub get`, `flutter analyze`, `flutter test`.
 3. `node --test scripts/gen-seed.test.mjs` (the seed matches the campus data and categories).
-4. `flutter build apk --release`, uploaded as the `campustrackr-demo-apk` artifact for 14 days. No secrets are needed: CI builds run in demo mode.
+4. `flutter build apk --release --split-per-abi`, uploaded as the `campustrackr-demo-apk` artifact (one APK per processor type; most phones take `app-arm64-v8a-release.apk`) for 14 days. No secrets are needed: CI builds run in demo mode.
 
 ### 18.3 Design checks
 

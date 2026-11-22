@@ -10,11 +10,11 @@ create table public.desk_items (
   shelf text not null check (char_length(btrim(shelf)) between 1 and 40),
   logged_by uuid not null default auth.uid() references public.profiles (id),
   logged_at timestamptz not null default now(),
-  released_by uuid references public.profiles (id),
+  -- who released it and on which claim; emptied when that account is deleted (the release time stays)
+  released_by uuid references public.profiles (id) on delete set null,
   released_at timestamptz,
-  -- the approved claim the item went to
-  claim_id uuid references public.claims (id),
-  check ((released_at is null) = (released_by is null) and (released_at is null) = (claim_id is null))
+  claim_id uuid references public.claims (id) on delete set null,
+  check (released_at is not null or (released_by is null and claim_id is null))
 );
 create index desk_items_open_idx on public.desk_items (logged_at desc) where released_at is null;
 

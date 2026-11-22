@@ -194,6 +194,10 @@ void main() {
       final semantics = tester.ensureSemantics();
       await _pumpDesk(tester, brightness: brightness);
       await meetsAccessibilityGuidelines(tester);
+      await tapVisible(tester, find.text('To release'));
+      await tapVisible(tester, find.text('Release to owner'));
+      await meetsAccessibilityGuidelines(tester); // the release sheet
+      await tapVisible(tester, find.text('Cancel'));
       await tapVisible(tester, find.text('Log a surrendered item'));
       await meetsAccessibilityGuidelines(tester);
       semantics.dispose();

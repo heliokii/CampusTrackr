@@ -179,11 +179,19 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('the first two steps pass the accessibility guidelines (${brightness.name})', (tester) async {
+    testWidgets('every step passes the accessibility guidelines (${brightness.name})', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpReport(tester, brightness: brightness);
+      await pumpReport(tester, brightness: brightness, building: 'cics', floor: '3');
       await meetsAccessibilityGuidelines(tester);
       await tap(tester, find.text('I found something'));
+      await meetsAccessibilityGuidelines(tester);
+      await tester.enterText(find.byType(TextField).first, 'Black umbrella');
+      await tap(tester, find.text('Accessories'));
+      await tap(tester, find.text('Next'));
+      expect(find.text('Where did you find it?'), findsWidgets);
+      await meetsAccessibilityGuidelines(tester);
+      await tap(tester, find.text('Next'));
+      expect(find.text('Check your report'), findsWidgets);
       await meetsAccessibilityGuidelines(tester);
       semantics.dispose();
     });

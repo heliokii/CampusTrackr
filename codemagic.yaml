@@ -1,0 +1,45 @@
+# iPhone builds on a cloud Mac (A11), uploaded to TestFlight. Setup: store/README.md, "iPhone (App Store)".
+# Needs, in Codemagic team settings: an App Store Connect API key integration named CAMPUSTRACKR_ASC_KEY, and a variable
+# group "supabase" with SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY (the public anon key; never the secret key).
+workflows:
+  ios-testflight:
+    name: iOS TestFlight
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    working_directory: mobile
+    integrations:
+      app_store_connect: CAMPUSTRACKR_ASC_KEY
+    environment:
+      flutter: 3.50.0
+      xcode: latest
+      cocoapods: default
+      groups:
+        - supabase
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: io.github.heliokii.campustrackr
+    # runs when a version tag is pushed, like v1.0.0
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'v*'
+    scripts:
+      - name: Keys for the build
+        script: |
+          printf '{"SUPABASE_URL":"%s","SUPABASE_PUBLISHABLE_KEY":"%s"}' "$SUPABASE_URL" "$SUPABASE_PUBLISHABLE_KEY" > env.json
+      - name: Packages
+        script: flutter pub get
+      - name: Signing profiles
+        script: xcode-project use-profiles
+      - name: Build
+        # Codemagic counts builds in BUILD_NUMBER, so every upload gets a new build number
+        script: |
+          flutter build ipa --release --dart-define-from-file=env.json --build-number=$BUILD_NUMBER \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true

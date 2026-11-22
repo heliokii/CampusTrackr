@@ -447,5 +447,30 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 
+-- 0008: Eve claims Ana's calculator, then deletes her account (the delete-account function removes her auth user)
+reset role;
+insert into auth.users (id, email, raw_user_meta_data) values ('55555555-5555-5555-5555-555555555555', 'eve@example.edu', '{}');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+insert into public.items (id, report_type, item_name, category_id, building_id, floor)
+values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'found', 'Sample item: calculator', 'electronics', 'cics', 1);
+select set_config('request.jwt.claim.sub', '55555555-5555-5555-5555-555555555555', false);
+insert into public.claims (item_id, proof) values ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'My initials scratched on the back');
+reset role;
+do $$ begin
+  assert (select status from public.items where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc') = 'pending_claim', 'the claim holds the item';
+end $$;
+delete from auth.users where id = '55555555-5555-5555-5555-555555555555';
+-- Ben deletes his too: the desk keeps its release record, without the claim
+delete from auth.users where id = '22222222-2222-2222-2222-222222222222';
+do $$ begin
+  assert (select count(*) from public.profiles where id in ('55555555-5555-5555-5555-555555555555', '22222222-2222-2222-2222-222222222222')) = 0,
+    'the profiles go';
+  assert (select count(*) from public.claims where claimant_id in ('55555555-5555-5555-5555-555555555555', '22222222-2222-2222-2222-222222222222')) = 0,
+    'their claims go';
+  assert (select status from public.items where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc') = 'active', 'the item opens to claims again';
+  assert (select released_at is not null and claim_id is null from public.desk_items), 'the release time stays, the claim goes';
+end $$;
+
 reset role;
 \echo 'RLS checks passed'

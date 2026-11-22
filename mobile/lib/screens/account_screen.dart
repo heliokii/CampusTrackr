@@ -13,17 +13,25 @@ import '../widgets/common/auth_scope.dart';
 import '../widgets/common/choice_sheet.dart';
 import '../widgets/common/note.dart';
 import '../widgets/common/primary_button.dart';
+import '../widgets/form/form_error.dart';
 import '../widgets/ui/segmented.dart';
 import '../widgets/ui/stamp.dart';
 
 /// `/account`: your profile (seen by nobody else), what you've done here, and the theme.
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key, this.load = loadAccount, this.upload = uploadAvatar, this.photoUrl = avatarUrl});
+  const AccountScreen({
+    super.key,
+    this.load = loadAccount,
+    this.upload = uploadAvatar,
+    this.photoUrl = avatarUrl,
+    this.delete = deleteAccount,
+  });
 
   // where the data comes from (tests pass stand-ins)
   final Future<Account> Function() load;
   final Future<String> Function(Uint8List webp) upload;
   final Future<String> Function(String path) photoUrl;
+  final Future<void> Function() delete;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -99,6 +107,22 @@ class _AccountScreenState extends State<AccountScreen> {
     if (error != null) messenger.showSnackBar(SnackBar(content: Text(error)));
   }
 
+  Future<void> _delete() async {
+    final deleted = await showModalBottomSheet<bool>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _DeleteSheet(delete: widget.delete),
+    );
+    if (deleted != true || !mounted) return;
+    final auth = AuthScope.read(context);
+    final messenger = ScaffoldMessenger.of(context);
+    context.go('/');
+    if (auth.signedIn) await auth.signOut(); // the account is gone; this only clears the session on the phone
+    messenger.showSnackBar(const SnackBar(content: Text('Your account and everything in it were deleted.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
@@ -152,9 +176,70 @@ class _AccountScreenState extends State<AccountScreen> {
               child: TextButton(onPressed: () => context.push('/home'), child: const Text('About CampusTrackr')),
             ),
             OutlinedButton(onPressed: _signOut, child: const Text('Sign out')),
+            Center(child: TextButton(onPressed: _delete, child: const Text('Delete account'))),
           ],
         );
       },
+    );
+  }
+}
+
+// Confirms deleting the account. True once it is deleted.
+class _DeleteSheet extends StatefulWidget {
+  const _DeleteSheet({required this.delete});
+
+  final Future<void> Function() delete;
+
+  @override
+  State<_DeleteSheet> createState() => _DeleteSheetState();
+}
+
+class _DeleteSheetState extends State<_DeleteSheet> {
+  var _busy = false;
+  String? _error;
+
+  Future<void> _confirm() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.delete();
+      if (!mounted) return;
+      HapticFeedback.lightImpact();
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      setState(() {
+        _busy = false;
+        _error = deskAccountRefused(e)
+            ? 'Desk accounts are removed by the campus security office. Ask them to close this one.'
+            : "Couldn't delete the account. Check your connection and try again.";
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(kGutter, 0, kGutter, 24 + MediaQuery.paddingOf(context).bottom),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 20,
+        children: [
+          Semantics(header: true, child: Text('Delete your account?', style: AppType.title.copyWith(color: c.ink))),
+          Text(
+            'Your profile, reports, claims, chats and photos are deleted from CampusTrackr, and you are signed out. '
+            "Claims you're waiting on are withdrawn. This can't be undone.",
+            style: AppType.bodyUi.copyWith(color: c.text),
+          ),
+          if (_error case final error?) FormError(error),
+          PrimaryButton(label: 'Delete my account', busy: _busy, busyLabel: 'Deleting…', onPressed: _confirm),
+          Center(child: TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('Cancel'))),
+        ],
+      ),
     );
   }
 }
