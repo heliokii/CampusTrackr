@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'claims.dart';
+import 'desk.dart';
 import 'items.dart';
 import 'supabase.dart';
 
-typedef Account = ({String name, String email, String? avatarPath, int reports, int returned, int claims});
+/// [staff]: desk staff or an admin, who also get the security desk.
+typedef Account = ({String name, String email, String? avatarPath, int reports, int returned, int claims, bool staff});
 
 /// "AR" for "Ana Reyes", "A" for "Ana"; empty when there is no name.
 String initials(String name) =>
@@ -23,9 +25,10 @@ int returnedCount(Dashboard d) =>
 /// The profile and the stats; the stats come from the same lists as the Claims tab.
 Future<Account> loadAccount() async {
   final user = supabase.auth.currentUser!;
-  final (row, dashboard) = await (
+  final (row, dashboard, staff) = await (
     supabase.from('profiles').select('full_name, avatar_path').eq('id', user.id).single(),
     loadDashboard(),
+    isStaff(),
   ).wait;
   return (
     name: row['full_name'] as String? ?? '',
@@ -34,6 +37,7 @@ Future<Account> loadAccount() async {
     reports: dashboard.reports.length,
     returned: returnedCount(dashboard),
     claims: dashboard.mine.length,
+    staff: staff,
   );
 }
 

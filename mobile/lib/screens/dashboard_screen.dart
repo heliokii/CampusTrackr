@@ -16,8 +16,9 @@ import '../widgets/common/item_photo.dart';
 import '../widgets/common/note.dart';
 import '../widgets/common/notification_bell.dart';
 import '../widgets/common/notifications_scope.dart';
-import '../widgets/common/photo_viewer.dart';
+import '../widgets/common/proof_photo.dart';
 import '../widgets/common/primary_button.dart';
+import '../widgets/common/status_chip.dart';
 import '../widgets/form/field.dart';
 import '../widgets/form/form_error.dart';
 import '../widgets/ui/segmented.dart';
@@ -166,27 +167,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 }
 
-String _statusWord(ClaimStatus s) => switch (s) {
+/// A claim's status in one word, for its chip.
+String claimStatusWord(ClaimStatus s) => switch (s) {
   ClaimStatus.pending => 'Waiting',
   ClaimStatus.approved => 'Approved',
   ClaimStatus.rejected => 'Not approved',
 };
-
-// DESIGN.md default chip: Paper Tint, ink mono label. The status is always in words.
-class _Chip extends StatelessWidget {
-  const _Chip(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(color: c.tint, borderRadius: BorderRadius.circular(AppRadius.sm)),
-      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4), child: Stamp(text, small: true, color: c.ink)),
-    );
-  }
-}
 
 // A claim on one of my reports: index, the item, the proof, and the decision (DESIGN.md problems-list row).
 class _ResponseCard extends StatelessWidget {
@@ -216,7 +202,7 @@ class _ResponseCard extends StatelessWidget {
             children: [
               Stamp(index.toString().padLeft(2, '0'), color: c.accentInk),
               Expanded(child: Stamp(relativeTime(claim.createdAt), small: true, color: c.muted)),
-              _Chip(_statusWord(claim.status)),
+              StatusChip(claimStatusWord(claim.status)),
             ],
           ),
           if (item != null)
@@ -248,7 +234,7 @@ class _ResponseCard extends StatelessWidget {
             ),
           Stamp('Their proof', small: true, color: c.muted),
           Text(claim.proof, style: AppType.bodyUi.copyWith(color: c.ink)),
-          if (claim.proofPath case final path?) _ProofPhoto(path: path),
+          if (claim.proofPath case final path?) ProofPhoto(path: path),
           switch (claim.status) {
             ClaimStatus.pending => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -285,53 +271,6 @@ class _ResponseCard extends StatelessWidget {
       builder: (_) => DecisionSheet(claim: claim, approve: approve),
     );
     if (done ?? false) onDecided();
-  }
-}
-
-// The proof photo lives in a private bucket: a signed link, fetched when the card shows.
-class _ProofPhoto extends StatefulWidget {
-  const _ProofPhoto({required this.path});
-
-  final String path;
-
-  @override
-  State<_ProofPhoto> createState() => _ProofPhotoState();
-}
-
-class _ProofPhotoState extends State<_ProofPhoto> {
-  late final Future<String> _url = proofUrl(widget.path);
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return FutureBuilder(
-      future: _url,
-      builder: (context, snap) {
-        final url = snap.data;
-        if (snap.hasError) return Text("Couldn't load the proof photo.", style: AppType.bodySm.copyWith(color: c.muted));
-        return Align(
-          alignment: Alignment.centerLeft,
-          child: Semantics(
-            button: true,
-            label: 'Open proof photo from the claimant',
-            excludeSemantics: true,
-            onTap: url == null ? null : () => showPhotos(context, urls: [url], alt: 'Proof photo from the claimant'),
-            child: GestureDetector(
-              onTap: url == null ? null : () => showPhotos(context, urls: [url], alt: 'Proof photo from the claimant'),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                child: Container(
-                  width: 120,
-                  height: 120,
-                  color: c.tint2,
-                  child: url == null ? null : Image.network(url, fit: BoxFit.cover, cacheWidth: (120 * MediaQuery.devicePixelRatioOf(context)).round()),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
   }
 }
 
@@ -466,7 +405,7 @@ class _MyClaim extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 10,
           children: [
-            _Chip(_statusWord(claim.status)),
+            StatusChip(claimStatusWord(claim.status)),
             Expanded(child: Text(status, style: AppType.bodySm.copyWith(color: c.text))),
           ],
         ),

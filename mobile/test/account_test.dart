@@ -25,7 +25,7 @@ Item _item(String id, ItemStatus status) => Item(
   status: status,
 );
 
-const Account _ana = (name: 'Ana Reyes', email: 'ana@example.edu', avatarPath: null, reports: 3, returned: 1, claims: 2);
+const Account _ana = (name: 'Ana Reyes', email: 'ana@example.edu', avatarPath: null, reports: 3, returned: 1, claims: 2, staff: false);
 
 AccountScreen _account({Future<Account> Function()? load}) =>
     AccountScreen(load: load ?? () async => _ana, upload: (_) async => 'me/avatar.webp', photoUrl: (_) async => throw StateError('no network'));

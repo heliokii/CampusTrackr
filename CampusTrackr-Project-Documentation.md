@@ -496,6 +496,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 
 - **Intake:** a short form for surrendered items (photo, category, building, floor, shelf or box number).
 - **Queue:** a table with mono headers (`ITEM`, `WHERE`, `SHELF`, `CLAIMS`, `STATUS`), filters by status, and a release step that shows the proof and records who released the item.
+- **In the app (A10):** staff open it from Account. A ticket counts the items on the shelves. **Log a surrendered item** opens a one-page intake (name, category, description, photos, where it was found, shelf or box), which files a found report from the desk account and records the shelf; trying again after a failure files it once. The queue has three tabs, On shelf / To release / Released, and each item is a stacked row (the table under 680px): the shelf, the status in words (`ON SHELF`, `CLAIM TO CHECK`, `TO RELEASE`, `RELEASED`), the item and place, then the proof with **Approve claim** / **Reject**, or **Release to owner**, which asks the desk to check a detail from the proof before the handover and records who released it. Anyone else who opens `/desk` reads "This page is for the security desk."; the database gives them nothing either. Claims on desk items also reach the logging account's Claims tab, and approving one opens the usual handover chat with that account.
 
 ### 4.13 Header and notifications
 
@@ -813,6 +814,7 @@ erDiagram
     PROFILES ||--o{ NOTIFICATIONS : "receives (M4)"
     CLAIMS ||--o| CONVERSATIONS : "opens (M5)"
     CONVERSATIONS ||--o{ MESSAGES : "contains (M5)"
+    ITEMS ||--o| DESK_ITEMS : "kept at the desk (A10)"
 
     PROFILES {
         uuid id PK "auth.users id"
@@ -895,6 +897,16 @@ erDiagram
         text body "1 to 2000 characters"
         timestamptz created_at
     }
+
+    DESK_ITEMS {
+        uuid item_id PK "a found report"
+        text shelf "1 to 40 characters"
+        uuid logged_by FK
+        timestamptz logged_at
+        uuid released_by FK
+        timestamptz released_at
+        uuid claim_id FK "the approved claim"
+    }
 ```
 
 **Rules enforced in the database (`0001_core.sql`):**
@@ -909,6 +921,8 @@ erDiagram
 **Claims and notifications (`0004_claims.sql`):** `claims` (item, claimant, proof, proof photo path, status `pending` / `approved` / `rejected`, optional rejection reason, decided time) with one pending claim per item; `notifications` (recipient, kind `claim_received` / `claim_approved` / `claim_rejected`, item, claim, read time) with no text. Triggers hold the item (`pending_claim`) when a claim arrives, reopen it on rejection, and write the notifications. A guard trigger lets the finder or desk decide once and the claimant attach one proof photo. Proof photos live in the private `proofs` bucket at `<claim id>/0.webp`, readable by the claimant, the reporter and desk staff through signed links. `my_items()` lists the caller's own reports. Notifications are published to Realtime.
 
 **Handover chat (`0005_chat.sql`):** a trigger opens one `conversations` row when a claim goes from pending to approved, keyed by that claim (`claim_id` is the primary key, so the chat needs no id of its own), with the item, the finder (the item's reporter) and the owner (the claimant). Only those two read the chat and its `messages` (`in_conversation()`), and they can only write as themselves; the API roles may insert just `conversation_id` and `body`, and nobody edits or deletes a message. A new item policy lets the owner keep reading the item after it is returned. The finder marks it returned through the existing reporter update (`items.status = resolved`). Messages are published to Realtime. *(Proposed changes to the planned model: no `last_message_at`, since the list sorts by its last message, and no `is_read`, since there are no read receipts yet.)* The two can see each other's user ids, which link to nothing: profiles are read-own and `items.reporter_id` stays hidden.
+
+**Security desk (`0007_desk.sql`):** `desk_items` (the item, its shelf or box, who logged it and when, who released it, when, and the approved claim it went to), readable only by staff (`is_staff()`: the `desk` and `admin` roles, set in the SQL editor). Staff may insert only the item and the shelf, as themselves, and only for found reports; nobody updates or deletes a row. `release_item(item)` (security definer) needs staff, an approved claim and an unreleased row, records the release and closes the report (`resolved`). Desk items are ordinary found reports filed from the desk account, so claims, notifications and the handover chat work as for any report.
 
 **Profile photos (`0006_account.sql`):** a private `avatars` bucket (WebP, 1 MB) where each person reads, adds, replaces and removes only `<their user id>/avatar.webp`, recorded in `profiles.avatar_path` and shown through signed links. Nobody else sees a name or a photo.
 
@@ -987,15 +1001,15 @@ CampusTrackr/
 │   │   ├── app.dart              # Router (go_router) and MaterialApp
 │   │   ├── theme/tokens.dart     # DESIGN.md tokens: AppColors, AppType, radii, motion, theme
 │   │   ├── data/                 # supabase.dart (client or demo mode), auth.dart, format.dart, offline.dart (saved reports, waiting reports, network state; A9)
-│   │   ├── screens/              # home, browse, map, item, report, dashboard, chat, thread, account, auth, forgot_password, not_found
+│   │   ├── screens/              # home, browse, map, item, report, dashboard, chat, thread, account, desk, desk_intake, auth, forgot_password, not_found
 │   │   └── widgets/
 │   │       ├── ui/               # Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason, Segmented, OfflineBanner
 │   │       ├── form/             # Field, FormError, ConsentCheck
-│   │       └── common/           # AppScaffold, Wordmark, PressScale, PrimaryButton, AuthScope, AccountButton, DemoNotice
+│   │       └── common/           # AppScaffold, Wordmark, PressScale, PrimaryButton, AuthScope, AccountButton, DemoNotice, StatusChip, ProofPhoto
 │   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
 ├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
 ├── supabase/
-│   ├── migrations/               # 0001_core.sql to 0006_account.sql (one file per milestone)
+│   ├── migrations/               # 0001_core.sql to 0007_desk.sql (one file per milestone)
 │   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
 ├── CLAUDE.md · DESIGN.md · README.md
 └── CampusTrackr_Proposal.html · CampusTrackr-Project-Documentation.md
@@ -1065,6 +1079,7 @@ Widget tests run on a 360dp phone in light and dark:
 - **`campus_map_test.dart`**: the campus from the bundled GeoJSON (outline, roads, 17 buildings, bounds, centers), one slab per floor with its gap, the picked floor in orange with the floors above it hidden, hotspot tint short of the selection color, open-report counts; the map panel without its map (list, building, floors, View items here, Report here, the picker), the guidelines and 200% text.
 - **`account_test.dart`**: the theme and the welcome survive a restart, initials, the returned count, Account (profile, counts, theme switch, failed load) and Home (both actions), with the guidelines and 200% text.
 - **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned for the finder only, empty and error states, the guidelines, 200% text).
+- **`desk_test.dart`**: where an item stands at the desk (on shelf, claim to check, to release, released; a rejected claim puts it back), reading a desk row, the shelf check, and the desk on stand-in data (the tabs, a claim to check, a release and its record, the page for anyone but staff, a failed load, an intake that fails and is tried again with the same report id), with the guidelines and 200% text.
 - **`offline_test.dart`**: a load keeps a copy of the open reports; with no answer (no network, a timeout) the copy comes back with its time and the app is marked offline, while a refusal from the server stays an error; waiting reports go only as their account, a refused one stays while the rest go on, no answer stops the run; report ids are UUID v4; the banner's words. **`browse_test.dart`** and **`report_screen_test.dart`** add the banner (search still works, the guidelines, 200% text) and a report kept on the phone when sending gets no answer (toast, fresh form, waiting note).
 - **From A3**, the full journey (sign in, report an item with a photo, see it in the catalog) runs against a test Supabase project.
 

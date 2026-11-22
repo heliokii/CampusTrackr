@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/account.dart';
@@ -124,6 +125,12 @@ class _AccountScreenState extends State<AccountScreen> {
             else ...[
               _Profile(account: account, photo: photo, busy: _uploading, onChangePhoto: _changePhoto),
               _Stats(account: account),
+              if (account.staff)
+                OutlinedButton.icon(
+                  onPressed: () => context.push('/desk'),
+                  icon: Icon(LucideIcons.archive, size: 18, color: c.ink),
+                  label: const Text('Open the security desk'),
+                ),
             ],
             const SizedBox(height: 4),
             Semantics(header: true, child: Text('Theme', style: AppType.title.copyWith(color: c.ink))),

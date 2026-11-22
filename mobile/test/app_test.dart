@@ -94,7 +94,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Sign in to claim and report'), findsWidgets);
     }
-    for (final link in ['/manage-dashboard', '/chat', '/chat/some-claim']) {
+    for (final link in ['/manage-dashboard', '/chat', '/chat/some-claim', '/desk']) {
       await openApp(tester, link);
       expect(find.text('Sign in to claim and report'), findsWidgets);
     }

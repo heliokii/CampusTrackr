@@ -374,5 +374,78 @@ do $$ begin
     'Ben can''t move Ana''s photo';
 end $$;
 
+-- 0007: Dee works the security desk (made staff in the SQL editor)
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('44444444-4444-4444-4444-444444444444', 'dee@example.edu', '{"full_name":"Dee","consent":true}');
+update public.profiles set role = 'desk' where id = '44444444-4444-4444-4444-444444444444';
+
+-- Dee logs a surrendered umbrella on shelf B-04
+set role authenticated;
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444', false);
+insert into public.items (id, report_type, item_name, category_id, building_id, floor)
+values ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'found', 'Sample item: blue umbrella', 'accessories', 'cics', 2);
+insert into public.desk_items (item_id, shelf) values ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'B-04');
+do $$ begin
+  assert (select shelf from public.desk_items) = 'B-04', 'the desk reads its shelf';
+  insert into public.desk_items (item_id, shelf, logged_by)
+  values ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'B-05', '11111111-1111-1111-1111-111111111111');
+  raise exception 'logged as someone else';
+exception when insufficient_privilege then null;
+end $$;
+-- only found reports go on a shelf
+insert into public.items (id, report_type, item_name, category_id, building_id, floor)
+values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'lost', 'Sample item: keys', 'keys', 'cics', 1);
+do $$ begin
+  insert into public.desk_items (item_id, shelf) values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'B-05');
+  raise exception 'a lost report went on a shelf';
+exception when insufficient_privilege then null;
+end $$;
+
+-- A student never sees the shelf, can't log an item, and can't release one
+select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111', false);
+do $$ begin
+  assert (select count(*) from public.desk_items) = 0, 'a student reads the desk';
+  insert into public.desk_items (item_id, shelf) values ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'C-01');
+  raise exception 'a student logged an item';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  perform public.release_item('dddddddd-dddd-dddd-dddd-dddddddddddd');
+  raise exception 'a student released an item';
+exception when insufficient_privilege then null;
+end $$;
+
+-- Ben claims the umbrella; the desk can't release it before approving
+select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
+insert into public.claims (item_id, proof) values ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'Wooden handle with a crack near the tip');
+select set_config('request.jwt.claim.sub', '44444444-4444-4444-4444-444444444444', false);
+do $$ begin
+  perform public.release_item('dddddddd-dddd-dddd-dddd-dddddddddddd');
+  raise exception 'released without an approved claim';
+exception when check_violation then null;
+end $$;
+update public.claims set status = 'approved' where item_id = 'dddddddd-dddd-dddd-dddd-dddddddddddd';
+select public.release_item('dddddddd-dddd-dddd-dddd-dddddddddddd');
+do $$ begin
+  perform public.release_item('dddddddd-dddd-dddd-dddd-dddddddddddd');
+  raise exception 'released twice';
+exception when check_violation then null;
+end $$;
+reset role;
+do $$ begin
+  assert (select status from public.items where id = 'dddddddd-dddd-dddd-dddd-dddddddddddd') = 'resolved', 'release closes the report';
+  assert (select released_by from public.desk_items) = '44444444-4444-4444-4444-444444444444', 'the release records who did it';
+  assert (select d.claim_id = c.id from public.desk_items d join public.claims c on c.item_id = d.item_id and c.status = 'approved'),
+    'the release records the claim';
+end $$;
+
+-- 0007: visitors see no desk
+set role anon;
+do $$ begin
+  perform 1 from public.desk_items;
+  raise exception 'anon can read the desk';
+exception when insufficient_privilege then null;
+end $$;
+
 reset role;
 \echo 'RLS checks passed'

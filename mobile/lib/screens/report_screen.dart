@@ -19,6 +19,7 @@ import '../widgets/common/press_scale.dart';
 import '../widgets/common/primary_button.dart';
 import '../widgets/form/field.dart';
 import '../widgets/form/form_error.dart';
+import '../widgets/form/inline_error.dart';
 import '../widgets/form/photo_field.dart';
 import '../widgets/form/picker_field.dart';
 import '../widgets/ui/floor_picker.dart';
@@ -354,7 +355,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 ),
             ],
           ),
-          if (_errors['category'] case final error?) _InlineError(error),
+          if (_errors['category'] case final error?) InlineError(error),
         ],
       ),
       Field(
@@ -416,7 +417,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 _errors.remove('floor');
               }),
             ),
-            if (_errors['floor'] case final error?) _InlineError(error),
+            if (_errors['floor'] case final error?) InlineError(error),
           ],
         ),
       PickerField(
@@ -470,29 +471,6 @@ class _ReportScreenState extends State<ReportScreen> {
       if (_formError case final error?) FormError(error),
       PrimaryButton(label: 'Submit report', busy: _busy, busyLabel: 'Sending…', onPressed: _submit),
     ];
-  }
-}
-
-// A field's error under a group of buttons (category chips, floor slabs), styled like Field's and read out when it appears.
-class _InlineError extends StatelessWidget {
-  const _InlineError(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppColors.of(context);
-    return Semantics(
-      liveRegion: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
-        children: [
-          Padding(padding: const EdgeInsets.only(top: 2), child: Icon(LucideIcons.circleAlert, size: 16, color: c.danger)),
-          Expanded(child: Text(message, style: AppType.bodySm.copyWith(color: c.danger))),
-        ],
-      ),
-    );
   }
 }
 

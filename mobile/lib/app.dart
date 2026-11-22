@@ -12,6 +12,7 @@ import 'screens/auth_screen.dart';
 import 'screens/browse_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/desk_screen.dart';
 import 'screens/forgot_password_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/item_screen.dart';
@@ -79,6 +80,8 @@ GoRouter createRouter({required AuthController auth, String initialLocation = '/
       // the first-launch welcome (proposed), also opened from Account
       GoRoute(path: '/home', builder: (_, _) => const HomeScreen()),
       GoRoute(path: '/account', redirect: (_, state) => signInFirst(state), builder: (_, _) => const AccountScreen()),
+      // desk staff only; the screen tells anyone else, and RLS gives them nothing (A10)
+      GoRoute(path: '/desk', redirect: (_, state) => signInFirst(state), builder: (_, _) => const DeskScreen()),
     ],
     errorBuilder: (_, _) => const NotFoundScreen(),
   );
