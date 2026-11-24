@@ -40,7 +40,6 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.CampusTrackrTheme
 import io.github.heliokii.campustrackr.theme.LocalAppColors
-import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.BottomBar
 import io.github.heliokii.campustrackr.ui.screens.AccountScreen
 import io.github.heliokii.campustrackr.ui.screens.AuthScreen
@@ -48,6 +47,7 @@ import io.github.heliokii.campustrackr.ui.screens.BrowseScreen
 import io.github.heliokii.campustrackr.ui.screens.ChatScreen
 import io.github.heliokii.campustrackr.ui.screens.ClaimSheet
 import io.github.heliokii.campustrackr.ui.screens.DashboardScreen
+import io.github.heliokii.campustrackr.ui.screens.DeskScreen
 import io.github.heliokii.campustrackr.ui.screens.ForgotPasswordScreen
 import io.github.heliokii.campustrackr.ui.screens.HomeScreen
 import io.github.heliokii.campustrackr.ui.screens.ItemScreen
@@ -419,12 +419,13 @@ fun CampusTrackrApp(
                                 }
                             }
                         } else {
-                            PlaceholderTabScreen(
-                                title = "Security desk",
-                                root = false,
+                            DeskScreen(
+                                container = container,
                                 canPop = nav.previousBackStackEntry != null,
                                 onPop = { nav.popBackStack() },
                                 onHome = ::goHome,
+                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                onToast = ::toast,
                             )
                         }
                     }
@@ -439,24 +440,5 @@ fun CampusTrackrApp(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PlaceholderTabScreen(
-    title: String,
-    root: Boolean,
-    canPop: Boolean = false,
-    onPop: (() -> Unit)? = null,
-    onHome: () -> Unit,
-) {
-    AppScaffold(
-        title = title,
-        root = root,
-        canPop = canPop,
-        onPop = onPop,
-        onHome = onHome,
-    ) {
-        Text("Ready for next phase.", style = AppType.bodyUi.copy(color = LocalAppColors.current.muted))
     }
 }
