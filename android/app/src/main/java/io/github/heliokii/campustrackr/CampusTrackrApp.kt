@@ -14,8 +14,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -49,6 +51,8 @@ import io.github.heliokii.campustrackr.ui.screens.DashboardScreen
 import io.github.heliokii.campustrackr.ui.screens.ForgotPasswordScreen
 import io.github.heliokii.campustrackr.ui.screens.HomeScreen
 import io.github.heliokii.campustrackr.ui.screens.ItemScreen
+import io.github.heliokii.campustrackr.ui.screens.MapPickerDialog
+import io.github.heliokii.campustrackr.ui.screens.MapScreen
 import io.github.heliokii.campustrackr.ui.screens.NotFoundScreen
 import io.github.heliokii.campustrackr.ui.screens.ReportScreen
 import io.github.heliokii.campustrackr.ui.screens.ReportWizardViewModel
@@ -211,7 +215,18 @@ fun CampusTrackrApp(
                         )
                     }
                     composable<AppRoute.Map> {
-                        PlaceholderTabScreen(title = "Campus map", root = true, onHome = ::goHome)
+                        MapScreen(
+                            container = container,
+                            onViewItems = { buildingId, floor ->
+                                nav.navigate(AppRoute.Browse(building = buildingId, floor = floor?.toString())) {
+                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                }
+                            },
+                            onReportHere = { buildingId, floor ->
+                                openReport(building = buildingId, floor = floor)
+                            },
+                        )
                     }
                     composable<AppRoute.Report> { entry ->
                         if (!signedIn) {
@@ -233,6 +248,7 @@ fun CampusTrackrApp(
                             }
                         } else {
                             val args = entry.toRoute<AppRoute.Report>()
+                            var pickingMap by remember { mutableStateOf(false) }
                             ReportScreen(
                                 vm = reportVm,
                                 container = container,
@@ -243,10 +259,20 @@ fun CampusTrackrApp(
                                 onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
                                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
-                                onPickOnMap = { toast("Map picker opens in Phase K7.") },
+                                onPickOnMap = { pickingMap = true },
                                 onHome = ::goHome,
                                 onToast = ::toast,
                             )
+                            if (pickingMap) {
+                                MapPickerDialog(
+                                    container = container,
+                                    onPicked = { place ->
+                                        reportVm.applyPickedPlace(place)
+                                        pickingMap = false
+                                    },
+                                    onDismiss = { pickingMap = false },
+                                )
+                            }
                         }
                     }
                     composable<AppRoute.Dashboard> {
