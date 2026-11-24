@@ -309,7 +309,7 @@ private fun DeskCard(
         }
 
         when {
-            pending && claim != null -> {
+            pending -> {
                 PrimaryButton(label = "Approve claim", onPressed = { onDecide(claim, true) })
                 SecondaryButton(onPressed = { onDecide(claim, false) }) { Text("Reject") }
             }

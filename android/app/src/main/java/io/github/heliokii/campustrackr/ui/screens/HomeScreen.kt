@@ -73,10 +73,11 @@ fun HomeScreen(
     Scaffold(
         containerColor = c.page,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-    ) { _ ->
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(innerPadding)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .verticalScroll(rememberScrollState())
                 .padding(start = Gutter, top = 8.dp, end = Gutter, bottom = 40.dp),
