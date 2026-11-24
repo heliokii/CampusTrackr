@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -31,6 +32,7 @@ import androidx.navigation.toRoute
 import io.github.heliokii.campustrackr.data.AuthValidation
 import io.github.heliokii.campustrackr.navigation.AppRoute
 import io.github.heliokii.campustrackr.navigation.TOP_TABS
+import io.github.heliokii.campustrackr.navigation.reportPath
 import io.github.heliokii.campustrackr.navigation.routeFromPath
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
@@ -39,8 +41,12 @@ import io.github.heliokii.campustrackr.theme.LocalAppColors
 import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.BottomBar
 import io.github.heliokii.campustrackr.ui.screens.AuthScreen
+import io.github.heliokii.campustrackr.ui.screens.BrowseScreen
 import io.github.heliokii.campustrackr.ui.screens.ForgotPasswordScreen
+import io.github.heliokii.campustrackr.ui.screens.ItemScreen
 import io.github.heliokii.campustrackr.ui.screens.NotFoundScreen
+import io.github.heliokii.campustrackr.ui.screens.ReportScreen
+import io.github.heliokii.campustrackr.ui.screens.ReportWizardViewModel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -87,6 +93,7 @@ fun CampusTrackrApp(
     CampusTrackrTheme(themeSetting = themeMode) {
         val c = LocalAppColors.current
         val nav = rememberNavController()
+        val reportVm: ReportWizardViewModel = viewModel()
         val backEntry by nav.currentBackStackEntryAsState()
         val destination = backEntry?.destination
 
@@ -131,6 +138,26 @@ fun CampusTrackrApp(
             }
         }
 
+        fun openReport(lost: Boolean? = null, name: String = "", building: String? = null, floor: Int? = null) {
+            if (!signedIn) {
+                val target = reportPath(lost = lost, name = name, building = building, floor = floor)
+                nav.navigate(AppRoute.Auth(next = target))
+                return
+            }
+            nav.navigate(
+                AppRoute.Report(
+                    type = lost?.let { if (it) "lost" else "found" },
+                    name = name.trim().ifEmpty { null },
+                    building = building,
+                    floor = floor?.toString(),
+                )
+            ) {
+                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+
         Scaffold(
             containerColor = c.page,
             snackbarHost = {
@@ -163,21 +190,57 @@ fun CampusTrackrApp(
                     navController = nav,
                     startDestination = initialRoute,
                 ) {
-                    composable<AppRoute.Browse> {
-                        PlaceholderTabScreen(title = "Lost and found", root = true, onHome = ::goHome)
+                    composable<AppRoute.Browse> { entry ->
+                        val args = entry.toRoute<AppRoute.Browse>()
+                        BrowseScreen(
+                            container = container,
+                            initialBuilding = args.building,
+                            initialFloor = args.floor,
+                            onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                            onOpenReport = { lost, name -> openReport(lost = lost, name = name) },
+                            onOpenAuth = { nav.navigate(AppRoute.Auth()) },
+                            onOpenAccount = { nav.navigate(AppRoute.Account) },
+                            onOpenDashboard = { goToTab(3) },
+                            onHome = ::goHome,
+                        )
                     }
                     composable<AppRoute.Map> {
                         PlaceholderTabScreen(title = "Campus map", root = true, onHome = ::goHome)
                     }
-                    composable<AppRoute.Report> {
+                    composable<AppRoute.Report> { entry ->
                         if (!signedIn) {
+                            val args = entry.toRoute<AppRoute.Report>()
+                            val next = reportPath(
+                                lost = when (args.type) {
+                                    "lost" -> true
+                                    "found" -> false
+                                    else -> null
+                                },
+                                name = args.name ?: "",
+                                building = args.building,
+                                floor = args.floor?.toIntOrNull(),
+                            )
                             LaunchedEffect(Unit) {
-                                nav.navigate(AppRoute.Auth(next = "/report")) {
+                                nav.navigate(AppRoute.Auth(next = next)) {
                                     popUpTo<AppRoute.Report> { inclusive = true }
                                 }
                             }
                         } else {
-                            PlaceholderTabScreen(title = "Lost or found?", root = true, onHome = ::goHome)
+                            val args = entry.toRoute<AppRoute.Report>()
+                            ReportScreen(
+                                vm = reportVm,
+                                container = container,
+                                initialType = args.type,
+                                initialName = args.name,
+                                initialBuilding = args.building,
+                                initialFloor = args.floor,
+                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                onOpenAuth = { nav.navigate(AppRoute.Auth()) },
+                                onOpenAccount = { nav.navigate(AppRoute.Account) },
+                                onPickOnMap = { toast("Map picker opens in Phase K7.") },
+                                onHome = ::goHome,
+                                onToast = ::toast,
+                            )
                         }
                     }
                     composable<AppRoute.Dashboard> {
@@ -202,13 +265,21 @@ fun CampusTrackrApp(
                             PlaceholderTabScreen(title = "Chats", root = true, onHome = ::goHome)
                         }
                     }
-                    composable<AppRoute.ItemDetail> {
-                        PlaceholderTabScreen(
-                            title = "Report",
-                            root = false,
+                    composable<AppRoute.ItemDetail> { entry ->
+                        val args = entry.toRoute<AppRoute.ItemDetail>()
+                        ItemScreen(
+                            id = args.id,
+                            container = container,
                             canPop = nav.previousBackStackEntry != null,
                             onPop = { nav.popBackStack() },
                             onHome = ::goHome,
+                            onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                            onOpenReport = { lost, name -> openReport(lost = lost, name = name) },
+                            onOpenAuth = { next -> nav.navigate(AppRoute.Auth(next = next)) },
+                            onOpenDashboard = { goToTab(3) },
+                            onOpenChat = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
+                            onBackToBrowse = ::goHome,
+                            onToast = ::toast,
                         )
                     }
                     composable<AppRoute.ChatThread> {
