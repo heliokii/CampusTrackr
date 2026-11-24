@@ -1,0 +1,168 @@
+package io.github.heliokii.campustrackr.data
+
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.postgrest.exception.PostgrestRestException
+import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Columns
+import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
+import io.github.jan.supabase.realtime.PostgresAction
+import io.github.jan.supabase.realtime.channel
+import io.github.jan.supabase.realtime.decodeRecord
+import io.github.jan.supabase.realtime.postgresChangeFlow
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.time.Instant
+
+@Serializable
+data class MessageRow(
+    val id: String,
+    val body: String,
+    @SerialName("sender_id") val senderId: String,
+    @SerialName("created_at") val createdAt: String,
+)
+
+@Serializable
+data class ConversationRow(
+    @SerialName("claim_id") val claimId: String,
+    @SerialName("finder_id") val finderId: String,
+    @SerialName("created_at") val createdAt: String,
+    val items: ItemRow? = null,
+    val messages: List<MessageRow> = emptyList(),
+)
+
+data class ChatMessage(
+    val id: String,
+    val body: String,
+    val mine: Boolean,
+    val createdAt: Instant,
+) {
+    companion object {
+        fun fromRow(r: MessageRow, me: String): ChatMessage = ChatMessage(
+            id = r.id,
+            body = r.body,
+            mine = r.senderId == me,
+            createdAt = Instant.parse(r.createdAt),
+        )
+    }
+}
+
+data class Conversation(
+    val claimId: String,
+    val finder: Boolean,
+    val createdAt: Instant,
+    val item: Item? = null,
+    val messages: List<ChatMessage> = emptyList(),
+) {
+    val last: ChatMessage? get() = messages.firstOrNull()
+    val lastActive: Instant get() = last?.createdAt ?: createdAt
+    val other: String get() = if (finder) "The owner" else "The finder"
+
+    companion object {
+        fun fromRow(r: ConversationRow, me: String): Conversation = Conversation(
+            claimId = r.claimId,
+            finder = r.finderId == me,
+            createdAt = Instant.parse(r.createdAt),
+            item = r.items?.let { Item.fromRow(it) },
+            messages = r.messages.map { ChatMessage.fromRow(it, me) }.sortedByDescending { it.createdAt },
+        )
+    }
+}
+
+private const val CONVERSATION_COLUMNS = "claim_id, finder_id, created_at, items($ITEM_COLUMNS), messages(id, body, sender_id, created_at)"
+private const val MESSAGE_COLUMNS = "id, body, sender_id, created_at"
+
+object ChatRepository {
+    val meetingPoints = listOf("Library guard desk", "CICS lobby", "Student Service Center")
+
+    fun meetingText(place: String): String = "Can we meet at the $place?"
+
+    fun validateMessage(body: String): String? {
+        val text = body.trim()
+        if (text.isEmpty()) return "Write a message first."
+        if (text.length > 2000) return "Keep it under 2,000 characters."
+        return null
+    }
+
+    fun mergeMessage(thread: List<ChatMessage>, m: ChatMessage): List<ChatMessage> =
+        if (thread.any { it.id == m.id }) thread else (listOf(m) + thread).sortedByDescending { it.createdAt }
+
+    suspend fun loadConversations(): List<Conversation> {
+        val me = Backend.client.auth.currentUserOrNull()!!.id
+        val rows = Backend.client.postgrest.from("conversations").select(Columns.raw(CONVERSATION_COLUMNS)) {
+            order("created_at", Order.DESCENDING, referencedTable = "messages")
+            limit(1, referencedTable = "messages")
+        }.decodeList<ConversationRow>()
+        return rows.map { Conversation.fromRow(it, me) }.sortedByDescending { it.lastActive }
+    }
+
+    suspend fun loadThread(claimId: String): Conversation? {
+        val me = Backend.client.auth.currentUserOrNull()!!.id
+        return try {
+            val row = Backend.client.postgrest.from("conversations").select(Columns.raw(CONVERSATION_COLUMNS)) {
+                filter { eq("claim_id", claimId) }
+                order("created_at", Order.DESCENDING, referencedTable = "messages")
+                limit(200, referencedTable = "messages")
+            }.decodeSingleOrNull<ConversationRow>()
+            row?.let { Conversation.fromRow(it, me) }
+        } catch (e: PostgrestRestException) {
+            if (e.code == "22P02") return null
+            throw e
+        }
+    }
+
+    suspend fun sendMessage(claimId: String, body: String): ChatMessage {
+        val me = Backend.client.auth.currentUserOrNull()!!.id
+        val row = Backend.client.postgrest.from("messages").insert(
+            buildJsonObject {
+                put("conversation_id", claimId)
+                put("body", body.trim())
+            }
+        ) {
+            select(Columns.raw(MESSAGE_COLUMNS))
+        }.decodeSingle<MessageRow>()
+        return ChatMessage.fromRow(row, me)
+    }
+
+    fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit {
+        val me = Backend.client.auth.currentUserOrNull()!!.id
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val channel = Backend.client.channel("messages:$claimId")
+        val job = scope.launch {
+            runCatching {
+                val flow = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+                    table = "messages"
+                    filter("conversation_id", FilterOperator.EQ, claimId)
+                }
+                channel.subscribe()
+                flow.collect { action ->
+                    val row = action.decodeRecord<MessageRow>()
+                    onMessage(ChatMessage.fromRow(row, me))
+                }
+            }
+        }
+        return {
+            job.cancel()
+            CoroutineScope(Dispatchers.IO).launch { runCatching { channel.unsubscribe() } }
+        }
+    }
+
+    suspend fun markItemReturned(itemId: String) {
+        @Serializable
+        data class IdOnly(val id: String)
+
+        val changed = Backend.client.postgrest.from("items").update(
+            buildJsonObject { put("status", "resolved") }
+        ) {
+            filter { eq("id", itemId) }
+            select(Columns.list("id"))
+        }.decodeList<IdOnly>()
+        check(changed.isNotEmpty()) { "item $itemId was not updated" }
+    }
+}
