@@ -62,6 +62,12 @@ class ReportRepository(
     private val _queuedCount = MutableStateFlow(0)
     val queuedCount: StateFlow<Int> = _queuedCount.asStateFlow()
 
+    suspend fun refreshQueuedCount(
+        userId: String? = if (Backend.isDemo) null else Backend.client.auth.currentUserOrNull()?.id,
+    ) {
+        _queuedCount.value = if (userId == null) 0 else runCatching { storeProvider().queued(userId).size }.getOrDefault(0)
+    }
+
     suspend fun sendReport(row: ReportInsertRow, photos: List<ByteArray>): SendReportResult {
         try {
             withTimeout(15_000L) {

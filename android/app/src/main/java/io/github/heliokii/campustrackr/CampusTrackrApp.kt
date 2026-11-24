@@ -79,7 +79,10 @@ fun CampusTrackrApp(
     }
 
     suspend fun sendWaiting() {
-        if (container.connectivity.offline.value) return
+        if (container.connectivity.offline.value) {
+            container.report.refreshQueuedCount()
+            return
+        }
         val n = container.report.sendQueued()
         if (n == 0) return
         runCatching { container.items.listItems(refresh = true) }
