@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -124,6 +125,8 @@ fun BrowseScreen(
 
     LaunchedEffect(Unit) {
         load(refresh = false)
+        // Load the embedding model after the first frame (never on the start-up path).
+        withFrameNanos { }
         container.semantic.warmUpAsync(scope)
     }
 
