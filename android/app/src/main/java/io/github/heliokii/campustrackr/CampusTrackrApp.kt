@@ -40,12 +40,14 @@ import io.github.heliokii.campustrackr.theme.CampusTrackrTheme
 import io.github.heliokii.campustrackr.theme.LocalAppColors
 import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.BottomBar
+import io.github.heliokii.campustrackr.ui.screens.AccountScreen
 import io.github.heliokii.campustrackr.ui.screens.AuthScreen
 import io.github.heliokii.campustrackr.ui.screens.BrowseScreen
 import io.github.heliokii.campustrackr.ui.screens.ChatScreen
 import io.github.heliokii.campustrackr.ui.screens.ClaimSheet
 import io.github.heliokii.campustrackr.ui.screens.DashboardScreen
 import io.github.heliokii.campustrackr.ui.screens.ForgotPasswordScreen
+import io.github.heliokii.campustrackr.ui.screens.HomeScreen
 import io.github.heliokii.campustrackr.ui.screens.ItemScreen
 import io.github.heliokii.campustrackr.ui.screens.NotFoundScreen
 import io.github.heliokii.campustrackr.ui.screens.ReportScreen
@@ -352,12 +354,12 @@ fun CampusTrackrApp(
                         )
                     }
                     composable<AppRoute.Home> {
-                        PlaceholderTabScreen(
-                            title = "CampusTrackr",
-                            root = false,
+                        HomeScreen(
+                            settings = container.settings,
                             canPop = nav.previousBackStackEntry != null,
                             onPop = { nav.popBackStack() },
-                            onHome = ::goHome,
+                            onLost = ::goHome,
+                            onFound = { openReport(lost = false) },
                         )
                     }
                     composable<AppRoute.Account> {
@@ -368,12 +370,15 @@ fun CampusTrackrApp(
                                 }
                             }
                         } else {
-                            PlaceholderTabScreen(
-                                title = "Account",
-                                root = false,
+                            AccountScreen(
+                                container = container,
                                 canPop = nav.previousBackStackEntry != null,
                                 onPop = { nav.popBackStack() },
                                 onHome = ::goHome,
+                                onOpenHomeScreen = { nav.navigate(AppRoute.Home) },
+                                onOpenDesk = { nav.navigate(AppRoute.Desk) },
+                                onSignedOut = ::goHome,
+                                onToast = ::toast,
                             )
                         }
                     }
