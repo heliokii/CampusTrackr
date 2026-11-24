@@ -42,6 +42,8 @@ import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.BottomBar
 import io.github.heliokii.campustrackr.ui.screens.AuthScreen
 import io.github.heliokii.campustrackr.ui.screens.BrowseScreen
+import io.github.heliokii.campustrackr.ui.screens.ClaimSheet
+import io.github.heliokii.campustrackr.ui.screens.DashboardScreen
 import io.github.heliokii.campustrackr.ui.screens.ForgotPasswordScreen
 import io.github.heliokii.campustrackr.ui.screens.ItemScreen
 import io.github.heliokii.campustrackr.ui.screens.NotFoundScreen
@@ -251,7 +253,17 @@ fun CampusTrackrApp(
                                 }
                             }
                         } else {
-                            PlaceholderTabScreen(title = "Claims and reports", root = true, onHome = ::goHome)
+                            DashboardScreen(
+                                container = container,
+                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                onOpenChat = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
+                                onOpenBrowse = { goToTab(0) },
+                                onOpenReport = { openReport() },
+                                onOpenAuth = { nav.navigate(AppRoute.Auth()) },
+                                onOpenAccount = { nav.navigate(AppRoute.Account) },
+                                onHome = ::goHome,
+                                onToast = ::toast,
+                            )
                         }
                     }
                     composable<AppRoute.Chat> {
@@ -280,6 +292,13 @@ fun CampusTrackrApp(
                             onOpenChat = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
                             onBackToBrowse = ::goHome,
                             onToast = ::toast,
+                            claimSheetContent = { item, onDismiss ->
+                                ClaimSheet(
+                                    item = item,
+                                    onDismiss = onDismiss,
+                                    onToast = ::toast,
+                                )
+                            },
                         )
                     }
                     composable<AppRoute.ChatThread> {
