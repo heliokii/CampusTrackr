@@ -79,8 +79,8 @@ fun ItemPhoto(
 
     val boxModifier = modifier
         .let { m ->
-            if (large) m.fillMaxWidth().aspectRatio(if (url == null) 2f else 4f / 3f)
-            else m.size(size!!)
+            if (size == null) m.fillMaxWidth().aspectRatio(if (url == null) 2f else 4f / 3f)
+            else m.size(size)
         }
         .clip(shape)
         .border(1.dp, c.ink.copy(alpha = 0.10f), shape)
