@@ -42,6 +42,7 @@ import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.BottomBar
 import io.github.heliokii.campustrackr.ui.screens.AuthScreen
 import io.github.heliokii.campustrackr.ui.screens.BrowseScreen
+import io.github.heliokii.campustrackr.ui.screens.ChatScreen
 import io.github.heliokii.campustrackr.ui.screens.ClaimSheet
 import io.github.heliokii.campustrackr.ui.screens.DashboardScreen
 import io.github.heliokii.campustrackr.ui.screens.ForgotPasswordScreen
@@ -49,6 +50,7 @@ import io.github.heliokii.campustrackr.ui.screens.ItemScreen
 import io.github.heliokii.campustrackr.ui.screens.NotFoundScreen
 import io.github.heliokii.campustrackr.ui.screens.ReportScreen
 import io.github.heliokii.campustrackr.ui.screens.ReportWizardViewModel
+import io.github.heliokii.campustrackr.ui.screens.ThreadScreen
 import kotlinx.coroutines.launch
 
 @Composable
@@ -274,7 +276,15 @@ fun CampusTrackrApp(
                                 }
                             }
                         } else {
-                            PlaceholderTabScreen(title = "Chats", root = true, onHome = ::goHome)
+                            ChatScreen(
+                                container = container,
+                                onOpenThread = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
+                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                onOpenDashboard = { goToTab(3) },
+                                onOpenAuth = { nav.navigate(AppRoute.Auth()) },
+                                onOpenAccount = { nav.navigate(AppRoute.Account) },
+                                onHome = ::goHome,
+                            )
                         }
                     }
                     composable<AppRoute.ItemDetail> { entry ->
@@ -301,21 +311,23 @@ fun CampusTrackrApp(
                             },
                         )
                     }
-                    composable<AppRoute.ChatThread> {
+                    composable<AppRoute.ChatThread> { entry ->
+                        val args = entry.toRoute<AppRoute.ChatThread>()
                         if (!signedIn) {
-                            val id = it.toRoute<AppRoute.ChatThread>().id
                             LaunchedEffect(Unit) {
-                                nav.navigate(AppRoute.Auth(next = "/chat/$id")) {
+                                nav.navigate(AppRoute.Auth(next = "/chat/${args.id}")) {
                                     popUpTo<AppRoute.ChatThread> { inclusive = true }
                                 }
                             }
                         } else {
-                            PlaceholderTabScreen(
-                                title = "Chat",
-                                root = false,
+                            ThreadScreen(
+                                id = args.id,
                                 canPop = nav.previousBackStackEntry != null,
                                 onPop = { nav.popBackStack() },
+                                onBackToChats = { goToTab(4) },
                                 onHome = ::goHome,
+                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                onToast = ::toast,
                             )
                         }
                     }
