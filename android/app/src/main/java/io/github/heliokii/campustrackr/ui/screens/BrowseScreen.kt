@@ -80,6 +80,7 @@ fun BrowseScreen(
     onOpenAccount: () -> Unit,
     onOpenDashboard: () -> Unit,
     onHome: () -> Unit,
+    prefillNonce: Int = 0,
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -136,7 +137,7 @@ fun BrowseScreen(
         }
     }
 
-    LaunchedEffect(initialBuilding, initialFloor) {
+    LaunchedEffect(initialBuilding, initialFloor, prefillNonce) {
         val b = Places.buildingById(initialBuilding) ?: return@LaunchedEffect
         val f = initialFloor?.toIntOrNull()
         buildingId = b.id

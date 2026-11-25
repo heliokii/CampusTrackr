@@ -82,9 +82,13 @@ object CampusMapData {
         )
     }
 
+    @Volatile
+    private var cachedCampus: Campus? = null
+
     fun loadCampus(context: Context): Campus {
+        cachedCampus?.let { return it }
         val geojson = context.assets.open("data/batstateu-alangilan.geojson").bufferedReader().use { it.readText() }
-        return parseCampus(geojson)
+        return parseCampus(geojson).also { cachedCampus = it }
     }
 
     fun openCounts(items: Iterable<Item>): Map<String, Map<Int, Int>> {

@@ -1,7 +1,9 @@
 package io.github.heliokii.campustrackr.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -44,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -79,6 +82,7 @@ import io.github.heliokii.campustrackr.theme.LocalAppColors
 import io.github.heliokii.campustrackr.ui.common.InkTextButton
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
+import io.github.heliokii.campustrackr.ui.common.topRoundedBorder
 import io.github.heliokii.campustrackr.ui.signature.FloorPicker
 import io.github.heliokii.campustrackr.ui.signature.Stamp
 import kotlinx.serialization.json.buildJsonArray
@@ -90,6 +94,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -133,6 +138,7 @@ private data class MapLook(
 @Composable
 fun MapScreen(
     container: AppContainer,
+    active: Boolean = true,
     pick: Boolean = false,
     onPicked: ((PickedPlace) -> Unit)? = null,
     onCancelPick: (() -> Unit)? = null,
@@ -152,11 +158,21 @@ fun MapScreen(
     var selectedFloor by remember { mutableStateOf<Int?>(null) }
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
     var mapStyle by remember { mutableStateOf<Style?>(null) }
+    var mapRendered by remember(c.isDark) { mutableStateOf(false) }
+    val mapBg = if (c.isDark) c.page else CampusMapData.MapGround
 
     LaunchedEffect(Unit) {
         runCatching { CampusMapData.loadCampus(context) }.onSuccess { campus = it }
         runCatching { container.items.listItems() }.onSuccess { items ->
             counts = CampusMapData.openCounts(items)
+        }
+    }
+
+    LaunchedEffect(active) {
+        if (active) {
+            runCatching { container.items.listItems() }.onSuccess { items ->
+                counts = CampusMapData.openCounts(items)
+            }
         }
     }
 
@@ -196,7 +212,7 @@ fun MapScreen(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (c.isDark) c.page else CampusMapData.MapGround),
+            .background(mapBg),
     ) {
         val screenHeightDp = maxHeight
         var sheetFraction by remember { mutableFloatStateOf(0.42f) }
@@ -208,12 +224,25 @@ fun MapScreen(
 
         val activeCampus = campus
         if (activeCampus != null) {
+            val mapBgArgb = mapBg.toArgb()
             val mapView = remember(c.isDark) {
                 MapLibre.getInstance(context)
-                MapView(context).apply { onCreate(null) }
+                val options = MapLibreMapOptions.createFromAttributes(context)
+                    .textureMode(true)
+                    .foregroundLoadColor(mapBgArgb)
+                MapView(context, options).apply {
+                    setBackgroundColor(mapBgArgb)
+                    onCreate(null)
+                }
             }
 
             DisposableEffect(lifecycleOwner, mapView) {
+                val frameListener = MapView.OnDidFinishRenderingFrameListener { _, _, _ ->
+                    if (mapStyle != null && !mapRendered) {
+                        mapRendered = true
+                    }
+                }
+                mapView.addOnDidFinishRenderingFrameListener(frameListener)
                 val observer = LifecycleEventObserver { _, event ->
                     when (event) {
                         Lifecycle.Event.ON_START -> mapView.onStart()
@@ -226,6 +255,7 @@ fun MapScreen(
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose {
+                    mapView.removeOnDidFinishRenderingFrameListener(frameListener)
                     lifecycleOwner.lifecycle.removeObserver(observer)
                     mapView.onDestroy()
                 }
@@ -253,7 +283,6 @@ fun MapScreen(
                                 .build()
 
                             map.setStyle(Style.Builder().fromJson(look.styleJson)) { style ->
-                                mapStyle = style
                                 style.addSource(GeoJsonSource("campus", activeCampus.outline.toString()))
                                 style.addSource(GeoJsonSource("roads", activeCampus.roads.toString()))
                                 style.addSource(
@@ -315,6 +344,7 @@ fun MapScreen(
                                     .include(LatLng(b.ne.lat, b.ne.lng))
                                     .build()
                                 map.moveCamera(CameraUpdateFactory.newLatLngBounds(latLngBounds, padH, padTop, padH, padBottom))
+                                mapStyle = style
                             }
 
                             map.addOnMapClickListener { latLng ->
@@ -333,71 +363,81 @@ fun MapScreen(
                         }
                         mapView
                     },
+                    update = { view ->
+                        val want = if (active) android.view.View.VISIBLE else android.view.View.INVISIBLE
+                        if (view.visibility != want) view.visibility = want
+                    },
                     modifier = Modifier.fillMaxSize(),
                 )
+                if (active) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !mapRendered,
+                        exit = fadeOut(tween(durationMillis = AppMotion.duration(AppMotion.QuickMs))),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(mapBg),
+                        )
+                    }
+                }
             }
         }
 
-        // OpenStreetMap attribution pill (always visible)
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 8.dp, end = 12.dp, start = if (pick) 64.dp else 12.dp)
-                .background(c.page, RoundedCornerShape(AppRadius.sm))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            Text(
-                text = "© OpenStreetMap contributors (ODbL)",
-                style = AppType.bodySm.copy(fontSize = 12.sp, color = c.muted),
-            )
-        }
-
-        if (pick && onCancelPick != null) {
-            IconButton(
-                onClick = onCancelPick,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .padding(top = 4.dp, start = 8.dp)
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(AppRadius.md))
-                    .background(c.page)
-                    .border(1.5.dp, c.ink, RoundedCornerShape(AppRadius.md)),
-            ) {
-                Icon(
-                    painter = painterResource(LucideR.drawable.lucide_ic_arrow_left),
-                    contentDescription = "Back",
-                    tint = c.ink,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
-
-        // Draggable building & floor sheet
-        val sheetShape = RoundedCornerShape(topStart = AppRadius.xxl, topEnd = AppRadius.xxl)
+        // Draggable sheet & map controls only exist in UI/semantics tree while active
         val listState = rememberLazyListState()
         LaunchedEffect(selectedId) {
             listState.scrollToItem(0)
         }
 
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(animatedHeight)
-                .clip(sheetShape)
-                .background(c.page)
-                .drawBehind {
-                    drawLine(
-                        color = c.ink,
-                        start = Offset(0f, 0f),
-                        end = Offset(size.width, 0f),
-                        strokeWidth = 1.5.dp.toPx(),
+        if (active) {
+            // OpenStreetMap attribution pill (always visible)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(top = 8.dp, end = 12.dp, start = if (pick) 64.dp else 12.dp)
+                    .background(c.page, RoundedCornerShape(AppRadius.sm))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                Text(
+                    text = "© OpenStreetMap contributors (ODbL)",
+                    style = AppType.bodySm.copy(fontSize = 12.sp, color = c.muted),
+                )
+            }
+
+            if (pick && onCancelPick != null) {
+                IconButton(
+                    onClick = onCancelPick,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(top = 4.dp, start = 8.dp)
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(AppRadius.md))
+                        .background(c.page)
+                        .border(1.5.dp, c.ink, RoundedCornerShape(AppRadius.md)),
+                ) {
+                    Icon(
+                        painter = painterResource(LucideR.drawable.lucide_ic_arrow_left),
+                        contentDescription = "Back",
+                        tint = c.ink,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
-                .windowInsetsPadding(WindowInsets.navigationBars),
-        ) {
+            }
+
+            val sheetShape = RoundedCornerShape(topStart = AppRadius.xxl, topEnd = AppRadius.xxl)
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(animatedHeight)
+                    .clip(sheetShape)
+                    .background(c.page)
+                    .topRoundedBorder(color = c.ink, width = 1.5.dp, radius = AppRadius.xxl)
+                    .let { if (pick) it.windowInsetsPadding(WindowInsets.navigationBars) else it },
+            ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -476,6 +516,7 @@ fun MapScreen(
                         )
                     }
                 }
+            }
             }
         }
     }

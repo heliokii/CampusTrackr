@@ -1,6 +1,5 @@
 package io.github.heliokii.campustrackr.ui.common
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,15 +22,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -40,12 +45,47 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+
+/** Draws a stroke around the top rounded corners and top edge, matching Flutter's vertical top border. */
+fun Modifier.topRoundedBorder(color: Color, width: Dp, radius: Dp): Modifier = drawWithContent {
+    drawContent()
+    val stroke = width.toPx()
+    val half = stroke / 2f
+    val r = radius.toPx().coerceAtMost(size.width / 2f).coerceAtMost(size.height)
+    val d = (r - half).coerceAtLeast(0f) * 2f
+    val path = Path().apply {
+        moveTo(half, r)
+        if (d > 0f) {
+            arcTo(
+                rect = Rect(left = half, top = half, right = half + d, bottom = half + d),
+                startAngleDegrees = 180f,
+                sweepAngleDegrees = 90f,
+                forceMoveTo = false,
+            )
+        } else {
+            lineTo(half, half)
+        }
+        lineTo(size.width - r, half)
+        if (d > 0f) {
+            arcTo(
+                rect = Rect(left = size.width - half - d, top = half, right = size.width - half, bottom = half + d),
+                startAngleDegrees = 270f,
+                sweepAngleDegrees = 90f,
+                forceMoveTo = false,
+            )
+        } else {
+            lineTo(size.width - half, half)
+        }
+    }
+    drawPath(path = path, color = color, style = Stroke(width = stroke, cap = StrokeCap.Round))
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,15 +95,26 @@ fun SheetFrame(
 ) {
     val c = LocalAppColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetShape = RoundedCornerShape(topStart = AppRadius.xxl, topEnd = AppRadius.xxl)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = c.page,
+        containerColor = Color.Transparent,
         contentColor = c.text,
         scrimColor = Color.Black.copy(alpha = 0.45f),
-        shape = RoundedCornerShape(topStart = AppRadius.xxl, topEnd = AppRadius.xxl),
+        shape = RectangleShape,
         tonalElevation = 0.dp,
-        dragHandle = {
+        dragHandle = null,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(sheetShape)
+                .background(c.page)
+                .topRoundedBorder(color = c.ink, width = 1.5.dp, radius = AppRadius.xxl)
+                .windowInsetsPadding(WindowInsets.navigationBars),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Box(
                 modifier = Modifier
                     .padding(vertical = 12.dp)
@@ -71,16 +122,7 @@ fun SheetFrame(
                     .height(4.dp)
                     .background(c.muted, RoundedCornerShape(2.dp)),
             )
-        },
-    ) {
-        Surface(
-            color = c.page,
-            shape = RoundedCornerShape(topStart = AppRadius.xxl, topEnd = AppRadius.xxl),
-            border = BorderStroke(1.5.dp, c.ink),
-        ) {
-            Box(modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)) {
-                content()
-            }
+            content()
         }
     }
 }

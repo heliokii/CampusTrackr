@@ -1,12 +1,17 @@
 package io.github.heliokii.campustrackr
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,26 +26,34 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import io.github.heliokii.campustrackr.data.AuthValidation
+import io.github.heliokii.campustrackr.data.CampusMapData
 import io.github.heliokii.campustrackr.navigation.AppRoute
 import io.github.heliokii.campustrackr.navigation.TOP_TABS
 import io.github.heliokii.campustrackr.navigation.reportPath
@@ -50,7 +63,6 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.CampusTrackrTheme
 import io.github.heliokii.campustrackr.theme.LocalAppColors
-import kotlin.math.roundToInt
 import io.github.heliokii.campustrackr.ui.common.BottomBar
 import io.github.heliokii.campustrackr.ui.screens.AccountScreen
 import io.github.heliokii.campustrackr.ui.screens.AuthScreen
@@ -68,13 +80,49 @@ import io.github.heliokii.campustrackr.ui.screens.NotFoundScreen
 import io.github.heliokii.campustrackr.ui.screens.ReportScreen
 import io.github.heliokii.campustrackr.ui.screens.ReportWizardViewModel
 import io.github.heliokii.campustrackr.ui.screens.ThreadScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+private fun tabIndexOf(route: AppRoute): Int = when (route) {
+    is AppRoute.Browse -> 0
+    is AppRoute.Map -> 1
+    is AppRoute.Report -> 2
+    is AppRoute.Dashboard -> 3
+    is AppRoute.Chat -> 4
+    else -> -1
+}
+
+/** Keeps a Compose tab alive in composition while skipping draw/touch/semantics when inactive. */
+@Composable
+private fun TabSlot(
+    active: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val c = LocalAppColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(if (active) 1f else 0f)
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height) {
+                    if (active) placeable.place(0, 0)
+                }
+            }
+            .background(c.page),
+    ) {
+        content()
+    }
+}
 
 @Composable
 fun CampusTrackrApp(
     container: AppContainer,
     initialRoute: AppRoute,
 ) {
+    val context = LocalContext.current
     val themeMode by container.settings.themeMode.collectAsState()
     val signedIn by container.auth.signedIn.collectAsState()
     val offline by container.connectivity.offline.collectAsState()
@@ -121,22 +169,47 @@ fun CampusTrackrApp(
         val backEntry by nav.currentBackStackEntryAsState()
         val destination = backEntry?.destination
 
-        val activeTabIndex = when {
-            destination?.hasRoute<AppRoute.Browse>() == true -> 0
-            destination?.hasRoute<AppRoute.Map>() == true -> 1
-            destination?.hasRoute<AppRoute.Report>() == true -> 2
-            destination?.hasRoute<AppRoute.Dashboard>() == true -> 3
-            destination?.hasRoute<AppRoute.Chat>() == true -> 4
-            else -> -1
+        val initialTab = tabIndexOf(initialRoute).let { if (it >= 0) it else 0 }
+        var currentTab by rememberSaveable { mutableIntStateOf(initialTab) }
+        var visitedTabs by remember { mutableStateOf(setOf(0, currentTab)) }
+        var mapWarmed by remember { mutableStateOf(currentTab == 1) }
+
+        var browseBuilding by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Browse)?.building) }
+        var browseFloor by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Browse)?.floor) }
+        var browsePrefillNonce by rememberSaveable { mutableIntStateOf(0) }
+
+        var reportType by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.type) }
+        var reportName by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.name) }
+        var reportBuilding by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.building) }
+        var reportFloor by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.floor) }
+
+        // Parse campus GeoJSON off main thread, then attach hidden MapView after first frame so Map tab opens instantaneously.
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            withContext(Dispatchers.IO) {
+                runCatching { CampusMapData.loadCampus(context) }
+            }
+            mapWarmed = true
         }
 
-        // Redirect signed-in users off /auth to ?next= (mirrors GoRouter redirect)
-        LaunchedEffect(signedIn, backEntry) {
-            if (signedIn && destination?.hasRoute<AppRoute.Auth>() == true) {
-                val next = backEntry?.toRoute<AppRoute.Auth>()?.next
-                val target = routeFromPath(AuthValidation.safeNext(next))
-                nav.navigate(target) {
-                    popUpTo<AppRoute.Auth> { inclusive = true }
+        // Drop private tab state when signing out.
+        LaunchedEffect(signedIn) {
+            if (!signedIn) {
+                visitedTabs = visitedTabs - setOf(2, 3, 4)
+                if (currentTab in 2..4) currentTab = 0
+                reportVm.reset()
+            }
+        }
+
+        val onTabsScreen = destination?.hasRoute<AppRoute.Tabs>() == true
+
+        fun showTab(index: Int) {
+            visitedTabs = visitedTabs + index
+            currentTab = index
+            if (index == 1) mapWarmed = true
+            if (destination?.hasRoute<AppRoute.Tabs>() != true) {
+                nav.navigate(AppRoute.Tabs) {
+                    popUpTo(nav.graph.id) { inclusive = true }
                     launchSingleTop = true
                 }
             }
@@ -148,18 +221,11 @@ fun CampusTrackrApp(
                 nav.navigate(AppRoute.Auth(next = tab.path))
                 return
             }
-            nav.navigate(tab.route) {
-                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
-            }
+            showTab(index)
         }
 
         fun goHome() {
-            nav.navigate(AppRoute.Browse()) {
-                popUpTo(nav.graph.findStartDestination().id) { inclusive = false }
-                launchSingleTop = true
-            }
+            showTab(0)
         }
 
         fun openReport(lost: Boolean? = null, name: String = "", building: String? = null, floor: Int? = null) {
@@ -168,19 +234,77 @@ fun CampusTrackrApp(
                 nav.navigate(AppRoute.Auth(next = target))
                 return
             }
-            nav.navigate(
-                AppRoute.Report(
-                    type = lost?.let { if (it) "lost" else "found" },
-                    name = name.trim().ifEmpty { null },
-                    building = building,
-                    floor = floor?.toString(),
-                )
-            ) {
-                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+            reportType = lost?.let { if (it) "lost" else "found" }
+            reportName = name.trim().ifEmpty { null }
+            reportBuilding = building
+            reportFloor = floor?.toString()
+            reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
+            showTab(2)
+        }
+
+        fun openRoute(route: AppRoute, clearStack: Boolean = false) {
+            val tabIdx = tabIndexOf(route)
+            if (tabIdx >= 0) {
+                when (route) {
+                    is AppRoute.Browse -> {
+                        browseBuilding = route.building
+                        browseFloor = route.floor
+                        browsePrefillNonce++
+                    }
+                    is AppRoute.Report -> {
+                        reportType = route.type
+                        reportName = route.name
+                        reportBuilding = route.building
+                        reportFloor = route.floor
+                        reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
+                    }
+                    else -> Unit
+                }
+                showTab(tabIdx)
+                return
+            }
+            nav.navigate(route) {
+                if (clearStack) popUpTo<AppRoute.Auth> { inclusive = true }
                 launchSingleTop = true
-                restoreState = true
             }
         }
+
+        // Redirect signed-in users off /auth to ?next= (mirrors GoRouter redirect)
+        LaunchedEffect(signedIn, backEntry) {
+            if (signedIn && destination?.hasRoute<AppRoute.Auth>() == true) {
+                val next = backEntry?.toRoute<AppRoute.Auth>()?.next
+                val target = routeFromPath(AuthValidation.safeNext(next))
+                val tabIdx = tabIndexOf(target)
+                if (tabIdx >= 0) {
+                    if (target is AppRoute.Browse) {
+                        browseBuilding = target.building
+                        browseFloor = target.floor
+                        browsePrefillNonce++
+                    } else if (target is AppRoute.Report) {
+                        reportType = target.type
+                        reportName = target.name
+                        reportBuilding = target.building
+                        reportFloor = target.floor
+                        reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
+                    }
+                    visitedTabs = visitedTabs + tabIdx
+                    currentTab = tabIdx
+                    nav.navigate(AppRoute.Tabs) {
+                        popUpTo<AppRoute.Auth> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                } else {
+                    openRoute(target, clearStack = true)
+                }
+            }
+        }
+
+        // Registered before TabsShell so ReportScreen's inner BackHandler wins on steps 2..4.
+        BackHandler(enabled = onTabsScreen && currentTab != 0 && !(currentTab == 2 && reportVm.step > 1)) {
+            currentTab = 0
+        }
+
+        val startDest: AppRoute = if (tabIndexOf(initialRoute) >= 0) AppRoute.Tabs else initialRoute
 
         Scaffold(
             containerColor = c.page,
@@ -197,9 +321,9 @@ fun CampusTrackrApp(
                 }
             },
             bottomBar = {
-                if (activeTabIndex >= 0) {
+                if (onTabsScreen) {
                     BottomBar(
-                        index = activeTabIndex,
+                        index = currentTab,
                         onTap = ::goToTab,
                     )
                 }
@@ -210,58 +334,27 @@ fun CampusTrackrApp(
                     .fillMaxSize()
                     .padding(bottom = inner.calculateBottomPadding()),
             ) {
-                val context = LocalContext.current
-                val reducedMotion = AppMotion.isReduced(context)
-                fun isTopTab(dest: NavDestination?): Boolean = dest != null && (
-                    dest.hasRoute<AppRoute.Browse>() ||
-                        dest.hasRoute<AppRoute.Map>() ||
-                        dest.hasRoute<AppRoute.Report>() ||
-                        dest.hasRoute<AppRoute.Dashboard>() ||
-                        dest.hasRoute<AppRoute.Chat>()
-                    )
-
-                NavHost(
-                    navController = nav,
-                    startDestination = initialRoute,
-                    enterTransition = {
-                        if (reducedMotion || (isTopTab(initialState.destination) && isTopTab(targetState.destination))) {
-                            EnterTransition.None
-                        } else {
-                            fadeIn(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) +
-                                slideInHorizontally(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) { (it * 0.08f).roundToInt() }
+                // Persistent IndexedStack-like shell for bottom tabs: keeps Browse scroll, Report draft, and MapLibre GL alive.
+                val swallowWhenCovered = if (onTabsScreen) {
+                    Modifier
+                } else {
+                    Modifier
+                        .semantics { invisibleToUser() }
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                                }
+                            }
                         }
-                    },
-                    exitTransition = {
-                        if (reducedMotion || (isTopTab(initialState.destination) && isTopTab(targetState.destination))) {
-                            ExitTransition.None
-                        } else {
-                            fadeOut(tween(AppMotion.QuickMs, easing = AppMotion.HouseEasing)) +
-                                slideOutHorizontally(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) { -(it * 0.04f).roundToInt() }
-                        }
-                    },
-                    popEnterTransition = {
-                        if (reducedMotion || (isTopTab(initialState.destination) && isTopTab(targetState.destination))) {
-                            EnterTransition.None
-                        } else {
-                            fadeIn(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) +
-                                slideInHorizontally(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) { -(it * 0.04f).roundToInt() }
-                        }
-                    },
-                    popExitTransition = {
-                        if (reducedMotion || (isTopTab(initialState.destination) && isTopTab(targetState.destination))) {
-                            ExitTransition.None
-                        } else {
-                            fadeOut(tween(AppMotion.QuickMs, easing = AppMotion.HouseEasing)) +
-                                slideOutHorizontally(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) { (it * 0.08f).roundToInt() }
-                        }
-                    },
-                ) {
-                    composable<AppRoute.Browse> { entry ->
-                        val args = entry.toRoute<AppRoute.Browse>()
+                }
+                Box(modifier = Modifier.fillMaxSize().then(swallowWhenCovered)) {
+                    TabSlot(active = currentTab == 0) {
                         BrowseScreen(
                             container = container,
-                            initialBuilding = args.building,
-                            initialFloor = args.floor,
+                            initialBuilding = browseBuilding,
+                            initialFloor = browseFloor,
+                            prefillNonce = browsePrefillNonce,
                             onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
                             onOpenReport = { lost, name -> openReport(lost = lost, name = name) },
                             onOpenAuth = { nav.navigate(AppRoute.Auth()) },
@@ -270,48 +363,39 @@ fun CampusTrackrApp(
                             onHome = ::goHome,
                         )
                     }
-                    composable<AppRoute.Map> {
-                        MapScreen(
-                            container = container,
-                            onViewItems = { buildingId, floor ->
-                                nav.navigate(AppRoute.Browse(building = buildingId, floor = floor?.toString())) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                }
-                            },
-                            onReportHere = { buildingId, floor ->
-                                openReport(building = buildingId, floor = floor)
-                            },
-                        )
-                    }
-                    composable<AppRoute.Report> { entry ->
-                        if (!signedIn) {
-                            val args = entry.toRoute<AppRoute.Report>()
-                            val next = reportPath(
-                                lost = when (args.type) {
-                                    "lost" -> true
-                                    "found" -> false
-                                    else -> null
+
+                    if (mapWarmed || currentTab == 1) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(if (currentTab == 1) 1f else -1f),
+                        ) {
+                            MapScreen(
+                                container = container,
+                                active = currentTab == 1,
+                                onViewItems = { buildingId, floor ->
+                                    browseBuilding = buildingId
+                                    browseFloor = floor?.toString()
+                                    browsePrefillNonce++
+                                    showTab(0)
                                 },
-                                name = args.name ?: "",
-                                building = args.building,
-                                floor = args.floor?.toIntOrNull(),
+                                onReportHere = { buildingId, floor ->
+                                    openReport(building = buildingId, floor = floor)
+                                },
                             )
-                            LaunchedEffect(Unit) {
-                                nav.navigate(AppRoute.Auth(next = next)) {
-                                    popUpTo<AppRoute.Report> { inclusive = true }
-                                }
-                            }
-                        } else {
-                            val args = entry.toRoute<AppRoute.Report>()
+                        }
+                    }
+
+                    if (signedIn && (2 in visitedTabs || currentTab == 2)) {
+                        TabSlot(active = currentTab == 2) {
                             var pickingMap by remember { mutableStateOf(false) }
                             ReportScreen(
                                 vm = reportVm,
                                 container = container,
-                                initialType = args.type,
-                                initialName = args.name,
-                                initialBuilding = args.building,
-                                initialFloor = args.floor,
+                                initialType = reportType,
+                                initialName = reportName,
+                                initialBuilding = reportBuilding,
+                                initialFloor = reportFloor,
                                 onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
                                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
@@ -331,14 +415,9 @@ fun CampusTrackrApp(
                             }
                         }
                     }
-                    composable<AppRoute.Dashboard> {
-                        if (!signedIn) {
-                            LaunchedEffect(Unit) {
-                                nav.navigate(AppRoute.Auth(next = "/manage-dashboard")) {
-                                    popUpTo<AppRoute.Dashboard> { inclusive = true }
-                                }
-                            }
-                        } else {
+
+                    if (signedIn && (3 in visitedTabs || currentTab == 3)) {
+                        TabSlot(active = currentTab == 3) {
                             DashboardScreen(
                                 container = container,
                                 onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
@@ -352,14 +431,9 @@ fun CampusTrackrApp(
                             )
                         }
                     }
-                    composable<AppRoute.Chat> {
-                        if (!signedIn) {
-                            LaunchedEffect(Unit) {
-                                nav.navigate(AppRoute.Auth(next = "/chat")) {
-                                    popUpTo<AppRoute.Chat> { inclusive = true }
-                                }
-                            }
-                        } else {
+
+                    if (signedIn && (4 in visitedTabs || currentTab == 4)) {
+                        TabSlot(active = currentTab == 4) {
                             ChatScreen(
                                 container = container,
                                 onOpenThread = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
@@ -371,6 +445,55 @@ fun CampusTrackrApp(
                             )
                         }
                     }
+                }
+
+                val reducedMotion = AppMotion.isReduced(context)
+                val smoothEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+                val pushMs = 380
+                val popMs = 340
+
+                // Unified back navigation: native Android Back runs the exact same pop transition as in-app Back.
+                BackHandler(enabled = nav.previousBackStackEntry != null) {
+                    nav.popBackStack()
+                }
+
+                NavHost(
+                    navController = nav,
+                    startDestination = startDest,
+                    enterTransition = {
+                        if (reducedMotion || targetState.destination.hasRoute<AppRoute.Tabs>()) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(300, easing = LinearOutSlowInEasing)) +
+                                slideInHorizontally(tween(pushMs, easing = smoothEase)) { (it * 0.28f).roundToInt() }
+                        }
+                    },
+                    exitTransition = {
+                        if (reducedMotion || initialState.destination.hasRoute<AppRoute.Tabs>()) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(260, easing = FastOutLinearInEasing)) +
+                                slideOutHorizontally(tween(pushMs, easing = smoothEase)) { -(it * 0.10f).roundToInt() }
+                        }
+                    },
+                    popEnterTransition = {
+                        if (reducedMotion || targetState.destination.hasRoute<AppRoute.Tabs>()) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(280, easing = LinearOutSlowInEasing)) +
+                                slideInHorizontally(tween(popMs, easing = smoothEase)) { -(it * 0.10f).roundToInt() }
+                        }
+                    },
+                    popExitTransition = {
+                        if (reducedMotion || initialState.destination.hasRoute<AppRoute.Tabs>()) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(260, easing = FastOutLinearInEasing)) +
+                                slideOutHorizontally(tween(popMs, easing = smoothEase)) { (it * 0.28f).roundToInt() }
+                        }
+                    },
+                ) {
+                    composable<AppRoute.Tabs> { }
                     composable<AppRoute.ItemDetail> { entry ->
                         val args = entry.toRoute<AppRoute.ItemDetail>()
                         ItemScreen(

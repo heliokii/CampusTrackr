@@ -4,6 +4,9 @@ import kotlinx.serialization.Serializable
 
 sealed interface AppRoute {
     @Serializable
+    data object Tabs : AppRoute
+
+    @Serializable
     data class Browse(val building: String? = null, val floor: String? = null) : AppRoute
 
     @Serializable
