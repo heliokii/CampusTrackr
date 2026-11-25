@@ -158,7 +158,8 @@ fun MapScreen(
     var selectedFloor by remember { mutableStateOf<Int?>(null) }
     var mapLibreMap by remember { mutableStateOf<MapLibreMap?>(null) }
     var mapStyle by remember { mutableStateOf<Style?>(null) }
-    var mapRendered by remember(c.isDark) { mutableStateOf(false) }
+    var mapRendered by remember { mutableStateOf(false) }
+    var cameraInitialized by remember { mutableStateOf(false) }
     val mapBg = if (c.isDark) c.page else CampusMapData.MapGround
 
     LaunchedEffect(Unit) {
@@ -225,7 +226,7 @@ fun MapScreen(
         val activeCampus = campus
         if (activeCampus != null) {
             val mapBgArgb = mapBg.toArgb()
-            val mapView = remember(c.isDark) {
+            val mapView = remember {
                 MapLibre.getInstance(context)
                 val options = MapLibreMapOptions.createFromAttributes(context)
                     .textureMode(true)
@@ -233,6 +234,80 @@ fun MapScreen(
                 MapView(context, options).apply {
                     setBackgroundColor(mapBgArgb)
                     onCreate(null)
+                }
+            }
+
+            // Re-apply MapLibre style in place whenever theme changes without tearing down MapView or resetting camera.
+            LaunchedEffect(mapLibreMap, look, activeCampus) {
+                val map = mapLibreMap ?: return@LaunchedEffect
+                mapStyle = null
+                map.setStyle(Style.Builder().fromJson(look.styleJson)) { style ->
+                    style.addSource(GeoJsonSource("campus", activeCampus.outline.toString()))
+                    style.addSource(GeoJsonSource("roads", activeCampus.roads.toString()))
+                    style.addSource(
+                        GeoJsonSource(
+                            "floors",
+                            CampusMapData.floorSlabsGeoJson(activeCampus, selectedId, selectedFloor, counts),
+                        )
+                    )
+                    style.addLayer(
+                        FillLayer("campus-fill", "campus").apply {
+                            setProperties(
+                                PropertyFactory.fillColor(look.site),
+                                PropertyFactory.fillOpacity(0.9f),
+                            )
+                        }
+                    )
+                    style.addLayer(
+                        LineLayer("campus-line", "campus").apply {
+                            setProperties(
+                                PropertyFactory.lineColor(look.edge),
+                                PropertyFactory.lineWidth(1.5f),
+                                PropertyFactory.lineDasharray(arrayOf(3f, 2f)),
+                            )
+                        }
+                    )
+                    style.addLayer(
+                        LineLayer("roads", "roads").apply {
+                            setProperties(
+                                PropertyFactory.lineColor(look.road),
+                                PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
+                                PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
+                                PropertyFactory.lineWidth(
+                                    Expression.interpolate(
+                                        Expression.linear(),
+                                        Expression.zoom(),
+                                        Expression.stop(16, 2f),
+                                        Expression.stop(19, 9f),
+                                    )
+                                ),
+                            )
+                        }
+                    )
+                    style.addLayer(
+                        FillExtrusionLayer("floors", "floors").apply {
+                            setProperties(
+                                PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("color"))),
+                                PropertyFactory.fillExtrusionBase(Expression.get("base")),
+                                PropertyFactory.fillExtrusionHeight(Expression.get("top")),
+                                PropertyFactory.fillExtrusionOpacity(0.96f),
+                            )
+                        }
+                    )
+
+                    if (!cameraInitialized) {
+                        val b = activeCampus.bounds
+                        val padH = with(density) { 24.dp.roundToPx() }
+                        val padTop = with(density) { 72.dp.roundToPx() }
+                        val padBottom = with(density) { (screenHeightDp * 0.42f).roundToPx() }
+                        val latLngBounds = LatLngBounds.Builder()
+                            .include(LatLng(b.sw.lat, b.sw.lng))
+                            .include(LatLng(b.ne.lat, b.ne.lng))
+                            .build()
+                        map.moveCamera(CameraUpdateFactory.newLatLngBounds(latLngBounds, padH, padTop, padH, padBottom))
+                        cameraInitialized = true
+                    }
+                    mapStyle = style
                 }
             }
 
@@ -269,7 +344,6 @@ fun MapScreen(
                 AndroidView(
                     factory = {
                         mapView.getMapAsync { map ->
-                            mapLibreMap = map
                             map.uiSettings.isAttributionEnabled = false
                             map.uiSettings.isCompassEnabled = false
                             val b = activeCampus.bounds
@@ -281,71 +355,6 @@ fun MapScreen(
                                 .tilt(55.0)
                                 .bearing(-30.0)
                                 .build()
-
-                            map.setStyle(Style.Builder().fromJson(look.styleJson)) { style ->
-                                style.addSource(GeoJsonSource("campus", activeCampus.outline.toString()))
-                                style.addSource(GeoJsonSource("roads", activeCampus.roads.toString()))
-                                style.addSource(
-                                    GeoJsonSource(
-                                        "floors",
-                                        CampusMapData.floorSlabsGeoJson(activeCampus, selectedId, selectedFloor, counts),
-                                    )
-                                )
-                                style.addLayer(
-                                    FillLayer("campus-fill", "campus").apply {
-                                        setProperties(
-                                            PropertyFactory.fillColor(look.site),
-                                            PropertyFactory.fillOpacity(0.9f),
-                                        )
-                                    }
-                                )
-                                style.addLayer(
-                                    LineLayer("campus-line", "campus").apply {
-                                        setProperties(
-                                            PropertyFactory.lineColor(look.edge),
-                                            PropertyFactory.lineWidth(1.5f),
-                                            PropertyFactory.lineDasharray(arrayOf(3f, 2f)),
-                                        )
-                                    }
-                                )
-                                style.addLayer(
-                                    LineLayer("roads", "roads").apply {
-                                        setProperties(
-                                            PropertyFactory.lineColor(look.road),
-                                            PropertyFactory.lineCap(Property.LINE_CAP_ROUND),
-                                            PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND),
-                                            PropertyFactory.lineWidth(
-                                                Expression.interpolate(
-                                                    Expression.linear(),
-                                                    Expression.zoom(),
-                                                    Expression.stop(16, 2f),
-                                                    Expression.stop(19, 9f),
-                                                )
-                                            ),
-                                        )
-                                    }
-                                )
-                                style.addLayer(
-                                    FillExtrusionLayer("floors", "floors").apply {
-                                        setProperties(
-                                            PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("color"))),
-                                            PropertyFactory.fillExtrusionBase(Expression.get("base")),
-                                            PropertyFactory.fillExtrusionHeight(Expression.get("top")),
-                                            PropertyFactory.fillExtrusionOpacity(0.96f),
-                                        )
-                                    }
-                                )
-
-                                val padH = with(density) { 24.dp.roundToPx() }
-                                val padTop = with(density) { 72.dp.roundToPx() }
-                                val padBottom = with(density) { (screenHeightDp * 0.42f).roundToPx() }
-                                val latLngBounds = LatLngBounds.Builder()
-                                    .include(LatLng(b.sw.lat, b.sw.lng))
-                                    .include(LatLng(b.ne.lat, b.ne.lng))
-                                    .build()
-                                map.moveCamera(CameraUpdateFactory.newLatLngBounds(latLngBounds, padH, padTop, padH, padBottom))
-                                mapStyle = style
-                            }
 
                             map.addOnMapClickListener { latLng ->
                                 val screenPt = map.projection.toScreenLocation(latLng)
@@ -360,10 +369,12 @@ fun MapScreen(
                                 }
                                 true
                             }
+                            mapLibreMap = map
                         }
                         mapView
                     },
                     update = { view ->
+                        view.setBackgroundColor(mapBgArgb)
                         val want = if (active) android.view.View.VISIBLE else android.view.View.INVISIBLE
                         if (view.visibility != want) view.visibility = want
                     },
