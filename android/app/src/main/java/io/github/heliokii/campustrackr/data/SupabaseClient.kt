@@ -14,8 +14,16 @@ object Backend {
     val url: String = BuildConfig.SUPABASE_URL
     val publishableKey: String = BuildConfig.SUPABASE_PUBLISHABLE_KEY
 
+    @Volatile
+    private var demoOverride: Boolean? = null
+
+    fun setDemoForTesting(demo: Boolean?) {
+        demoOverride = demo
+    }
+
     /** No keys at build time means demo mode: sample data, accounts off. */
-    val isDemo: Boolean = url.isBlank() || publishableKey.isBlank()
+    val isDemo: Boolean
+        get() = demoOverride ?: (url.isBlank() || publishableKey.isBlank())
 
     val client: SupabaseClient by lazy {
         require(!isDemo) { "Supabase client accessed in demo mode" }

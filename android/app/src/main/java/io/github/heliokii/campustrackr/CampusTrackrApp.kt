@@ -1,5 +1,12 @@
 package io.github.heliokii.campustrackr
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -19,11 +26,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -36,10 +45,12 @@ import io.github.heliokii.campustrackr.navigation.AppRoute
 import io.github.heliokii.campustrackr.navigation.TOP_TABS
 import io.github.heliokii.campustrackr.navigation.reportPath
 import io.github.heliokii.campustrackr.navigation.routeFromPath
+import io.github.heliokii.campustrackr.theme.AppMotion
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.CampusTrackrTheme
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import kotlin.math.roundToInt
 import io.github.heliokii.campustrackr.ui.common.BottomBar
 import io.github.heliokii.campustrackr.ui.screens.AccountScreen
 import io.github.heliokii.campustrackr.ui.screens.AuthScreen
@@ -199,9 +210,51 @@ fun CampusTrackrApp(
                     .fillMaxSize()
                     .padding(bottom = inner.calculateBottomPadding()),
             ) {
+                val context = LocalContext.current
+                val reducedMotion = AppMotion.isReduced(context)
+                fun isTopTab(dest: NavDestination?): Boolean = dest != null && (
+                    dest.hasRoute<AppRoute.Browse>() ||
+                        dest.hasRoute<AppRoute.Map>() ||
+                        dest.hasRoute<AppRoute.Report>() ||
+                        dest.hasRoute<AppRoute.Dashboard>() ||
+                        dest.hasRoute<AppRoute.Chat>()
+                    )
+
                 NavHost(
                     navController = nav,
                     startDestination = initialRoute,
+                    enterTransition = {
+                        if (reducedMotion || (isTopTab(initialState.destination) && isTopTab(targetState.destination))) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) +
+                                slideInHorizontally(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) { (it * 0.08f).roundToInt() }
+                        }
+                    },
+                    exitTransition = {
+                        if (reducedMotion || (isTopTab(initialState.destination) && isTopTab(targetState.destination))) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(AppMotion.QuickMs, easing = AppMotion.HouseEasing)) +
+                                slideOutHorizontally(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) { -(it * 0.04f).roundToInt() }
+                        }
+                    },
+                    popEnterTransition = {
+                        if (reducedMotion || (isTopTab(initialState.destination) && isTopTab(targetState.destination))) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) +
+                                slideInHorizontally(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) { -(it * 0.04f).roundToInt() }
+                        }
+                    },
+                    popExitTransition = {
+                        if (reducedMotion || (isTopTab(initialState.destination) && isTopTab(targetState.destination))) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(AppMotion.QuickMs, easing = AppMotion.HouseEasing)) +
+                                slideOutHorizontally(tween(AppMotion.OpenMs, easing = AppMotion.HouseEasing)) { (it * 0.08f).roundToInt() }
+                        }
+                    },
                 ) {
                     composable<AppRoute.Browse> { entry ->
                         val args = entry.toRoute<AppRoute.Browse>()

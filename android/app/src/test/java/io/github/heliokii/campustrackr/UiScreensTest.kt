@@ -20,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import io.github.heliokii.campustrackr.data.Backend
 import io.github.heliokii.campustrackr.data.DemoItems
 import io.github.heliokii.campustrackr.data.MatchKind
 import io.github.heliokii.campustrackr.data.Places
@@ -41,6 +42,7 @@ import io.github.heliokii.campustrackr.ui.signature.ReturnPath
 import io.github.heliokii.campustrackr.ui.signature.Segmented
 import io.github.heliokii.campustrackr.ui.signature.StatusTag
 import io.github.heliokii.campustrackr.ui.signature.Ticket
+import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -59,8 +61,14 @@ class UiScreensTest {
 
     @Before
     fun setUp() {
+        Backend.setDemoForTesting(true)
         context = ApplicationProvider.getApplicationContext()
         Places.load(context)
+    }
+
+    @After
+    fun tearDown() {
+        Backend.setDemoForTesting(null)
     }
 
     private fun setHost(

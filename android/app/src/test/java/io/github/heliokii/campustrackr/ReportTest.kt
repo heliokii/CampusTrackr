@@ -1,5 +1,6 @@
 package io.github.heliokii.campustrackr
 
+import io.github.heliokii.campustrackr.data.Backend
 import io.github.heliokii.campustrackr.data.Building
 import io.github.heliokii.campustrackr.data.Category
 import io.github.heliokii.campustrackr.data.ConnectivityMonitor
@@ -11,6 +12,7 @@ import io.github.heliokii.campustrackr.data.ReportRepository
 import io.github.heliokii.campustrackr.data.SavedCatalog
 import io.github.heliokii.campustrackr.data.SendReportResult
 import kotlinx.coroutines.test.runTest
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,6 +47,7 @@ private class MemoryOfflineStore : OfflineStore {
 class ReportTest {
     @Before
     fun setupPlaces() {
+        Backend.setDemoForTesting(true)
         Places.setForTesting(
             buildings = listOf(
                 Building("cics", "CICS Building", "CICS", 4, named = true),
@@ -54,6 +57,12 @@ class ReportTest {
                 Category("accessories", "Umbrellas and accessories"),
             ),
         )
+    }
+
+    @After
+    fun tearDown() {
+        Backend.setDemoForTesting(null)
+        Places.setForTesting(emptyList(), emptyList())
     }
 
     @Test

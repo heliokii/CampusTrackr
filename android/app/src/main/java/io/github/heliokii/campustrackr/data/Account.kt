@@ -25,15 +25,15 @@ data class Account(
     val staff: Boolean = false,
 )
 
+@Serializable
+private data class ProfileRow(
+    @SerialName("full_name") val fullName: String? = null,
+    @SerialName("avatar_path") val avatarPath: String? = null,
+)
+
 class AccountRepository(private val storeProvider: () -> OfflineStore) {
     suspend fun loadAccount(): Account = coroutineScope {
         val user = Backend.client.auth.currentUserOrNull()!!
-
-        @Serializable
-        data class ProfileRow(
-            @SerialName("full_name") val fullName: String? = null,
-            @SerialName("avatar_path") val avatarPath: String? = null,
-        )
 
         val profileDeferred = async {
             Backend.client.postgrest.from("profiles").select(Columns.list("full_name", "avatar_path")) {

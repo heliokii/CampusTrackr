@@ -60,8 +60,8 @@ object Places {
 
     fun parseCategories(raw: String): List<Category> = json.decodeFromString(raw)
 
-    fun load(context: Context) {
-        if (buildings.isNotEmpty() && categories.isNotEmpty()) return
+    fun load(context: Context, force: Boolean = false) {
+        if (!force && buildings.isNotEmpty() && categories.isNotEmpty()) return
         val geo = context.assets.open("data/batstateu-alangilan.geojson").bufferedReader().use { it.readText() }
         val cats = context.assets.open("data/categories.json").bufferedReader().use { it.readText() }
         buildings = parseBuildings(geo)

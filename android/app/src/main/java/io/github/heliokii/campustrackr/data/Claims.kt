@@ -65,6 +65,9 @@ data class Viewer(val mine: Boolean, val claim: Claim?)
 data class Dashboard(val received: List<Claim>, val mine: List<Claim>, val reports: List<Item>)
 data class SubmitClaimResult(val id: String, val photoFailed: Boolean)
 
+@Serializable
+private data class IdOnlyRow(val id: String)
+
 private const val CLAIM_COLUMNS = "id, item_id, proof, proof_path, status, reject_reason, created_at, decided_at, items($ITEM_COLUMNS)"
 
 object ClaimsRepository {
@@ -79,9 +82,6 @@ object ClaimsRepository {
         error is PostgrestRestException && (error.code == "42501" || error.code == "23505")
 
     suspend fun submitClaim(itemId: String, proof: String, photo: ByteArray?): SubmitClaimResult {
-        @Serializable
-        data class IdOnly(val id: String)
-
         val row = Backend.client.postgrest.from("claims").insert(
             buildJsonObject {
                 put("item_id", itemId)
@@ -89,7 +89,7 @@ object ClaimsRepository {
             }
         ) {
             select(Columns.list("id"))
-        }.decodeSingle<IdOnly>()
+        }.decodeSingle<IdOnlyRow>()
 
         val id = row.id
         if (photo == null) return SubmitClaimResult(id, photoFailed = false)
@@ -158,9 +158,6 @@ object ClaimsRepository {
     }
 
     suspend fun decideClaim(id: String, approve: Boolean, reason: String = "") {
-        @Serializable
-        data class IdOnly(val id: String)
-
         val changed = Backend.client.postgrest.from("claims").update(
             buildJsonObject {
                 put("status", if (approve) "approved" else "rejected")
@@ -169,7 +166,7 @@ object ClaimsRepository {
         ) {
             filter { eq("id", id) }
             select(Columns.list("id"))
-        }.decodeList<IdOnly>()
+        }.decodeList<IdOnlyRow>()
         check(changed.isNotEmpty()) { "claim $id was not updated" }
     }
 

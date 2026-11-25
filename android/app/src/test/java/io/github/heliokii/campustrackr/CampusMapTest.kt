@@ -22,7 +22,7 @@ class CampusMapTest {
     @Test
     fun parsesBundledGeoJsonAndFloorSlabs() {
         val context = RuntimeEnvironment.getApplication()
-        Places.load(context)
+        Places.load(context, force = true)
         assertEquals(17, Places.buildings.size)
         assertTrue(Places.categories.isNotEmpty())
 
