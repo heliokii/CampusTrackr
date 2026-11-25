@@ -6,7 +6,7 @@
 
 ## 1. Project overview
 
-CampusTrackr is a lost and found that gets things back to their owners: report it, search it in plain words, prove it's yours, and arrange the return without giving out your number. It is a native app for Android and iPhone, built with Flutter, piloting at BatStateU Alangilan.
+CampusTrackr is a lost and found that gets things back to their owners: report it, search it in plain words, prove it's yours, and arrange the return without giving out your number. It is a native Android app built with Kotlin and Jetpack Compose, piloting at BatStateU Alangilan.
 
 | Field | Value |
 |---|---|
@@ -16,12 +16,12 @@ CampusTrackr is a lost and found that gets things back to their owners: report i
 | Category | Student and Campus Solutions |
 | Theme | Build the Way Forward ("Every lost thing deserves a way back.") |
 | Pilot site | Batangas State University, Alangilan Campus, Batangas City |
-| Platform | Native app: Android first, iPhone at release (Flutter) |
+| Platform | Native Android (`android/`, Kotlin + Jetpack Compose, `minSdk = 26`, `targetSdk = 36`, `compileSdk = 37`) |
 | Repository | https://github.com/heliokii/CampusTrackr (private) |
-| Store listings | `[GOOGLE PLAY URL]`, `[APP STORE URL]` (A11) |
+| Store listing | `[GOOGLE PLAY URL]` (K11) |
 | Locale | `en_PH`, timezone `Asia/Manila` |
 
-The proposal described a React web app and PWA. That web build (M0 to M2) is retired and kept at git tag `web-m2`; restore any file with `git checkout web-m2 -- <path>`.
+Earlier builds are archived at git tags: the React web app (M0 to M2) at `web-m2` and the Flutter app (A0 to A11) at `flutter-v1`; restore any file with `git checkout <tag> -- <path>`.
 
 **Sources of truth**
 
@@ -35,29 +35,27 @@ When they disagree, `DESIGN.md` wins on visuals and the documentation wins on pr
 
 ## 2. Tech stack
 
-- **Framework:** Flutter 3.50 stable (Dart 3.14) in `mobile/`. Material comes from `package:material_ui/material_ui.dart` (`package:flutter/material.dart` is deprecated since 3.47)
-- **Routing:** `go_router`; paths mirror the proposal's routes so links keep their shape
-- **State:** built-in `ChangeNotifier`, `InheritedNotifier` and `setState`; no state library
-- **Styling:** `DESIGN.md` tokens in `mobile/lib/theme/tokens.dart` (`AppColors`, `AppType`, `buildTheme`)
-- **Icons:** Lucide only (`lucide_icons_flutter`), one stroke weight per surface
-- **Fonts:** the Archivo variable TTF (weight and width axes) and IBM Plex Mono Medium TTF, bundled in `mobile/assets/fonts/` (OFL)
-- **Backend:** Supabase (PostgreSQL, Auth, Storage, Realtime, RLS) through `supabase_flutter`
-- **Email:** EmailJS, called by a Supabase Edge Function (`supabase/functions/notify-email`) when a notification is written: claim received, approved, rejected. Never from the app, which holds no other student's email and no EmailJS key (A4)
-- **On-device AI:** ONNX Runtime (`flutter_onnxruntime`) with `all-MiniLM-L6-v2` (int8, `mobile/assets/models/`), WordPiece in Dart, vectors in SQLite (`sqflite`), A8
-- **Map:** `maplibre_gl` + GeoJSON from OpenStreetMap (no paid map key), A7
-- **Offline:** the last list of open reports and the reports waiting to be sent in SQLite (`offline.db`, `lib/data/offline.dart`); `connectivity_plus` for the network state, A9
-- **Tests:** `flutter test` (unit and widget tests with Flutter's accessibility guidelines); the seed check runs with `node --test` · **CI:** GitHub Actions builds a demo APK
-- **Demo mode:** with no keys passed at build time, the app runs on clearly fake sample data and shows a `DEMO DATA` stamp, and accounts are off. CI runs in demo mode, so it needs no secrets
-- **Keys:** `mobile/env.json` (gitignored; copy `mobile/env.example.json`) with `SUPABASE_URL` (the API URL, `https://<project>.supabase.co`) and `SUPABASE_PUBLISHABLE_KEY` (the public anon key; never the secret key)
+- **Framework:** Kotlin + Jetpack Compose (BOM `2026.08.00`, Material 3 primitives styled by `DESIGN.md` with zero ripples/shadows) in `android/`
+- **Routing:** `androidx.navigation:navigation-compose` (`AppRoute` `@Serializable` routes + persistent `TabsShell` preserving tab & 3D map state)
+- **State & DI:** `ViewModel`, `StateFlow`, manual `AppContainer` (`AppContainer.kt`); zero Hilt/Koin/KSP codegen
+- **Styling:** `DESIGN.md` tokens in `android/app/src/main/java/io/github/heliokii/campustrackr/theme/Tokens.kt` (`AppColors`, `AppType`, `AppRadius`, `AppMotion`, `CampusTrackrTheme`)
+- **Icons:** Lucide only (`com.composables:icons-lucide-android`), one stroke weight per surface
+- **Fonts:** Archivo variable TTF (weight and width axes via `FontVariation.Settings`) and IBM Plex Mono Medium TTF in `android/app/src/main/res/font/` (OFL)
+- **Backend:** Supabase (PostgreSQL, Auth, Storage, Realtime, Edge Functions, RLS) through `supabase-kt` + `ktor-client-okhttp`
+- **Email:** EmailJS, called by a Supabase Edge Function (`supabase/functions/notify-email`) when a notification is written: claim received, approved, rejected. Never from the app, which holds no other student's email and no EmailJS key (K4)
+- **On-device AI:** ONNX Runtime (`com.microsoft.onnxruntime:onnxruntime-android`) with `all-MiniLM-L6-v2` (int8, `android/app/src/main/assets/models/`), WordPiece in Kotlin, vectors in SQLite (`SQLiteOpenHelper`), K8
+- **Map:** `org.maplibre.gl:android-sdk` (`TextureView` mode) + GeoJSON from OpenStreetMap (no paid map key), K7
+- **Offline:** open reports cache and queued reports in SQLite (`offline.db`, `data/Offline.kt`); `ConnectivityManager.NetworkCallback` for network state, K9
+- **Tests:** `./gradlew testDebugUnitTest` (JUnit 4 + Robolectric + Compose UI tests at `360dp` in light/dark & `2.0f` font scale) and `./gradlew lintDebug`; seed check runs with `node --test` · **CI:** GitHub Actions builds split demo release APKs
+- **Demo mode:** with blank keys in `BuildConfig`, the app runs on sample data (`DemoItems`), shows a `DEMO DATA` stamp, and keeps accounts off. CI runs in demo mode without secrets
+- **Keys:** `android/env.properties` (gitignored; copy `android/env.example.properties`) with `SUPABASE_URL` (`https://<project>.supabase.co`) and `SUPABASE_PUBLISHABLE_KEY` (never the secret key)
 
 ```bash
-cd mobile
-flutter run                                     # demo mode, on an Android phone or emulator
-flutter run --dart-define-from-file=env.json    # against Supabase
-flutter analyze                                 # must pass before any commit
-flutter test                                    # must pass before any commit
+cd android
+./gradlew testDebugUnitTest                     # unit and Robolectric Compose UI tests
+./gradlew lintDebug assembleRelease             # lint check + split release APKs
 node --test ../scripts/gen-seed.test.mjs        # must pass before any commit
-node ../scripts/gen-seed.mjs                    # after changing the campus GeoJSON or the categories
+node ../scripts/gen-seed.mjs                    # after changing the campus GeoJSON or categories.json
 ```
 
 ## 3. Information architecture
@@ -79,7 +77,7 @@ The bottom bar (A3) holds Browse, Map, Report, Claims and Chat; the header holds
 
 ## 4. Data and privacy
 
-- Schema lives in `supabase/migrations/` (one file per milestone; never edit a migration that has been applied, add a new one). `0002_seed.sql` is generated by `scripts/gen-seed.mjs` from `campus-map/batstateu-alangilan.geojson` and `mobile/assets/data/categories.json`; regenerate it instead of editing it.
+- Schema lives in `supabase/migrations/` (`0001_core.sql` through `0009_grants.sql`; never edit a migration that has been applied, add a new one). `0002_seed.sql` is generated by `scripts/gen-seed.mjs` from `campus-map/batstateu-alangilan.geojson` and `android/app/src/main/assets/data/categories.json`; regenerate it instead of editing it.
 - Tables: `profiles`, `buildings`, `categories`, `items`, `item_photos` (0001); `claims`, `notifications` (A4); `conversations`, `messages` (A5); `desk_items` (A10, staff only). Documentation section 15.
 - Location is `(building_id, floor)`. `building_id` is the building `id` in the GeoJSON (`cics`, `ceafa`, `bldg-01`, …).
 - Item status: `active` → `pending_claim` → `resolved`; back to `active` when a claim is rejected; `archived` after the term limit. Claim status: `pending` → `approved` or `rejected`.
@@ -152,34 +150,35 @@ Calm, plain, short. Sentence case, verbs on buttons, digits for numbers, no excl
 ## 9. File and code conventions
 
 ```
-.github/workflows/ci.yml   # analyze, tests, seed check, demo APK
-supabase/migrations/       # SQL, one file per milestone
+.github/workflows/ci.yml   # unit + Compose UI tests, lint, seed check, split release APKs
+supabase/migrations/       # SQL, 0001_core.sql through 0009_grants.sql
 supabase/tests/            # RLS checks (run against a scratch Postgres)
 supabase/functions/        # notify-email: emails a new notification; delete-account: deletes a student's account (Supabase CLI)
 scripts/                   # gen-seed.mjs: seed SQL from the GeoJSON and categories
 campus-map/                # batstateu-alangilan.geojson: the 17 buildings and their floors
-store/                     # release steps, store listing, privacy policy, Data safety answers, pilot data plan (A11)
-codemagic.yaml             # iPhone builds to TestFlight on a cloud Mac (A11)
-mobile/
-  pubspec.yaml             # dependencies, bundled fonts
-  env.example.json         # Supabase keys template (copy to env.json, gitignored)
-  assets/fonts/            # Archivo (variable), IBM Plex Mono Medium, OFL licences
-  assets/data/             # categories.json (shared with the seed script)
-  lib/
-    main.dart              # edge-to-edge, backend start-up, runApp
-    app.dart               # router and MaterialApp
-    theme/tokens.dart      # AppColors, AppType, radii, motion, buildTheme
-    data/                  # Supabase client, auth, format helpers, places (buildings, categories), items, search, claims, chat, account, settings, offline, demo data
-    screens/               # one file per screen
-    widgets/ui/            # signature widgets
-    widgets/form/          # Field, FormError, ConsentCheck
-    widgets/common/        # AppScaffold, Wordmark, PressScale, PrimaryButton, AuthScope, ...
-  test/                    # unit and widget tests
-  tool/                    # run by hand: app_icon_test.dart draws the app icon; screens_test.dart renders every screen to build/screens/
+store/                     # release steps, store listing, privacy policy, Data safety answers, pilot data plan
+android/
+  env.example.properties   # Supabase keys template (copy to env.properties, gitignored)
+  app/src/main/
+    assets/data/           # categories.json, batstateu-alangilan.geojson (synced by scripts/gen-seed.mjs)
+    assets/models/         # all-MiniLM-L6-v2-qint8.onnx, vocab.txt
+    res/font/              # archivo.ttf (variable), ibm_plex_mono_medium.ttf
+    java/io/github/heliokii/campustrackr/
+      MainActivity.kt      # edge-to-edge, Places init, AppContainer
+      CampusTrackrApp.kt   # persistent TabsShell, NavHost overlays, theme, snacks
+      AppContainer.kt      # manual DI container
+      navigation/          # Routes.kt (@Serializable routes + safeNext)
+      theme/               # Tokens.kt (AppColors, AppType, radii, motion)
+      data/                # Supabase client, auth, format, places, items, search, claims, chat, account, settings, offline, campus map, semantic, desk, demo items
+      ui/signature/        # signature composables (Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, ...)
+      ui/form/             # Field, FormError, InlineError, ConsentCheck, PickerField, SearchField, PhotoField
+      ui/common/           # AppScaffold, BottomBar, Wordmark, PressScale, PrimaryButton, ChoiceSheet, ...
+      ui/screens/          # 15 Jetpack Compose screens
+  app/src/test/            # JUnit + Robolectric unit and Compose UI tests
 ```
 
-- One widget per file; colors only through `AppColors.of(context)`; text styles from `AppType`.
-- Pure logic (matching, mapping, parsing, validation) gets a test in `mobile/test/`.
+- Colors only through `LocalAppColors.current`; text styles from `AppType`.
+- Pure logic (matching, mapping, parsing, validation) gets a unit test in `android/app/src/test/`.
 - Commit style: conventional commits (`feat(report): add floor picker`).
 
 ## 10. Working agreement for Claude
@@ -197,7 +196,7 @@ mobile/
 
 - [ ] Names for the 12 unnamed Alangilan buildings (with the campus)
 - [x] Repository URL (https://github.com/heliokii/CampusTrackr)
-- [ ] Supabase: run `0001_core.sql`, `0002_seed.sql` and `0003_storage.sql` in the project's SQL editor; keys go in `mobile/env.json`
+- [x] Supabase: run `0001_core.sql` through `0009_grants.sql` in the project's SQL editor; keys go in `android/env.properties`
 - [ ] Supabase email templates "Confirm signup" and "Reset password" must show the code (`{{ .Token }}`), and the email OTP length must stay 6 (the app's code field takes 6 digits)
 - [x] Application ID for the app stores: `io.github.heliokii.campustrackr` (A11)
 - [ ] Owners of the Google Play Console and Apple Developer accounts (A11); the upload keystore and `key.properties` (`store/README.md`), kept where two team members can reach them

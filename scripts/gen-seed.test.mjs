@@ -24,7 +24,7 @@ test('committed 0002_seed.sql is up to date', () => {
 
 test("the app's copy of the campus GeoJSON is up to date", () => {
   const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
-  assert.equal(read('../mobile/assets/data/batstateu-alangilan.geojson'), read('../campus-map/batstateu-alangilan.geojson'), 'run node scripts/gen-seed.mjs')
+  assert.equal(read('../android/app/src/main/assets/data/batstateu-alangilan.geojson'), read('../campus-map/batstateu-alangilan.geojson'), 'run node scripts/gen-seed.mjs')
 })
 
 test('a bad building id is rejected', () => {

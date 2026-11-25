@@ -1,8 +1,0 @@
-all-MiniLM-L6-v2 (int8, for ARM64 CPUs) and its vocabulary
-
-Source: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-Files:  onnx/model_qint8_arm64.onnx (renamed all-MiniLM-L6-v2-qint8.onnx), vocab.txt
-Licence: Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0
-
-Used on the phone for search by meaning (A8). The app runs it with mean pooling and L2 normalization, as the
-model's sentence-transformers configuration does, and tokenizes with lib/data/wordpiece.dart.

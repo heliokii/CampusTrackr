@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- DESIGN.md page-dark token: no white flash when the phone is in dark mode -->
-    <color name="page">#0F1B2D</color>
-</resources>

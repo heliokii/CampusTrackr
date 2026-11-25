@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <!-- DESIGN.md page token, so launch and window backgrounds match the first frame -->
-    <color name="page">#FFFFFF</color>
-    <!-- the app icon's background layer: DESIGN.md ink (the tag is drawn by tool/app_icon_test.dart) -->
-    <color name="ic_launcher_background">#0F1B2D</color>
-</resources>

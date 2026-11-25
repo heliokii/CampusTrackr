@@ -1,4 +1,4 @@
-# The app's own ignores (build output, env.json with the Supabase keys) are in mobile/.gitignore
+# The Android app's own ignores (build output, env.properties, key.properties) are in android/.gitignore
 
 # Secrets
 .env
