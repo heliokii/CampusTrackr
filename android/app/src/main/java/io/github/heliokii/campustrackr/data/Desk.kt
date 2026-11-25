@@ -77,8 +77,8 @@ data class DeskItem(
             return DeskItem(
                 item = item,
                 shelf = r.shelf,
-                loggedAt = Instant.parse(r.loggedAt),
-                releasedAt = r.releasedAt?.let(Instant::parse),
+                loggedAt = Format.parseInstant(r.loggedAt),
+                releasedAt = r.releasedAt?.let(Format::parseInstant),
                 releasedByMe = r.releasedBy == me,
                 claims = claims,
             )

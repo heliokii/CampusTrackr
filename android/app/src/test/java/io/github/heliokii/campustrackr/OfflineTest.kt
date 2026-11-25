@@ -9,7 +9,6 @@ import io.github.heliokii.campustrackr.data.ReportRepository
 import io.github.heliokii.campustrackr.data.SavedCatalog
 import io.github.heliokii.campustrackr.data.SqliteOfflineStore
 import io.github.heliokii.campustrackr.data.isOfflineError
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -129,7 +128,36 @@ class OfflineTest {
             connectivity = connectivity,
         )
         assertEquals(listOf("cached-a", "cached-b"), fromTimeout.map { it.id })
-        assertTrue(isOfflineError(TimeoutCancellationException::class.java.let { IOException("timeout") }))
+
+        var parseFailed = false
+        try {
+            repo.loadOpenItems(
+                fetch = {
+                    listOf(
+                        ItemRow(
+                            id = "bad-date",
+                            reportType = "found",
+                            itemName = "Bad date",
+                            categoryId = "bottles",
+                            description = "",
+                            buildingId = "cics",
+                            floor = 1,
+                            happenedAt = "not-a-timestamp",
+                            status = "active",
+                            createdAt = "not-a-timestamp",
+                        )
+                    )
+                },
+                store = store,
+                connectivity = connectivity,
+            )
+        } catch (_: java.time.format.DateTimeParseException) {
+            parseFailed = true
+        }
+        assertTrue(parseFailed)
+        assertFalse(isOfflineError(java.time.format.DateTimeParseException("bad", "x", 0)))
+        assertFalse(isOfflineError(IllegalStateException("bug")))
+        assertTrue(isOfflineError(RuntimeException("wrapped", IOException("socket closed"))))
 
         store.catalog = null
         var threw = false

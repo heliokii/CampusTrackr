@@ -1,5 +1,6 @@
 package io.github.heliokii.campustrackr.data
 
+import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -9,12 +10,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import java.io.IOException
 import java.time.Instant
 
 enum class ItemStatus { ACTIVE, PENDING_CLAIM, RESOLVED, ARCHIVED }
@@ -69,8 +72,8 @@ data class Item(
                 description = r.description ?: "",
                 buildingId = r.buildingId,
                 floor = r.floor,
-                happenedAt = Instant.parse(r.happenedAt),
-                createdAt = Instant.parse(r.createdAt),
+                happenedAt = Format.parseInstant(r.happenedAt),
+                createdAt = Format.parseInstant(r.createdAt),
                 status = when (r.status) {
                     "pending_claim" -> ItemStatus.PENDING_CLAIM
                     "resolved" -> ItemStatus.RESOLVED
@@ -86,7 +89,18 @@ data class Item(
 const val ITEM_COLUMNS =
     "id, report_type, item_name, category_id, description, building_id, floor, happened_at, status, created_at, item_photos(path, position)"
 
-fun isOfflineError(e: Throwable): Boolean = e !is PostgrestRestException
+fun isOfflineError(e: Throwable): Boolean {
+    var cur: Throwable? = e
+    var hops = 0
+    while (cur != null && hops < 16) {
+        if (cur is IOException || cur is TimeoutCancellationException || cur is HttpRequestException) {
+            return true
+        }
+        cur = cur.cause
+        hops++
+    }
+    return false
+}
 
 class ItemsRepository(
     private val storeProvider: () -> OfflineStore,
@@ -142,13 +156,14 @@ class ItemsRepository(
     ): List<Item> {
         return try {
             val rows = withTimeout(10_000L) { fetch() }
+            val items = rows.map { Item.fromRow(it) }
             val at = Instant.now()
             onLoadedAt(at)
             connectivity.setOffline(false)
             scope.launch {
                 runCatching { store.saveCatalog(json.encodeToString(rows), at) }
             }
-            rows.map { Item.fromRow(it) }
+            items
         } catch (e: Throwable) {
             if (!isOfflineError(e)) throw e
             val saved = runCatching { store.loadCatalog() }.getOrNull() ?: throw e

@@ -1,6 +1,7 @@
 package io.github.heliokii.campustrackr.data
 
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 import kotlin.math.abs
@@ -34,6 +35,9 @@ object Format {
         }
         return "$n$suffix"
     }
+
+    /** Parses Postgres ISO-8601 timestamps with either `Z` or `+00:00` offsets (safe on API 26–33). */
+    fun parseInstant(raw: String): Instant = OffsetDateTime.parse(raw).toInstant()
 
     /** Manila has no daylight saving time, so UTC+8 all year. */
     fun toManila(t: Instant): ZonedDateTime = t.atZone(manilaOffset)

@@ -43,6 +43,13 @@ class SearchAndFormatTest {
 
         val utc = Instant.parse("2026-11-20T07:42:00Z") // 3:42 PM UTC+8
         assertEquals("Nov 20, 3:42 PM", Format.formatWhen(utc))
+        assertEquals(utc, Format.parseInstant("2026-11-20T07:42:00Z"))
+        assertEquals(utc, Format.parseInstant("2026-11-20T07:42:00+00:00"))
+        assertEquals(utc, Format.parseInstant("2026-11-20T15:42:00+08:00"))
+        assertEquals(
+            Instant.parse("2026-11-25T15:56:47.085Z"),
+            Format.parseInstant("2026-11-25T15:56:47.085+00:00"),
+        )
         assertEquals("CICS · 3F", Format.placeShort(Places.buildingById("cics"), 3))
         assertEquals("CICS Building, 3rd floor", Format.placeLong(Places.buildingById("cics"), 3))
     }

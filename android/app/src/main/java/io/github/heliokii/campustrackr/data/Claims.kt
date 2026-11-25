@@ -54,8 +54,8 @@ data class Claim(
                 else -> ClaimStatus.PENDING
             },
             rejectReason = r.rejectReason,
-            createdAt = Instant.parse(r.createdAt),
-            decidedAt = r.decidedAt?.let(Instant::parse),
+            createdAt = Format.parseInstant(r.createdAt),
+            decidedAt = r.decidedAt?.let(Format::parseInstant),
             item = r.items?.let { if (photoUrl == null) Item.fromRow(it) else Item.fromRow(it, photoUrl) },
         )
     }

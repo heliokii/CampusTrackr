@@ -48,7 +48,7 @@ data class ChatMessage(
             id = r.id,
             body = r.body,
             mine = r.senderId == me,
-            createdAt = Instant.parse(r.createdAt),
+            createdAt = Format.parseInstant(r.createdAt),
         )
     }
 }
@@ -68,7 +68,7 @@ data class Conversation(
         fun fromRow(r: ConversationRow, me: String): Conversation = Conversation(
             claimId = r.claimId,
             finder = r.finderId == me,
-            createdAt = Instant.parse(r.createdAt),
+            createdAt = Format.parseInstant(r.createdAt),
             item = r.items?.let { Item.fromRow(it) },
             messages = r.messages.map { ChatMessage.fromRow(it, me) }.sortedByDescending { it.createdAt },
         )

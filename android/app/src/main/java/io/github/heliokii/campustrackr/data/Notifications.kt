@@ -58,7 +58,7 @@ data class AppNotification(
             itemId = r.itemId,
             itemName = r.items?.itemName,
             read = r.readAt != null,
-            createdAt = Instant.parse(r.createdAt),
+            createdAt = Format.parseInstant(r.createdAt),
         )
 
         fun notificationText(n: AppNotification): String {
