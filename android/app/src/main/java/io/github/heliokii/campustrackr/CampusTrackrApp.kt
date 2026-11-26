@@ -401,7 +401,7 @@ fun CampusTrackrApp(
                                 container = container,
                                 active = currentTab == 1,
                                 header = {
-                                    AppHeader(onHome = ::goHome, underBar = true) {
+                                    AppHeader(onHome = ::openHome, underBar = true) {
                                         if (signedIn) {
                                             NotificationBell(
                                                 controller = container.notifications,

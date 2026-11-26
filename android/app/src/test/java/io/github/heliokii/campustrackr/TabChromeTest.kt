@@ -88,6 +88,10 @@ class TabChromeTest {
 
         shown("Account").performClick()
         ui.onNodeWithText("System follows your phone. The choice stays on this phone.").assertExists()
+
+        app.back()
+        shown("CampusTrackr home").performClick()
+        ui.onNodeWithText("I lost something").assertExists()
     }
 
     @Test
