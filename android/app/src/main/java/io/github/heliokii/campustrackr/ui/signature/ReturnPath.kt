@@ -29,12 +29,12 @@ import io.github.heliokii.campustrackr.theme.LocalAppColors
 
 val RETURN_STEPS = listOf("Reported", "Claimed", "Approved", "Returned")
 
-/** The four steps, plus who still has to confirm ("you", "owner", "finder") while only one side of a return has. */
+/** Always four steps; while only one side of a return has confirmed, step 3 names who still has to ("you", "owner", "finder"). */
 fun returnSteps(waitingOn: String? = null): List<String> =
     if (waitingOn == null) {
         RETURN_STEPS
     } else {
-        RETURN_STEPS.dropLast(1) + "${waitingOn.replaceFirstChar { it.uppercase() }} to confirm" + RETURN_STEPS.last()
+        RETURN_STEPS.toMutableList().apply { set(2, "${waitingOn.replaceFirstChar { it.uppercase() }} to confirm") }
     }
 
 private enum class StepState { DONE, CURRENT, TODO }

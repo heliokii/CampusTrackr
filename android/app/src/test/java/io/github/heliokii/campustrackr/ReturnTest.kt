@@ -131,7 +131,7 @@ class ReturnTest {
 
         val waiting = "Waiting for the ${other.lowercase()} to confirm"
         rule.onNodeWithText(waiting).assertExists()
-        rule.onNodeWithContentDescription("Step 04 / 05 · $other to confirm").assertExists()
+        rule.onNodeWithContentDescription("Step 03 / 04 · $other to confirm").assertExists()
         rule.onAllNodesWithText("Mark as returned").assertCountEquals(0)
         assertEquals(listOf("Confirmed. $waiting."), toasts)
 
@@ -151,7 +151,7 @@ class ReturnTest {
     @Test
     fun secondConfirmationClosesTheReport() {
         openThread(chat(finder = false, finderConfirmed = true))
-        rule.onNodeWithContentDescription("Step 04 / 05 · You to confirm").assertExists()
+        rule.onNodeWithContentDescription("Step 03 / 04 · You to confirm").assertExists()
         rule.onNodeWithText("The finder marked this returned · Nov 26, 2:14 PM").assertExists()
 
         confirmThroughSheet()
@@ -175,7 +175,8 @@ class ReturnTest {
 
     @Test
     fun returnPathNamesWhoStillHasToConfirm() {
-        rule.setContent { CampusTrackrTheme { ReturnPath(step = 4, waitingOn = "owner") } }
+        rule.setContent { CampusTrackrTheme { ReturnPath(step = 3, waitingOn = "owner") } }
+        rule.onNodeWithContentDescription("Approved, current step").assertDoesNotExist()
         rule.onNodeWithContentDescription("Owner to confirm, current step").assertExists()
         rule.onNodeWithContentDescription("Returned, not yet").assertExists()
     }
@@ -183,7 +184,7 @@ class ReturnTest {
     @Test
     fun theWaitingStepSitsBetweenApprovedAndReturned() {
         val item = chat(finder = true).item!!
-        assertEquals(4, ItemsRepository.returnStep(ItemStatus.PENDING_CLAIM, ClaimStatus.APPROVED, waitingOn = "owner"))
+        assertEquals(3, ItemsRepository.returnStep(ItemStatus.PENDING_CLAIM, ClaimStatus.APPROVED, waitingOn = "owner"))
         assertEquals(
             "Waiting for the owner to confirm",
             ItemsRepository.statusText(item, ClaimStatus.APPROVED, waitingOn = "owner"),
@@ -217,7 +218,7 @@ class ReturnTest {
         assertEquals("Waiting for you to confirm", text(viewerIsFinder = true, finderConfirmed = false))
         assertEquals("Waiting for you to confirm", text(viewerIsFinder = false, finderConfirmed = true))
         assertEquals("Waiting for the finder to confirm", text(viewerIsFinder = false, finderConfirmed = false))
-        assertEquals("You to confirm", returnSteps("you")[3])
+        assertEquals("You to confirm", returnSteps("you")[2])
     }
 
     @Test

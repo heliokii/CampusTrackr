@@ -65,7 +65,7 @@ class ReturnLiveTest {
         val shown = line.getBoundsInRoot()
         val full = line.getUnclippedBoundsInRoot()
         assertEquals((full.bottom - full.top).value, (shown.bottom - shown.top).value, 1f)
-        app.ui.onNodeWithContentDescription("Step 04 / 05 · You to confirm").assertExists()
+        app.ui.onNodeWithContentDescription("Step 03 / 04 · You to confirm").assertExists()
 
         serverSays(chat)
         app.ui.onNodeWithText(theirs).assertDoesNotExist()

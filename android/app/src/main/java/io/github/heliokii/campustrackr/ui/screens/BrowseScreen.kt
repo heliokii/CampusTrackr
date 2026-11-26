@@ -287,13 +287,26 @@ fun BrowseScreen(
                     item(key = "empty") {
                         Box(modifier = Modifier.padding(horizontal = Gutter)) {
                             val hasFilters = filtered || floor != null
+                            // Only Lost or Found picked: the list itself is empty, nothing was searched.
+                            val narrowed = category != null || buildingId != null || floor != null
+                            val report = if (lostFilter == true) {
+                                "report it found so the owner can find it."
+                            } else {
+                                "report it lost so the finder can find you."
+                            }
                             Note(
                                 dashed = true,
-                                title = if (hasFilters) "Nothing matches yet." else "No open reports yet.",
+                                title = when {
+                                    !hasFilters -> "No open reports yet."
+                                    query.isNotBlank() || narrowed -> "Nothing matches yet."
+                                    lostFilter == true -> "No lost reports yet."
+                                    else -> "No found reports yet."
+                                },
                                 body = when {
                                     !hasFilters -> "New reports come in all day."
-                                    lostFilter == true -> "Try other words, or report it found so the owner can find it."
-                                    else -> "Try other words, or report it lost so the finder can find you."
+                                    query.isNotBlank() -> "Try other words, or $report"
+                                    narrowed -> "Try other filters, or $report"
+                                    else -> "Check back later, or $report"
                                 },
                                 action = {
                                     PrimaryButton(

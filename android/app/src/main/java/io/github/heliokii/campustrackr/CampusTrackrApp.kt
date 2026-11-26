@@ -299,9 +299,13 @@ fun CampusTrackrApp(
             container.scope.launch { container.settings.markHomeSeen() }
         }
 
-        // Over an item or Home the form opens on top of it, so Back returns there.
+        // A shortcut with a type, or one tapped over a screen, opens on top of it, so Back returns there.
         fun showReport(report: AppRoute.Report) {
-            if (nav.currentDestination?.hasRoute<AppRoute.Tabs>() == true) showTab(2) else nav.navigate(report)
+            if (report.type == null && nav.currentDestination?.hasRoute<AppRoute.Tabs>() == true) {
+                showTab(2)
+            } else {
+                nav.navigate(report)
+            }
         }
 
         fun openReport(lost: Boolean? = null, name: String = "", building: String? = null, floor: Int? = null) {
@@ -348,8 +352,10 @@ fun CampusTrackrApp(
                 val next = backEntry?.toRoute<AppRoute.Auth>()?.next
                 val target = routeFromPath(AuthValidation.safeNext(next))
                 val tabIdx = tabIndexOf(target)
-                val overScreen = nav.previousBackStackEntry?.destination?.hasRoute<AppRoute.Tabs>() == false
-                if (target is AppRoute.Report && overScreen) {
+                val under = nav.previousBackStackEntry?.destination
+                if (target is AppRoute.Report && under != null &&
+                    (target.type != null || !under.hasRoute<AppRoute.Tabs>())
+                ) {
                     reportVm.start(target)
                     nav.navigate(target) { popUpTo<AppRoute.Auth> { inclusive = true } }
                 } else if (tabIdx >= 0) {
@@ -751,7 +757,10 @@ fun CampusTrackrApp(
                                         popUpTo<AppRoute.Report> { inclusive = true }
                                     }
                                 },
-                                onLeave = { nav.popBackStack() },
+                                onLeave = {
+                                    reportVm.abandon()
+                                    nav.popBackStack()
+                                },
                                 // A shortcut with a type opens on step 2, so that is where it was entered.
                                 entryStep = if (entry.toRoute<AppRoute.Report>().type != null) 2 else 1,
                             )

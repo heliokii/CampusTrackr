@@ -55,6 +55,18 @@ class HomeTest {
     }
 
     @Test
+    fun anEmptyUnsearchedListDoesNotAskForOtherWords() {
+        app.items = app.items.filter { it.lost }
+        app.launch(start = AppRoute.Home, guest = true)
+
+        tap("I lost something")
+
+        ui.onNodeWithText("No found reports yet.").performScrollTo().assertIsDisplayed()
+        ui.onNodeWithText("Check back later, or report it lost so the finder can find you.").assertExists()
+        ui.onNodeWithText("Try other words", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun iFoundSomethingOpensStep2() {
         app.launch(start = AppRoute.Home)
 

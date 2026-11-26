@@ -39,6 +39,18 @@ class AccountAndSettingsTest {
     }
 
     @Test
+    fun aLostReportClosedWithAReturnIsNotASecondReturn() {
+        val found = DemoItems.items.first { !it.lost }.copy(status = ItemStatus.RESOLVED)
+        val lost = DemoItems.items.first { it.lost }.copy(status = ItemStatus.RESOLVED)
+        val owner = Dashboard(
+            received = emptyList(),
+            mine = listOf(Claim("c-1", found.id, "proof", status = ClaimStatus.APPROVED, createdAt = Instant.now(), item = found)),
+            reports = listOf(lost),
+        )
+        assertEquals(1, AccountRepository.returnedCount(owner))
+    }
+
+    @Test
     fun settingsStorePersistsThemeAndSeenHome() = runTest {
         val context = RuntimeEnvironment.getApplication()
         val store = SettingsStore(context)

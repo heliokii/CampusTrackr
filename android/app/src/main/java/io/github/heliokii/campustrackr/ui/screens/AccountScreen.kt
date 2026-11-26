@@ -55,6 +55,7 @@ import io.github.heliokii.campustrackr.AppContainer
 import io.github.heliokii.campustrackr.data.Account
 import io.github.heliokii.campustrackr.data.AccountRepository
 import io.github.heliokii.campustrackr.data.Photos
+import io.github.heliokii.campustrackr.data.isOfflineError
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
@@ -377,14 +378,14 @@ private fun StatsRow(account: Account) {
     val c = LocalAppColors.current
 
     @Composable
-    fun StatCard(n: Int, label: String, modifier: Modifier = Modifier) {
+    fun StatCard(n: Int, label: String, one: String, modifier: Modifier = Modifier) {
         Column(
             modifier = modifier
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(AppRadius.lg))
                 .background(c.tint)
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "$n ${label.lowercase()}"
+                    contentDescription = "$n ${if (n == 1) one else label.lowercase()}"
                 }
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -404,9 +405,9 @@ private fun StatsRow(account: Account) {
             .height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        StatCard(account.reports, "Reports filed", Modifier.weight(1f))
-        StatCard(account.returned, "Items returned", Modifier.weight(1f))
-        StatCard(account.claims, "Claims made", Modifier.weight(1f))
+        StatCard(account.reports, "Reports filed", "report filed", Modifier.weight(1f))
+        StatCard(account.returned, "Items returned", "item returned", Modifier.weight(1f))
+        StatCard(account.claims, "Claims made", "claim made", Modifier.weight(1f))
     }
 }
 
@@ -432,10 +433,11 @@ private fun DeleteAccountSheet(
             } catch (e: Throwable) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 busy = false
-                error = if (AccountRepository.deskAccountRefused(e)) {
-                    "Desk accounts are removed by the campus security office. Ask them to close this one."
-                } else {
-                    "Couldn't delete the account. Check your connection and try again."
+                error = when {
+                    AccountRepository.deskAccountRefused(e) ->
+                        "Desk accounts are removed by the campus security office. Ask them to close this one."
+                    isOfflineError(e) -> "Couldn't delete the account. Check your connection and try again."
+                    else -> "Couldn't delete the account. Try again later."
                 }
             }
         }
