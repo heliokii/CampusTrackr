@@ -18,7 +18,7 @@ What to enter in Google Play's **Data safety** form and Apple's **App Privacy** 
 | Personal info | User IDs | Yes | Required for an account | App functionality, Account management | |
 | Photos and videos | Photos | Yes | Optional | App functionality | Report, proof and profile photos; location data removed on the phone |
 | Messages | Other in-app messages | Yes | Optional | App functionality | Handover chat after an approved claim |
-| App activity | Other user-generated content | Yes | Optional | App functionality | Reports (item, description, building, floor, time), claims (proof) and return confirmations (time, and which lost reports to close with it) |
+| App activity | Other user-generated content | Yes | Optional | App functionality | Reports (item, description, building, floor, time), claims (proof) and return confirmations (time, and which lost reports to close with it) and hidden chats (time) |
 
 **Not collected:** location (approximate or precise; the building and floor are typed by the user about an item and fall under user-generated content), financial info, health, contacts, calendar, audio, files, web history, app interactions, crash logs, diagnostics, device IDs, advertising IDs.
 

@@ -703,6 +703,125 @@ do $$ begin
   assert (select status from public.items where id = 'a1a1a1a1-0000-0000-0000-000000000009') = 'active', 'nor Gil Hana''s';
 end $$;
 
+-- 0013: "Confirm it too" does not outlive an undo or the completed return, and nothing else is removed
+set role authenticated;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+insert into public.items (id, report_type, item_name, category_id, building_id, floor) values
+  ('f1f1f1f1-0000-0000-0000-000000000006', 'found', 'Sample item: scarf', 'accessories', 'cics', 1),
+  ('f1f1f1f1-0000-0000-0000-000000000007', 'found', 'Sample item: ruler', 'accessories', 'cics', 1);
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+insert into public.claims (id, item_id, proof) values
+  ('c1c1c1c1-0000-0000-0000-000000000006', 'f1f1f1f1-0000-0000-0000-000000000006', 'A stitched letter G'),
+  ('c1c1c1c1-0000-0000-0000-000000000007', 'f1f1f1f1-0000-0000-0000-000000000007', 'A scratch at 12 cm');
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+update public.claims set status = 'approved'
+where id in ('c1c1c1c1-0000-0000-0000-000000000006', 'c1c1c1c1-0000-0000-0000-000000000007');
+do $$ begin
+  perform public.confirm_return('c1c1c1c1-0000-0000-0000-000000000006');
+  perform public.confirm_return('c1c1c1c1-0000-0000-0000-000000000007');
+end $$;
+-- Gil, who has not confirmed, "undoes": the finder's confirmation and its notification stay
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+select public.withdraw_return('c1c1c1c1-0000-0000-0000-000000000007');
+reset role;
+do $$ begin
+  assert (select count(*) from public.notifications where kind = 'return_confirmed'
+          and claim_id in ('c1c1c1c1-0000-0000-0000-000000000006', 'c1c1c1c1-0000-0000-0000-000000000007')) = 2,
+    'only the sender takes their notification back';
+end $$;
+create temp table kept as select id from public.notifications
+  where not (claim_id is not distinct from 'c1c1c1c1-0000-0000-0000-000000000006' and kind = 'return_confirmed');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+select public.withdraw_return('c1c1c1c1-0000-0000-0000-000000000006');
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.notifications
+                     where claim_id = 'c1c1c1c1-0000-0000-0000-000000000006' and kind = 'return_confirmed'),
+    'undo removes the notification';
+  assert (select count(*) from public.notifications) = (select count(*) from kept)
+     and (select count(*) from public.notifications n join kept using (id)) = (select count(*) from kept),
+    'undo touches nothing else';
+end $$;
+
+set role authenticated;
+do $$ begin
+  assert not public.confirm_return('c1c1c1c1-0000-0000-0000-000000000006'), 'one side is not enough';
+end $$;
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+do $$ begin
+  assert public.confirm_return('c1c1c1c1-0000-0000-0000-000000000006'), 'both sides close it';
+end $$;
+reset role;
+do $$ begin
+  assert not exists (select 1 from public.notifications
+                     where claim_id = 'c1c1c1c1-0000-0000-0000-000000000006' and kind = 'return_confirmed'),
+    'completion removes the notification';
+  assert (select count(*) from public.notifications n join kept using (id)) = (select count(*) from kept),
+    'completion keeps everyone else''s';
+  assert (select count(*) from public.notifications
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000006' and kind = 'returned') = 2, 'both hear it is returned';
+end $$;
+drop table kept;
+
+-- 0014: hiding a chat is per side: Fay (finder) and Gil (owner) set only their own time; Hana is a third student
+set role authenticated;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+select public.hide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+do $$ begin
+  assert (select finder_hidden_at is not null and owner_hidden_at is null from public.conversations
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001'), 'only the finder''s side is hidden';
+end $$;
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+select public.hide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+do $$ begin
+  assert (select finder_hidden_at is not null and owner_hidden_at is not null from public.conversations
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001'), 'the owner sets their own side';
+end $$;
+select public.unhide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+do $$ begin
+  assert (select finder_hidden_at is not null and owner_hidden_at is null from public.conversations
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001'), 'the owner''s undo leaves the finder''s side alone';
+  begin
+    update public.conversations set owner_hidden_at = now();
+    raise exception 'a hide column was written directly';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.set_chat_hidden('c1c1c1c1-0000-0000-0000-000000000001', now());
+    raise exception 'the helper was called directly';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub', '88888888-8888-8888-8888-888888888888', false);
+do $$ begin
+  begin
+    perform public.hide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+    raise exception 'a third student hid the chat';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.unhide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+    raise exception 'a third student unhid the chat';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+set role anon;
+do $$ begin
+  perform public.hide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+  raise exception 'a visitor hid a chat';
+exception when insufficient_privilege then null;
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+select public.unhide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+reset role;
+do $$ begin
+  assert (select finder_hidden_at is null and owner_hidden_at is null from public.conversations
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001'), 'the finder''s undo clears their own time';
+end $$;
+
 reset role;
 \echo 'RLS checks passed'
 

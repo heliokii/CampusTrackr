@@ -43,6 +43,10 @@ data class Claim(
     val item: Item? = null,
     val handover: Handover? = null,
 ) {
+    /** Who still has to confirm the return of a report in [itemStatus], as this claim's two people see it. */
+    fun waitingOn(itemStatus: ItemStatus, viewerIsFinder: Boolean): String? =
+        handover?.let { ItemsRepository.waitingOn(itemStatus, it.finderConfirmed, it.ownerConfirmed, viewerIsFinder) }
+
     companion object {
         fun fromRow(r: ClaimRow, photoUrl: ((String) -> String)? = null): Claim = Claim(
             id = r.id,

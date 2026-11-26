@@ -32,7 +32,7 @@ class AnnouncementsTest {
     private val item = DemoItems.items.first()
 
     private fun notice(id: String, kind: NotificationKind) =
-        AppNotification(id, kind, item.id, Instant.now(), item.name)
+        AppNotification(id, kind, item.id, Instant.now(), item.name, other = "finder")
 
     private val polite = SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
 
@@ -55,7 +55,7 @@ class AnnouncementsTest {
         announced("Your claim on ${item.name} was approved.").assertCountEquals(1)
 
         push(notice("sample-2", NotificationKind.RETURN_CONFIRMED))
-        announced("The other side confirmed the return of ${item.name}. Confirm it too.").assertCountEquals(1)
+        announced("The finder confirmed the return of ${item.name}. Confirm it too.").assertCountEquals(1)
 
         push(notice("sample-3", NotificationKind.RETURNED))
         announced("Both sides confirmed the return of ${item.name}.").assertCountEquals(1)
@@ -73,7 +73,7 @@ class AnnouncementsTest {
     @Test
     fun theSameNewsTwiceIsSpokenTwice() {
         app.launch()
-        val text = "The other side confirmed the return of ${item.name}. Confirm it too."
+        val text = "The finder confirmed the return of ${item.name}. Confirm it too."
 
         push(notice("sample-1", NotificationKind.RETURN_CONFIRMED))
         val first = spoken(text)

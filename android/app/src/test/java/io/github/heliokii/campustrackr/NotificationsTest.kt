@@ -125,9 +125,9 @@ class NotificationsTest {
         try {
             val guest = launch(Dispatchers.Default) { remote.changes(null).collect { } }
             val student = launch(Dispatchers.Default) { remote.changes("sample-student").collect { } }
-            server.awaitJoins(client.realtime, 2)
+            server.awaitJoins(client.realtime, 3)
             delay(200) // any further channel has joined by now
-            assertEquals(setOf("claims", "conversations"), server.tables.toSet())
+            assertEquals(setOf("claims", "conversations", "messages"), server.tables.toSet())
             guest.cancel()
             student.cancel()
         } finally {

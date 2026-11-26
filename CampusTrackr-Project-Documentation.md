@@ -471,7 +471,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - **Thread header:** item name, compact Return Path, **Mark as returned** (both sides; the report closes when both have confirmed).
 - **Handover helpers** *(proposed)*: suggested meeting points as chips (Library guard desk, CICS lobby, Student Service Center).
 - **Bubbles:** own in ink, other in tint; timestamps in muted mono. New messages are announced through a polite `role="log"` region.
-- **In the app *(proposed)*:** the Chat tab lists one chat per approved claim (item, Approved or Returned, the last message); the thread at `/chat/:id` covers the bottom bar, and its id is the claim's. The two people are "the finder" and "the owner" to each other, never names. The thread header shows `STEP 03 / 04 · APPROVED` instead of the full Return Path, with **View report**, and **Mark as returned** for both (a confirm sheet). After the first confirmation the stamp reads `STEP 04 / 05 · OWNER TO CONFIRM` (or `FINDER`), and the person who confirmed sees "Waiting for the owner to confirm" (or "the finder") with **Undo**. The second one closes the report: "Returned. This report is now closed." A meeting-point chip writes "Can we meet at the CICS lobby?" into the message without sending it. Claim rows on the Activity tab and the item screen offer **Open chat** once a claim is approved, with the same **Mark as returned** and **Undo** as the thread. The owner's confirm sheet lists their own open lost reports, all unticked; ticked ones close when both have confirmed. The chat stays open after the return; there are no read receipts or message notifications yet.
+- **In the app *(proposed)*:** the Chat tab lists one chat per approved claim (item, Approved or Returned, the last message); the thread at `/chat/:id` covers the bottom bar, and its id is the claim's. The two people are "the finder" and "the owner" to each other, never names. The thread header shows `STEP 03 / 04 · APPROVED` instead of the full Return Path, with **View report**, and **Mark as returned** for both (a confirm sheet). After the first confirmation the stamp reads `STEP 04 / 05 · OWNER TO CONFIRM` (or `FINDER`; `YOU TO CONFIRM` for the person still to confirm), and the person who confirmed sees "Waiting for the owner to confirm" (or "the finder") with an **Undo** button under it. Each side that has confirmed also has a line among the messages, at its time: "You marked this returned · Nov 26, 2:14 PM" or "The owner marked this returned · …"; **Undo** removes the line, on both phones. The second one closes the report: "Returned. This report is now closed." A meeting-point chip writes "Can we meet at the CICS lobby?" into the message without sending it. Claim rows on the Activity tab and the item screen offer **Open chat** once a claim is approved, with the same **Mark as returned** and **Undo** as the thread. The owner's confirm sheet lists their own open lost reports, all unticked; ticked ones close when both have confirmed. The chat stays open after the return; there are no read receipts or message notifications yet. Swiping a chat row left or right hides that chat from this student's list only, with the toast "Chat hidden." and **Undo**; screen readers get a "Hide chat" action instead of the gesture. It comes back when a message newer than the hide time arrives. The other person's list, the messages and the handover record don't change.
 
 ### 4.8 Sign in and register · `/auth`
 
@@ -543,9 +543,9 @@ stateDiagram-v2
 | `3` Approved | Proof accepted, chat open | `claims.status = approved` |
 | `4` Returned | Both sides confirmed (orange) | `items.status = resolved` |
 
-While only one side has confirmed, step 3 stays current and its label changes from Approved to "Owner to confirm" or "Finder to confirm", whoever still has to (`conversations.finder_confirmed_at` / `owner_confirmed_at`, one of them set). The status row then reads "Waiting for the owner (or finder) to confirm". The count stays at 4 steps throughout.
+While only one side has confirmed, step 3 stays current and its label changes from Approved to "Owner to confirm" or "Finder to confirm", whoever still has to, or "You to confirm" for that person (`conversations.finder_confirmed_at` / `owner_confirmed_at`, one of them set). The status row then reads "Waiting for the owner (or finder) to confirm", or "Waiting for you to confirm": nobody is told to wait for their own role. The count stays at 4 steps throughout.
 
-The item screen's status row reads the same step, from the report's status and the claim this person can see: "Waiting for its owner" or "Still missing" (1), "Claim pending" (2), "Claim approved" (3), "Returned" (4). An archived report reads "Archived". Students who can't see the claim stay on step 2 until the item is returned.
+The item screen's status row reads the same step, from the report's status and the claim this person can see: "Waiting for its owner" or "Still missing" (1), "Claim pending" (2), "Claim approved" (3), "Returned" (4). An archived report reads "Archived". Students who can't see the claim stay on step 2 until the item is returned. Cards say the same words: the chips on My claims and Responses (a rejection stays "Not approved") and on My reports. Item cards show no chip while a report is open and unclaimed; Browse and Possible matches don't read claims, so they say "Claim pending" until the item is returned.
 
 ### 5.4 Report wizard
 
@@ -612,17 +612,21 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 | Account deleted | "Your account is deleted." |
 | Delete account failed | "Couldn't delete the account. Try again later." · with no connection: "Couldn't delete the account. Check your connection and try again." |
 | Account stats, screen reader | "1 report filed" · "2 reports filed" · "1 item returned" · "1 claim made" |
-| Return path, one side confirmed | "Step 03 / 04 · Owner to confirm" (or "Finder to confirm") |
+| Return path, one side confirmed | "Step 03 / 04 · Owner to confirm" (or "Finder to confirm"; "You to confirm" for the person who still has to) |
 | Claim privacy note | "The finder sees your proof. Your contact details stay hidden." |
 | Claim sent | "Claim sent. We'll tell you when the finder replies." |
 | Approved | "Claim approved. A private chat is open to plan the handover." |
 | Returned | "Returned. This report is now closed." |
 | Confirm sheet | "Do this once you have it back. The report closes when the finder confirms too." (the finder reads "once the owner has it back … when the owner confirms too") |
 | Confirm sheet, owner's lost reports | "Close your lost reports too" · "Ticked reports close when the return is complete." · "Couldn't load your lost reports. You can still mark this as returned." |
-| One side confirmed | "Confirmed. Waiting for the owner to confirm." (toast) · "Waiting for the owner to confirm" with **Undo** |
+| One side confirmed | "Confirmed. Waiting for the owner to confirm." (toast) · "Waiting for the owner to confirm" with **Undo** · "Waiting for you to confirm" (to the other side) |
+| Chat line, return | "You marked this returned · {time}" · "The owner marked this returned · {time}" (or "The finder") |
 | Undo failed | "Couldn't undo that. Check your connection and try again." |
 | Bell, empty | "Nothing yet. You'll hear here when someone claims your report, the finder replies to your claim, or a return is confirmed." |
-| Bell, return | "The other side confirmed the return of {item}. Confirm it too." · "Both sides confirmed the return of {item}." |
+| Bell, return | "The finder confirmed the return of {item}. Confirm it too." (or "The owner") · "Both sides confirmed the return of {item}." |
+| Chat hidden | "Chat hidden." (toast) with **Undo** · behind a swiped row: "Hide" · screen reader action: "Hide chat" |
+| Every chat hidden | "No chats in your list." · "A hidden chat comes back when a new message arrives." |
+| Hide failed | "Couldn't hide that chat. Check your connection and try again." |
 | Unfinished report | "Replace your unfinished report?" · "Replace starts a new one and clears what you typed. Keep goes back to it." · **Replace** · **Keep** |
 | Offline | "Offline. Searching items saved on this phone, last updated 9:42 AM." |
 | Field error | "Add a detail that isn't in the photo, like a mark or a sticker." |
@@ -913,6 +917,8 @@ erDiagram
         uuid owner_id FK
         timestamptz finder_confirmed_at "0010"
         timestamptz owner_confirmed_at "0010"
+        timestamptz finder_hidden_at "0014"
+        timestamptz owner_hidden_at "0014"
         timestamptz created_at
     }
 
@@ -952,9 +958,13 @@ erDiagram
 
 **Closing lost reports with a return (`0011_return_closes_lost.sql`):** `confirm_return(claim_id, lost_item_ids)` also takes an optional list of the caller's own active lost reports; anything else in it is ignored. They wait in `return_closes` (claim, item; no access for the API roles, so the other side never learns what was ticked) and are set `resolved` when the return resolves. `withdraw_return` drops the caller's ticks. A report the desk releases with `release_item()` closes no ticked lost reports.
 
+**No stale return notifications (`0013_return_notifications.sql`):** `withdraw_return` removes the `return_confirmed` notification that the caller's confirmation sent to the other side, and the `confirm_return` that resolves a report removes the claim's `return_confirmed` notification. No other notification is touched.
+
+**Hiding a chat (`0014_chat_hide.sql`):** `conversations` gains `finder_hidden_at` and `owner_hidden_at` (nullable; the API roles can't write them). Two security-definer functions, for the chat's two people only: `hide_chat(claim_id)` sets the caller's own time and `unhide_chat(claim_id)` clears it. The app leaves a chat off that person's list while no message is newer than their time. Nothing is deleted. The other person's list is unaffected, though the row policy lets them read both times *(the app never shows the other side's)*.
+
 **Deleting an account (`0008_deletion.sql`, A11):** the `delete-account` Edge Function checks the caller's session, refuses desk and admin accounts, removes the student's report photos, proof photos (theirs and those on claims to their reports) and profile photo, then deletes the auth user; profiles, reports, claims, notifications and chats go by cascade. A trigger reopens an item (`active`) when a pending or approved claim on it is deleted this way. The desk keeps its release time, with the releaser and the claim emptied.
 
-**Live updates (`0012_realtime.sql`):** `claims` and `conversations` are published to Realtime (row policies still apply). `items` is deliberately not: Realtime may not apply column grants, so a report row could carry `reporter_id`. Reports reach the app by asking instead. The app has one change signal: it fires after the student's own report, claim, decision, return or account deletion, and on Realtime changes to their notifications, claims and conversations. Browse, the item screen, Activity, Chats, the bell and the chat header reload when it fires and when they come back into view; Browse also asks every 30 seconds, which is how new and returned reports show up while it is open.
+**Live updates (`0012_realtime.sql`):** `claims` and `conversations` are published to Realtime (row policies still apply); `messages` has been since `0005`. `items` is deliberately not: Realtime may not apply column grants, so a report row could carry `reporter_id`. Reports reach the app by asking instead. The app has one change signal: it fires after the student's own report, claim, decision, return or account deletion, and on Realtime changes to their notifications, claims, conversations and messages. Browse, the item screen, Activity, Chats, the bell and the chat header reload when it fires and when they come back into view; Browse also asks every 30 seconds, which is how new and returned reports show up while it is open.
 
 **Security desk (`0007_desk.sql`):** `desk_items` (the item, its shelf or box, who logged it and when, who released it, when, and the approved claim it went to), readable only by staff (`is_staff()`: the `desk` and `admin` roles, set in the SQL editor). Staff may insert only the item and the shelf, as themselves, and only for found reports; nobody updates or deletes a row. `release_item(item)` (security definer) needs staff, an approved claim and an unreleased row, records the release and closes the report (`resolved`). Desk items are ordinary found reports filed from the desk account, so claims, notifications and the handover chat work as for any report.
 
@@ -1043,7 +1053,7 @@ CampusTrackr/
 │   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
 ├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
 ├── supabase/
-│   ├── migrations/               # 0001_core.sql to 0012_realtime.sql (never edit an applied one)
+│   ├── migrations/               # 0001_core.sql to 0014_chat_hide.sql (never edit an applied one)
 │   ├── functions/                # notify-email (claim emails), delete-account (A11)
 │   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
 ├── CLAUDE.md · DESIGN.md · README.md

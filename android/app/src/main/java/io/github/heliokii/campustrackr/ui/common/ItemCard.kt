@@ -25,9 +25,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.heliokii.campustrackr.data.Claim
 import io.github.heliokii.campustrackr.data.Format
 import io.github.heliokii.campustrackr.data.Item
 import io.github.heliokii.campustrackr.data.ItemStatus
+import io.github.heliokii.campustrackr.data.ItemsRepository
 import io.github.heliokii.campustrackr.data.MatchKind
 import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.theme.AppRadius
@@ -47,17 +49,24 @@ fun ItemCard(
     modifier: Modifier = Modifier,
     matched: List<String> = emptyList(),
     kind: MatchKind = MatchKind.NONE,
+    /** The approved claim on this student's own report (so they are its finder): the card says what the item screen says. */
+    claim: Claim? = null,
+    /** Off where the card around this one already says the status. */
+    showStatus: Boolean = true,
 ) {
     val c = LocalAppColors.current
     val b = Places.buildingById(item.buildingId)
     val whenStr = Format.relativeTime(item.createdAt)
-    val pending = item.status == ItemStatus.PENDING_CLAIM
+    // an open, unclaimed report needs no chip: its Lost or Found tag says it
+    val status = if (showStatus && item.status != ItemStatus.ACTIVE) {
+        ItemsRepository.statusText(item, claim?.status, claim?.waitingOn(item.status, viewerIsFinder = true))
+    } else null
     val place = if (b == null) "" else b.abbr.ifEmpty { b.name }
     val reason = matchReasonText(matched, kind, place)
     val spoken = listOfNotNull(
         "${if (item.lost) "Lost" else "Found"}: ${item.name}",
         "${Format.placeLong(b, item.floor)}, $whenStr",
-        if (pending) "Claim pending" else null,
+        status,
         reason,
     ).joinToString(". ")
 
@@ -90,7 +99,7 @@ fun ItemCard(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 StatusTag(lost = item.lost)
-                if (pending) StatusChip("Claim pending")
+                status?.let { StatusChip(it) }
             }
             Text(
                 text = item.name,

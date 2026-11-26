@@ -37,6 +37,8 @@ data class ConversationRow(
     @SerialName("created_at") val createdAt: String,
     @SerialName("finder_confirmed_at") val finderConfirmedAt: String? = null,
     @SerialName("owner_confirmed_at") val ownerConfirmedAt: String? = null,
+    @SerialName("finder_hidden_at") val finderHiddenAt: String? = null,
+    @SerialName("owner_hidden_at") val ownerHiddenAt: String? = null,
     val items: ItemRow? = null,
     val messages: List<MessageRow> = emptyList(),
 )
@@ -63,12 +65,25 @@ data class Conversation(
     val createdAt: Instant,
     val item: Item? = null,
     val messages: List<ChatMessage> = emptyList(),
-    val finderConfirmed: Boolean = false,
-    val ownerConfirmed: Boolean = false,
+    val finderConfirmedAt: Instant? = null,
+    val ownerConfirmedAt: Instant? = null,
+    /** When this student swiped the chat off their list; the other side's time is theirs alone. */
+    val hiddenAt: Instant? = null,
 ) {
+    val finderConfirmed: Boolean get() = finderConfirmedAt != null
+    val ownerConfirmed: Boolean get() = ownerConfirmedAt != null
+    /** A message after [hiddenAt] brings the chat back. */
+    val hidden: Boolean get() = hiddenAt != null && last?.createdAt?.isAfter(hiddenAt) != true
     val iConfirmed: Boolean get() = if (finder) finderConfirmed else ownerConfirmed
     val waitingOn: String?
-        get() = ItemsRepository.waitingOn(item?.status ?: ItemStatus.PENDING_CLAIM, finderConfirmed, ownerConfirmed)
+        get() = ItemsRepository.waitingOn(item?.status ?: ItemStatus.PENDING_CLAIM, finderConfirmed, ownerConfirmed, finder)
+
+    /** The thread's line for each side that has confirmed. Taking a confirmation back removes its line. */
+    val returnMarks: List<ReturnMark>
+        get() = listOfNotNull(
+            finderConfirmedAt?.let { ReturnMark.of(it, mine = finder, other) },
+            ownerConfirmedAt?.let { ReturnMark.of(it, mine = !finder, other) },
+        )
     val last: ChatMessage? get() = messages.firstOrNull()
     val lastActive: Instant get() = last?.createdAt ?: createdAt
     val other: String get() = if (finder) "The owner" else "The finder"
@@ -80,13 +95,21 @@ data class Conversation(
             createdAt = Format.parseInstant(r.createdAt),
             item = r.items?.let { Item.fromRow(it) },
             messages = r.messages.map { ChatMessage.fromRow(it, me) }.sortedByDescending { it.createdAt },
-            finderConfirmed = r.finderConfirmedAt != null,
-            ownerConfirmed = r.ownerConfirmedAt != null,
+            finderConfirmedAt = r.finderConfirmedAt?.let(Format::parseInstant),
+            ownerConfirmedAt = r.ownerConfirmedAt?.let(Format::parseInstant),
+            hiddenAt = (if (r.finderId == me) r.finderHiddenAt else r.ownerHiddenAt)?.let { Format.parseInstant(it) },
         )
     }
 }
 
-private const val CONVERSATION_COLUMNS = "claim_id, finder_id, created_at, finder_confirmed_at, owner_confirmed_at, items($ITEM_COLUMNS), messages(id, body, sender_id, created_at)"
+data class ReturnMark(val mine: Boolean, val at: Instant, val text: String) {
+    companion object {
+        fun of(at: Instant, mine: Boolean, other: String) =
+            ReturnMark(mine, at, "${if (mine) "You" else other} marked this returned · ${Format.formatWhen(at)}")
+    }
+}
+
+private const val CONVERSATION_COLUMNS = "claim_id, finder_id, created_at, finder_confirmed_at, owner_confirmed_at, finder_hidden_at, owner_hidden_at, items($ITEM_COLUMNS), messages(id, body, sender_id, created_at)"
 private const val MESSAGE_COLUMNS = "id, body, sender_id, created_at"
 
 /** The chat calls the screens make; tests swap in a fake through the app container. */
@@ -97,6 +120,8 @@ interface ChatSource {
     fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit
     suspend fun confirmReturn(claimId: String, lostIds: List<String> = emptyList()): Boolean
     suspend fun withdrawReturn(claimId: String)
+    suspend fun hideChat(claimId: String)
+    suspend fun unhideChat(claimId: String)
 }
 
 object ChatRepository : ChatSource {
@@ -189,5 +214,13 @@ object ChatRepository : ChatSource {
 
     override suspend fun withdrawReturn(claimId: String) {
         Backend.client.postgrest.rpc("withdraw_return", buildJsonObject { put("claim_id", claimId) })
+    }
+
+    override suspend fun hideChat(claimId: String) {
+        Backend.client.postgrest.rpc("hide_chat", buildJsonObject { put("claim_id", claimId) })
+    }
+
+    override suspend fun unhideChat(claimId: String) {
+        Backend.client.postgrest.rpc("unhide_chat", buildJsonObject { put("claim_id", claimId) })
     }
 }

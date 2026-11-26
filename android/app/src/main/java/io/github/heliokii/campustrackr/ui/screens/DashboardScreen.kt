@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +51,7 @@ import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Dashboard
 import io.github.heliokii.campustrackr.data.Format
 import io.github.heliokii.campustrackr.data.ItemStatus
+import io.github.heliokii.campustrackr.data.ItemsRepository
 import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
@@ -79,6 +82,13 @@ fun claimStatusWord(s: ClaimStatus): String = when (s) {
     ClaimStatus.PENDING -> "Waiting"
     ClaimStatus.APPROVED -> "Approved"
     ClaimStatus.REJECTED -> "Not approved"
+}
+
+/** The chip on a claim card: the item screen's words, except that a rejection stays the claim's own outcome. */
+fun claimChipText(claim: Claim, viewerIsFinder: Boolean): String {
+    val item = claim.item
+    return if (item == null || claim.status == ClaimStatus.REJECTED) claimStatusWord(claim.status)
+    else ItemsRepository.statusText(item, claim.status, claim.waitingOn(item.status, viewerIsFinder))
 }
 
 /** `/manage-dashboard` (the Activity tab): claims on my reports, my claims, and my reports. */
@@ -276,7 +286,11 @@ fun DashboardScreen(
                             )
                         } else {
                             for (item in d.reports) {
-                                ItemCard(item = item, onTap = { onOpenItem(item.id) })
+                                ItemCard(
+                                    item = item,
+                                    onTap = { onOpenItem(item.id) },
+                                    claim = d.received.firstOrNull { it.itemId == item.id && it.status == ClaimStatus.APPROVED },
+                                )
                             }
                         }
                     }
@@ -299,6 +313,7 @@ fun DashboardScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResponseCard(
     index: Int,
@@ -320,19 +335,16 @@ private fun ResponseCard(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
+        // wraps: a waiting status is too long to share the line
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Stamp(index.toString().padStart(2, '0'), color = c.accentInk)
-            Stamp(
-                text = Format.relativeTime(claim.createdAt),
-                small = true,
-                color = c.muted,
-                modifier = Modifier.weight(1f),
-            )
-            StatusChip(claimStatusWord(claim.status))
+            Stamp(text = Format.relativeTime(claim.createdAt), small = true, color = c.muted)
+            StatusChip(claimChipText(claim, viewerIsFinder = true))
         }
 
         if (item != null) {
@@ -416,21 +428,13 @@ private fun MyClaimCard(
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (item != null) {
-            ItemCard(item = item, onTap = { onOpenItem(item.id) })
+            ItemCard(item = item, onTap = { onOpenItem(item.id) }, showStatus = false)
         } else {
             Text("A report that has since closed", style = AppType.bodyUiStrong.copy(color = c.ink))
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            StatusChip(claimStatusWord(claim.status))
-            Text(
-                text = statusMsg,
-                style = AppType.bodySm.copy(color = c.text),
-                modifier = Modifier.weight(1f),
-            )
-        }
+        // stacked: a waiting status is too long to sit beside the message
+        StatusChip(claimChipText(claim, viewerIsFinder = false))
+        Text(statusMsg, style = AppType.bodySm.copy(color = c.text))
         if (claim.status == ClaimStatus.APPROVED) {
             SecondaryButton(onPressed = { onOpenChat(claim.id) }) {
                 Text("Open chat")

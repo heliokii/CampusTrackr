@@ -31,6 +31,9 @@ enum class NotificationKind { CLAIM_RECEIVED, CLAIM_APPROVED, CLAIM_REJECTED, RE
 data class NotificationItemRef(@SerialName("item_name") val itemName: String? = null)
 
 @Serializable
+data class NotificationClaimRef(@SerialName("claimant_id") val claimantId: String)
+
+@Serializable
 data class NotificationRow(
     val id: String,
     val kind: String,
@@ -38,6 +41,8 @@ data class NotificationRow(
     @SerialName("read_at") val readAt: String? = null,
     @SerialName("created_at") val createdAt: String,
     val items: NotificationItemRef? = null,
+    @SerialName("user_id") val userId: String? = null,
+    val claims: NotificationClaimRef? = null,
 )
 
 data class AppNotification(
@@ -47,6 +52,8 @@ data class AppNotification(
     val createdAt: Instant,
     val itemName: String? = null,
     val read: Boolean = false,
+    /** The other person on the claim, "finder" or "owner"; null when the row has no claim. */
+    val other: String? = null,
 ) {
     val asRead: AppNotification get() = copy(read = true)
 
@@ -64,6 +71,8 @@ data class AppNotification(
             itemName = r.items?.itemName,
             read = r.readAt != null,
             createdAt = Format.parseInstant(r.createdAt),
+            // the claimant is the owner, so a notification to them is about the finder
+            other = r.claims?.let { if (it.claimantId == r.userId) "finder" else "owner" },
         )
 
         fun notificationText(n: AppNotification): String {
@@ -72,7 +81,8 @@ data class AppNotification(
                 NotificationKind.CLAIM_RECEIVED -> "Someone claimed $name. Check their proof."
                 NotificationKind.CLAIM_APPROVED -> "Your claim on $name was approved."
                 NotificationKind.CLAIM_REJECTED -> "Your claim on $name wasn't approved."
-                NotificationKind.RETURN_CONFIRMED -> "The other side confirmed the return of $name. Confirm it too."
+                NotificationKind.RETURN_CONFIRMED ->
+                    "The ${n.other ?: "other person"} confirmed the return of $name. Confirm it too."
                 NotificationKind.RETURNED -> "Both sides confirmed the return of $name."
             }
         }
@@ -92,7 +102,7 @@ interface NotificationSource {
 class SupabaseNotificationSource(private val client: () -> SupabaseClient = { Backend.client }) : NotificationSource {
     override suspend fun fetch(): List<AppNotification> =
         client().postgrest.from("notifications")
-            .select(Columns.raw("id, kind, item_id, read_at, created_at, items(item_name)")) {
+            .select(Columns.raw("id, kind, item_id, read_at, created_at, user_id, items(item_name), claims(claimant_id)")) {
                 order("created_at", Order.DESCENDING)
                 limit(50)
             }.decodeList<NotificationRow>()

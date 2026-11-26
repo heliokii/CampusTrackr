@@ -39,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,6 +76,7 @@ import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.Format
 import io.github.heliokii.campustrackr.data.ItemStatus
 import io.github.heliokii.campustrackr.data.ItemsRepository
+import io.github.heliokii.campustrackr.data.ReturnMark
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
@@ -86,13 +88,14 @@ import io.github.heliokii.campustrackr.ui.common.PrimaryButton
 import io.github.heliokii.campustrackr.ui.common.ReturnSheet
 import io.github.heliokii.campustrackr.ui.common.ReloadOnChange
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
-import io.github.heliokii.campustrackr.ui.common.UndoReturnButton
+import io.github.heliokii.campustrackr.ui.common.WaitingForReturn
 import io.github.heliokii.campustrackr.ui.form.FormError
 import io.github.heliokii.campustrackr.ui.signature.returnSteps
 import io.github.heliokii.campustrackr.ui.signature.Stamp
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import java.time.Instant
 
 /** `/chat/:id`: the handover chat for one approved claim. Both sides confirm the return. */
 @Composable
@@ -275,17 +278,32 @@ fun ThreadScreen(
                 }
                 else -> {
                     val activeChat = chat!!
+                    val marks = activeChat.returnMarks
+                    // newest first, like the list: each confirmation sits among the messages at its time
+                    val entries: List<Pair<Instant, Any>> =
+                        (messages.map { it.createdAt to it } + marks.map { it.at to it }).sortedByDescending { it.first }
+                    // a line that just arrived is scrolled to, unless the student is reading further up
+                    LaunchedEffect(marks) {
+                        if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+                    }
                     Column(modifier = Modifier.fillMaxSize()) {
                         ThreadHeader(
                             chat = activeChat,
                             onMarkReturned = { confirming = true },
-                            undo = {
-                                UndoReturnButton(id, source, onToast, onChanged = { scope.launch { openThread() } })
+                            waiting = {
+                                WaitingForReturn(
+                                    claimId = id,
+                                    finder = activeChat.finder,
+                                    chat = source,
+                                    onToast = onToast,
+                                    onChanged = { scope.launch { openThread() } },
+                                    fillWidth = false,
+                                )
                             },
                             onViewReport = { activeChat.item?.let { onOpenItem(it.id) } },
                         )
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            if (messages.isEmpty()) {
+                            if (entries.isEmpty()) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -306,8 +324,20 @@ fun ThreadScreen(
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
-                                    items(messages, key = { it.id }) { m ->
-                                        MessageBubble(message = m, other = activeChat.other)
+                                    items(
+                                        entries,
+                                        key = { (_, e) -> if (e is ChatMessage) e.id else "return-${(e as ReturnMark).mine}" },
+                                    ) { (_, e) ->
+                                        if (e is ChatMessage) {
+                                            MessageBubble(message = e, other = activeChat.other)
+                                        } else {
+                                            Text(
+                                                text = (e as ReturnMark).text,
+                                                textAlign = TextAlign.Center,
+                                                style = AppType.bodySm.copy(color = c.muted),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -352,7 +382,7 @@ fun ThreadScreen(
 private fun ThreadHeader(
     chat: Conversation,
     onMarkReturned: () -> Unit,
-    undo: @Composable () -> Unit,
+    waiting: @Composable () -> Unit,
     onViewReport: () -> Unit,
 ) {
     val c = LocalAppColors.current
@@ -380,10 +410,7 @@ private fun ThreadHeader(
             )
         }
         if (!returned && chat.iConfirmed) {
-            Text(
-                text = ItemsRepository.waitingText(if (chat.finder) "owner" else "finder"),
-                style = AppType.bodySm.copy(color = c.text),
-            )
+            waiting()
         }
         if (item != null) {
             FlowRow(
@@ -391,9 +418,7 @@ private fun ThreadHeader(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!returned && chat.iConfirmed) {
-                    undo()
-                } else if (!returned) {
+                if (!returned && !chat.iConfirmed) {
                     SecondaryButton(
                         onPressed = onMarkReturned,
                         fillWidth = false,

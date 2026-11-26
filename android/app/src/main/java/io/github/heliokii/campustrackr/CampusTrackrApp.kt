@@ -12,15 +12,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,13 +39,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.liveRegion
@@ -127,6 +135,25 @@ private fun TabSlot(
     }
 }
 
+/** A toast's one button, edged for the inverse fill. */
+@Composable
+private fun ToastAction(label: String, onClick: () -> Unit) {
+    val c = LocalAppColors.current
+    val shape = RoundedCornerShape(AppRadius.md)
+    Box(
+        modifier = Modifier
+            .padding(vertical = 4.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(shape)
+            .border(1.5.dp, c.inverseText, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = AppType.button.copy(color = c.inverseText))
+    }
+}
+
 @Composable
 fun CampusTrackrApp(
     container: AppContainer,
@@ -140,10 +167,11 @@ fun CampusTrackrApp(
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    fun toast(msg: String) {
+    fun toast(msg: String, undo: (() -> Unit)? = null) {
         scope.launch {
             snackbarHost.currentSnackbarData?.dismiss()
-            snackbarHost.showSnackbar(msg)
+            val result = snackbarHost.showSnackbar(msg, undo?.let { "Undo" }, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) undo?.invoke()
         }
     }
 
@@ -413,6 +441,7 @@ fun CampusTrackrApp(
                         contentColor = c.inverseText,
                         shape = RoundedCornerShape(AppRadius.lg),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        action = data.visuals.actionLabel?.let { label -> { ToastAction(label, data::performAction) } },
                     ) {
                         Text(data.visuals.message, style = AppType.bodyUi.copy(color = c.inverseText))
                     }
@@ -545,6 +574,7 @@ fun CampusTrackrApp(
                                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
                                 onHome = ::openHome,
+                                onToast = ::toast,
                                 visible = onTabsScreen && currentTab == 4,
                             )
                         }
