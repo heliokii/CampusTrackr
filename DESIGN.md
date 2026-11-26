@@ -442,7 +442,8 @@ Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline
 
 ### App extensions (proposed)
 - **Modal:** Paper, 22px radius, 1.5px ink edge, 24px padding, max 560px. Opens with a 0.96 → 1 scale and fade over 250ms, closes over 150ms. Focus is trapped; Escape and a visible "Close" button release it to the trigger.
-- **Toast:** Inverse fill, 14px radius, bottom center (above the bottom bar on mobile). Rises 400ms, leaves 350ms. Announced through a polite live region.
+- **Toast:** Inverse fill, 14px radius, bottom center (above the bottom bar on mobile). Rises 400ms, leaves 350ms. Announced through a polite live region. It may carry one button (**Undo**): 48dp, a 1.5px `inverse-text` edge, since an ink edge doesn't show on the inverse fill.
+- **Swipe to hide:** a chat row swipes left or right. Behind it, while it moves, a Deep Tint block with an eye-off icon and the word "Hide". Screen readers get a "Hide chat" action on the row instead.
 - **Bell badge:** orange pill with an ink tabular count, 18px tall, top right of the bell. Hidden at zero.
 - **Waiting for a return (proposed):** the waiting text in Body Small with an **Undo** secondary button 8px under it, one unit; full width on cards and the item screen, hugging its label in the chat header. In the thread, each confirmation is a centered muted Body Small line among the messages.
 - **Chat bubbles:** own messages in Harbor Ink with Paper text, others in Paper Tint; 14px radius with the corner nearest the sender cut to 5px. Timestamps in muted mono.

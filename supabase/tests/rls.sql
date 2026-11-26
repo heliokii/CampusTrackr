@@ -765,6 +765,63 @@ do $$ begin
 end $$;
 drop table kept;
 
+-- 0014: hiding a chat is per side: Fay (finder) and Gil (owner) set only their own time; Hana is a third student
+set role authenticated;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+select public.hide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+do $$ begin
+  assert (select finder_hidden_at is not null and owner_hidden_at is null from public.conversations
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001'), 'only the finder''s side is hidden';
+end $$;
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+select public.hide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+do $$ begin
+  assert (select finder_hidden_at is not null and owner_hidden_at is not null from public.conversations
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001'), 'the owner sets their own side';
+end $$;
+select public.unhide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+do $$ begin
+  assert (select finder_hidden_at is not null and owner_hidden_at is null from public.conversations
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001'), 'the owner''s undo leaves the finder''s side alone';
+  begin
+    update public.conversations set owner_hidden_at = now();
+    raise exception 'a hide column was written directly';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.set_chat_hidden('c1c1c1c1-0000-0000-0000-000000000001', now());
+    raise exception 'the helper was called directly';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub', '88888888-8888-8888-8888-888888888888', false);
+do $$ begin
+  begin
+    perform public.hide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+    raise exception 'a third student hid the chat';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.unhide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+    raise exception 'a third student unhid the chat';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+set role anon;
+do $$ begin
+  perform public.hide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+  raise exception 'a visitor hid a chat';
+exception when insufficient_privilege then null;
+end $$;
+set role authenticated;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+select public.unhide_chat('c1c1c1c1-0000-0000-0000-000000000001');
+reset role;
+do $$ begin
+  assert (select finder_hidden_at is null and owner_hidden_at is null from public.conversations
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001'), 'the finder''s undo clears their own time';
+end $$;
+
 reset role;
 \echo 'RLS checks passed'
 

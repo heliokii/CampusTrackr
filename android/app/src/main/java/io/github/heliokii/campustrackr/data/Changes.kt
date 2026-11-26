@@ -52,10 +52,11 @@ fun interface RemoteChanges {
 
 class SupabaseRemoteChanges(private val client: () -> SupabaseClient = { Backend.client }) : RemoteChanges {
     override fun changes(userId: String?): Flow<Unit> {
-        // Claims and handovers are for signed-in people (RLS narrows them). Never items: Realtime may not apply
+        // Claims, handovers and messages are for signed-in people (RLS narrows them). Never items: Realtime may not apply
         // column grants, so a report row could carry reporter_id. Browse polls for reports instead.
         if (Backend.isDemo || userId == null) return emptyFlow()
-        val tables = listOf("claims", "conversations")
+        // messages: a new one brings a hidden chat back to the list (0005 publishes it)
+        val tables = listOf("claims", "conversations", "messages")
         // A channel each: a table the project hasn't published fails alone.
         return tables.map { name -> client().rowChanges<PostgresAction> { table = name }.catch { } }.merge()
     }
@@ -75,7 +76,7 @@ fun ClaimsSource.signalling(changes: ChangeSignal): ClaimsSource {
     }
 }
 
-/** The same for the return: confirming and undoing both change what other screens show. */
+/** The same for the return and for hiding: confirming, hiding and undoing all change what screens show. */
 fun ChatSource.signalling(changes: ChangeSignal): ChatSource {
     val source = this
     return object : ChatSource by source {
@@ -84,6 +85,16 @@ fun ChatSource.signalling(changes: ChangeSignal): ChatSource {
 
         override suspend fun withdrawReturn(claimId: String) {
             source.withdrawReturn(claimId)
+            changes.fire()
+        }
+
+        override suspend fun hideChat(claimId: String) {
+            source.hideChat(claimId)
+            changes.fire()
+        }
+
+        override suspend fun unhideChat(claimId: String) {
+            source.unhideChat(claimId)
             changes.fire()
         }
     }

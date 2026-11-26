@@ -37,6 +37,8 @@ data class ConversationRow(
     @SerialName("created_at") val createdAt: String,
     @SerialName("finder_confirmed_at") val finderConfirmedAt: String? = null,
     @SerialName("owner_confirmed_at") val ownerConfirmedAt: String? = null,
+    @SerialName("finder_hidden_at") val finderHiddenAt: String? = null,
+    @SerialName("owner_hidden_at") val ownerHiddenAt: String? = null,
     val items: ItemRow? = null,
     val messages: List<MessageRow> = emptyList(),
 )
@@ -65,9 +67,13 @@ data class Conversation(
     val messages: List<ChatMessage> = emptyList(),
     val finderConfirmedAt: Instant? = null,
     val ownerConfirmedAt: Instant? = null,
+    /** When this student swiped the chat off their list; the other side's time is theirs alone. */
+    val hiddenAt: Instant? = null,
 ) {
     val finderConfirmed: Boolean get() = finderConfirmedAt != null
     val ownerConfirmed: Boolean get() = ownerConfirmedAt != null
+    /** A message after [hiddenAt] brings the chat back. */
+    val hidden: Boolean get() = hiddenAt != null && last?.createdAt?.isAfter(hiddenAt) != true
     val iConfirmed: Boolean get() = if (finder) finderConfirmed else ownerConfirmed
     val waitingOn: String?
         get() = ItemsRepository.waitingOn(item?.status ?: ItemStatus.PENDING_CLAIM, finderConfirmed, ownerConfirmed, finder)
@@ -91,6 +97,7 @@ data class Conversation(
             messages = r.messages.map { ChatMessage.fromRow(it, me) }.sortedByDescending { it.createdAt },
             finderConfirmedAt = r.finderConfirmedAt?.let(Format::parseInstant),
             ownerConfirmedAt = r.ownerConfirmedAt?.let(Format::parseInstant),
+            hiddenAt = (if (r.finderId == me) r.finderHiddenAt else r.ownerHiddenAt)?.let { Format.parseInstant(it) },
         )
     }
 }
@@ -102,7 +109,7 @@ data class ReturnMark(val mine: Boolean, val at: Instant, val text: String) {
     }
 }
 
-private const val CONVERSATION_COLUMNS = "claim_id, finder_id, created_at, finder_confirmed_at, owner_confirmed_at, items($ITEM_COLUMNS), messages(id, body, sender_id, created_at)"
+private const val CONVERSATION_COLUMNS = "claim_id, finder_id, created_at, finder_confirmed_at, owner_confirmed_at, finder_hidden_at, owner_hidden_at, items($ITEM_COLUMNS), messages(id, body, sender_id, created_at)"
 private const val MESSAGE_COLUMNS = "id, body, sender_id, created_at"
 
 /** The chat calls the screens make; tests swap in a fake through the app container. */
@@ -113,6 +120,8 @@ interface ChatSource {
     fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit
     suspend fun confirmReturn(claimId: String, lostIds: List<String> = emptyList()): Boolean
     suspend fun withdrawReturn(claimId: String)
+    suspend fun hideChat(claimId: String)
+    suspend fun unhideChat(claimId: String)
 }
 
 object ChatRepository : ChatSource {
@@ -205,5 +214,13 @@ object ChatRepository : ChatSource {
 
     override suspend fun withdrawReturn(claimId: String) {
         Backend.client.postgrest.rpc("withdraw_return", buildJsonObject { put("claim_id", claimId) })
+    }
+
+    override suspend fun hideChat(claimId: String) {
+        Backend.client.postgrest.rpc("hide_chat", buildJsonObject { put("claim_id", claimId) })
+    }
+
+    override suspend fun unhideChat(claimId: String) {
+        Backend.client.postgrest.rpc("unhide_chat", buildJsonObject { put("claim_id", claimId) })
     }
 }
