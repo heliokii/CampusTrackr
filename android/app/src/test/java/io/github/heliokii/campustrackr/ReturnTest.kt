@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
 import io.github.heliokii.campustrackr.data.ChatSource
@@ -19,6 +21,7 @@ import io.github.heliokii.campustrackr.data.Backend
 import io.github.heliokii.campustrackr.data.ClaimStatus
 import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.ConversationRow
+import io.github.heliokii.campustrackr.data.Dashboard
 import io.github.heliokii.campustrackr.data.DemoItems
 import io.github.heliokii.campustrackr.data.ItemStatus
 import io.github.heliokii.campustrackr.data.ItemsRepository
@@ -48,6 +51,7 @@ class ReturnTest {
     val rule = createComposeRule()
 
     private val toasts = mutableListOf<String>()
+    private var ticked = emptyList<String>()
 
     @Before
     fun setUp() {
@@ -87,9 +91,14 @@ class ReturnTest {
                         onHome = {},
                         onOpenItem = {},
                         onToast = { toasts += it },
+                        claims = FakeClaims().apply {
+                            val lost = start.item!!.copy(id = "sample-lost", lost = true, name = "Sample item: lost tumbler", status = ItemStatus.ACTIVE)
+                            dashboard = Dashboard(received = emptyList(), mine = emptyList(), reports = listOf(lost))
+                        },
                         source = object : ChatSource by FakeChat() {
                             override suspend fun loadThread(claimId: String) = server
-                            override suspend fun confirmReturn(claimId: String): Boolean {
+                            override suspend fun confirmReturn(claimId: String, lostIds: List<String>): Boolean {
+                                ticked = lostIds
                                 set(true)
                                 val closed = server.finderConfirmed && server.ownerConfirmed
                                 if (closed) server = server.copy(item = server.item!!.copy(status = ItemStatus.RESOLVED))
@@ -146,6 +155,16 @@ class ReturnTest {
         rule.onAllNodesWithText("Mark as returned").assertCountEquals(0)
         rule.onNodeWithText("Undo").assertDoesNotExist()
         assertEquals(listOf("Returned. This report is now closed."), toasts)
+    }
+
+    @Test
+    fun theOwnersChatSheetCanCloseTheirLostReport() {
+        openThread(chat(finder = false))
+        rule.onNodeWithText("Mark as returned").performClick()
+        rule.onNodeWithText("Sample item: lost tumbler", substring = true).assertIsOff().performClick()
+        rule.onAllNodes(hasText("Mark as returned") and hasClickAction()).onLast().performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("sample-lost"), ticked)
     }
 
     @Test

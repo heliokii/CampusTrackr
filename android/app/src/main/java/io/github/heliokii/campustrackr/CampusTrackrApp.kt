@@ -545,6 +545,7 @@ fun CampusTrackrApp(
                             }
                         } else {
                             ThreadScreen(
+                                claims = container.claims,
                                 id = args.id,
                                 source = container.chat,
                                 canPop = nav.previousBackStackEntry != null,
