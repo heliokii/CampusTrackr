@@ -44,7 +44,7 @@ val BOTTOM_TABS = listOf(
     NavTab(LucideR.drawable.lucide_ic_search, "Browse"),
     NavTab(LucideR.drawable.lucide_ic_map, "Map"),
     NavTab(LucideR.drawable.lucide_ic_square_pen, "Report"),
-    NavTab(LucideR.drawable.lucide_ic_inbox, "Claims"),
+    NavTab(LucideR.drawable.lucide_ic_inbox, "Activity"),
     NavTab(LucideR.drawable.lucide_ic_messages_square, "Chat"),
 )
 

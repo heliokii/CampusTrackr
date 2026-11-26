@@ -61,12 +61,23 @@ data class Claim(
     }
 }
 
-data class Viewer(val mine: Boolean, val claim: Claim?)
+data class Viewer(
+    val mine: Boolean,
+    val claim: Claim?,
+    val finderConfirmed: Boolean = false,
+    val ownerConfirmed: Boolean = false,
+)
 data class Dashboard(val received: List<Claim>, val mine: List<Claim>, val reports: List<Item>)
 data class SubmitClaimResult(val id: String, val photoFailed: Boolean)
 
 @Serializable
 private data class IdOnlyRow(val id: String)
+
+@Serializable
+private data class ReturnRow(
+    @SerialName("finder_confirmed_at") val finderConfirmedAt: String? = null,
+    @SerialName("owner_confirmed_at") val ownerConfirmedAt: String? = null,
+)
 
 private const val CLAIM_COLUMNS = "id, item_id, proof, proof_path, status, reject_reason, created_at, decided_at, items($ITEM_COLUMNS)"
 
@@ -130,7 +141,20 @@ object ClaimsRepository : ClaimsSource {
         }
         val mine = mineDeferred.await()
         val row = claimDeferred.await()
-        Viewer(mine = mine, claim = row?.let { Claim.fromRow(it) })
+        val claim = row?.let { Claim.fromRow(it) }
+        // only the chat's two people can read this row
+        val handover = claim?.takeIf { it.status == ClaimStatus.APPROVED }?.let {
+            Backend.client.postgrest.from("conversations")
+                .select(Columns.list("finder_confirmed_at", "owner_confirmed_at")) {
+                    filter { eq("claim_id", it.id) }
+                }.decodeSingleOrNull<ReturnRow>()
+        }
+        Viewer(
+            mine = mine,
+            claim = claim,
+            finderConfirmed = handover?.finderConfirmedAt != null,
+            ownerConfirmed = handover?.ownerConfirmedAt != null,
+        )
     }
 
     override suspend fun loadDashboard(): Dashboard = coroutineScope {

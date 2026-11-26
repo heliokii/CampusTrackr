@@ -29,11 +29,20 @@ import io.github.heliokii.campustrackr.theme.LocalAppColors
 
 val RETURN_STEPS = listOf("Reported", "Claimed", "Approved", "Returned")
 
+/** The four steps, plus who still has to confirm while only one side of a return has. */
+fun returnSteps(waitingOn: String? = null): List<String> =
+    if (waitingOn == null) {
+        RETURN_STEPS
+    } else {
+        RETURN_STEPS.dropLast(1) + "${waitingOn.replaceFirstChar { it.uppercase() }} to confirm" + RETURN_STEPS.last()
+    }
+
 private enum class StepState { DONE, CURRENT, TODO }
 
 /** Reported, Claimed, Approved, Returned. Dashed until done; Returned turns orange. */
 @Composable
-fun ReturnPath(step: Int, modifier: Modifier = Modifier) {
+fun ReturnPath(step: Int, modifier: Modifier = Modifier, waitingOn: String? = null) {
+    val steps = returnSteps(waitingOn)
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
@@ -42,7 +51,7 @@ fun ReturnPath(step: Int, modifier: Modifier = Modifier) {
         val vertical = maxWidth < 680.dp
         if (vertical) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                RETURN_STEPS.forEachIndexed { i, label ->
+                steps.forEachIndexed { i, label ->
                     val state = when {
                         i + 1 < step -> StepState.DONE
                         i + 1 == step -> StepState.CURRENT
@@ -52,14 +61,14 @@ fun ReturnPath(step: Int, modifier: Modifier = Modifier) {
                         n = i + 1,
                         label = label,
                         state = state,
-                        last = i == RETURN_STEPS.lastIndex,
+                        last = i == steps.lastIndex,
                         vertical = true,
                     )
                 }
             }
         } else {
             Row(modifier = Modifier.fillMaxWidth()) {
-                RETURN_STEPS.forEachIndexed { i, label ->
+                steps.forEachIndexed { i, label ->
                     val state = when {
                         i + 1 < step -> StepState.DONE
                         i + 1 == step -> StepState.CURRENT
@@ -69,7 +78,7 @@ fun ReturnPath(step: Int, modifier: Modifier = Modifier) {
                         n = i + 1,
                         label = label,
                         state = state,
-                        last = i == RETURN_STEPS.lastIndex,
+                        last = i == steps.lastIndex,
                         vertical = false,
                         modifier = Modifier.weight(1f),
                     )

@@ -41,7 +41,7 @@ import java.time.Instant
  *     @Test fun example() {
  *         app.claims.dashboard = ...   // set what the student has, before launch
  *         app.launch()
- *         app.ui.onNodeWithContentDescription("Claims").performClick()
+ *         app.ui.onNodeWithContentDescription("Activity").performClick()
  *         app.back()
  *     }
  * }
@@ -128,7 +128,8 @@ class FakeChat : ChatSource {
         ChatMessage(id = "sample-message-${body.hashCode()}", body = body, mine = true, createdAt = Instant.now())
 
     override fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit = {}
-    override suspend fun markItemReturned(itemId: String) = Unit
+    override suspend fun confirmReturn(claimId: String) = false
+    override suspend fun withdrawReturn(claimId: String) = Unit
 }
 
 class FakeNotifications : NotificationSource {

@@ -16,8 +16,8 @@ CampusTrackr helps lost things get back to their owners. You report an item, sea
 | A profile photo, if you add one | To show on your Account screen | Only you |
 | Your reports: item name, category, description, building, floor, time and up to 3 photos | So the owner or the finder can find the item | Everyone while the report is open, including people without an account. Never your name or email. |
 | Your claims: the proof you write and an optional proof photo | So the finder or the security desk can check the item is yours | You, the person who reported the item, and security desk staff |
-| Chat messages | To plan the handover after a claim is approved | Only you and the other person in that chat |
-| Notifications: that a claim came in, was approved or was not | To tell you what happened | Only you |
+| Chat messages, and when each of you confirmed the return | To plan the handover after a claim is approved, and to close the report | Only you and the other person in that chat |
+| Notifications: that a claim came in, was approved or was not, or that a return was confirmed | To tell you what happened | Only you |
 | At the security desk: the shelf an item is on, and which staff member logged and released it | To keep track of items handed in at the desk | Desk staff only |
 
 Photos are compressed on your phone before they are sent, and their hidden data (including where a photo was taken) is removed.
@@ -33,7 +33,7 @@ The app keeps a few things on your phone so it works with a weak signal: your th
 We use two service providers, only to run the app:
 
 - **Supabase** stores accounts, reports, claims, chats and photos ([SUPABASE PROJECT REGION]). Data is sent over encrypted connections, and the database only shows each person what this policy says they may see.
-- **EmailJS** delivers the emails about your claims. It receives your email address and the item's name for each email.
+- **EmailJS** delivers the emails about your claims and returns. It receives your email address and the item's name for each email.
 
 We share data with nobody else, unless the law requires it.
 
