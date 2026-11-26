@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import io.github.heliokii.campustrackr.data.Places
+import io.github.heliokii.campustrackr.navigation.AppRoute
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -61,6 +62,17 @@ class LandingSpotsTest {
     }
 
     @Test
+    fun aGuestWhoSignsInOnTheWayStillGoesBackToHome() {
+        app.launch(start = AppRoute.Home, guest = true)
+        ui.onNodeWithText("I found something").performScrollTo().performClick()
+        app.signIn()
+        ui.onNodeWithText("What did you find?").performScrollTo().assertIsDisplayed()
+
+        app.back()
+        ui.onNodeWithText("How it gets back").assertExists()
+    }
+
+    @Test
     fun filedFromAnItemScreenBackGoesToThatItemThenBrowse() {
         app.launch()
         val card = hasContentDescription("Scientific calculator", substring = true)
@@ -97,14 +109,14 @@ class LandingSpotsTest {
     @Test
     fun filedFromAnotherTabBackGoesToThatTab() {
         app.launch()
-        tab("Claims").performClick()
+        tab("Activity").performClick()
         tab("Report").performClick()
         ui.onNodeWithContentDescription("I found something.", substring = true).performScrollTo().performClick()
         fillAndSubmit()
 
         assertOnTheNewReport()
         app.back()
-        tab("Claims").assertIsSelected()
+        tab("Activity").assertIsSelected()
     }
 
     @Test

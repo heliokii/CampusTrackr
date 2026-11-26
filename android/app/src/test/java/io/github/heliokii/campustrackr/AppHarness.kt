@@ -44,7 +44,7 @@ import java.time.Instant
  *     @Test fun example() {
  *         app.claims.dashboard = ...   // set what the student has, before launch
  *         app.launch()
- *         app.ui.onNodeWithContentDescription("Claims").performClick()
+ *         app.ui.onNodeWithContentDescription("Activity").performClick()
  *         app.back()
  *     }
  * }
@@ -57,6 +57,8 @@ import java.time.Instant
  * - [account]: the made-up student's profile. Deleting it succeeds.
  * - Desk calls have no backend here and fail as if offline.
  * - [launch]: 360dp (from the class's `@Config`), 2.0 font scale, light unless told otherwise.
+ *   `guest = true` starts signed out; [signIn] then stands for finishing the sign-in screen.
+ * - [container]: the launched app's container, for what outlives the screen (settings).
  * - [ui]: the Compose test rule. Assert on what the student sees; stamps expose their sentence-case text as the
  *   content description.
  * - [back]: the system Back button.
@@ -67,6 +69,8 @@ class AppHarness : TestRule {
     val claims = FakeClaims()
     val chat = FakeChat()
     val notifications = FakeNotifications()
+    lateinit var container: AppContainer
+        private set
 
     val account = FakeAccount()
     var filedItemId = "sample-01"
@@ -85,11 +89,11 @@ class AppHarness : TestRule {
         }
     }
 
-    fun launch(theme: ThemeSetting = ThemeSetting.LIGHT, start: AppRoute = AppRoute.Browse()) {
+    fun launch(theme: ThemeSetting = ThemeSetting.LIGHT, start: AppRoute = AppRoute.Browse(), guest: Boolean = false) {
         Places.load(ApplicationProvider.getApplicationContext())
-        val container = AppContainer(
+        container = AppContainer(
             context = ApplicationProvider.getApplicationContext(),
-            auth = AuthController(demoUserId = "sample-student"),
+            auth = AuthController(demoUserId = if (guest) null else "sample-student"),
             claims = claims,
             chat = chat,
             notificationSource = notifications,
@@ -106,6 +110,11 @@ class AppHarness : TestRule {
                 CampusTrackrApp(container = container, initialRoute = start)
             }
         }
+        ui.waitForIdle()
+    }
+
+    fun signIn() {
+        ui.runOnUiThread { container.auth.demoSignIn("sample-student") }
         ui.waitForIdle()
     }
 
@@ -138,7 +147,8 @@ class FakeChat : ChatSource {
         ChatMessage(id = "sample-message-${body.hashCode()}", body = body, mine = true, createdAt = Instant.now())
 
     override fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit = {}
-    override suspend fun markItemReturned(itemId: String) = Unit
+    override suspend fun confirmReturn(claimId: String) = false
+    override suspend fun withdrawReturn(claimId: String) = Unit
 }
 
 class FakeAccount : AccountSource {

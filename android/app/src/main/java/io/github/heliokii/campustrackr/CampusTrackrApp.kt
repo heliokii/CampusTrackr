@@ -180,6 +180,7 @@ fun CampusTrackrApp(
         var browseBuilding by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Browse)?.building) }
         var browseFloor by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Browse)?.floor) }
         var browsePrefillNonce by rememberSaveable { mutableIntStateOf(0) }
+        var browseShowFound by rememberSaveable { mutableStateOf(false) }
 
         // A report shortcut waiting for Replace or Keep.
         var replaceAsk by remember { mutableStateOf<AppRoute.Report?>(null) }
@@ -235,6 +236,15 @@ fun CampusTrackrApp(
             showTab(0)
         }
 
+        fun openHome() {
+            nav.navigate(AppRoute.Home) { launchSingleTop = true }
+        }
+
+        // On the container's scope, so the write outlives the screen that is being left.
+        fun markHomeSeen() {
+            container.scope.launch { container.settings.markHomeSeen() }
+        }
+
         // Over an item or Home the form opens on top of it, so Back returns there.
         fun showReport(report: AppRoute.Report) {
             if (nav.currentDestination?.hasRoute<AppRoute.Tabs>() == true) showTab(2) else nav.navigate(report)
@@ -279,6 +289,8 @@ fun CampusTrackrApp(
         // Redirect signed-in users off /auth to ?next= (mirrors GoRouter redirect)
         LaunchedEffect(signedIn, backEntry) {
             if (signedIn && destination?.hasRoute<AppRoute.Auth>() == true) {
+                // Past sign-in, so "I found something" on Home has now led somewhere.
+                markHomeSeen()
                 val next = backEntry?.toRoute<AppRoute.Auth>()?.next
                 val target = routeFromPath(AuthValidation.safeNext(next))
                 val tabIdx = tabIndexOf(target)
@@ -342,7 +354,7 @@ fun CampusTrackrApp(
                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                 onOpenAccount = { nav.navigate(AppRoute.Account) },
                 onPickOnMap = { pickingMap = true },
-                onHome = ::goHome,
+                onHome = ::openHome,
                 onToast = ::toast,
                 active = active,
                 onLeave = onLeave,
@@ -414,7 +426,9 @@ fun CampusTrackrApp(
                             onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                             onOpenAccount = { nav.navigate(AppRoute.Account) },
                             onOpenDashboard = { goToTab(3) },
-                            onHome = ::goHome,
+                            onHome = ::openHome,
+                            showFound = browseShowFound,
+                            onShowedFound = { browseShowFound = false },
                         )
                     }
 
@@ -463,7 +477,7 @@ fun CampusTrackrApp(
                                 onOpenReport = { openReport() },
                                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
-                                onHome = ::goHome,
+                                onHome = ::openHome,
                                 onToast = ::toast,
                             )
                         }
@@ -478,7 +492,7 @@ fun CampusTrackrApp(
                                 onOpenDashboard = { goToTab(3) },
                                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
-                                onHome = ::goHome,
+                                onHome = ::openHome,
                             )
                         }
                     }
@@ -599,11 +613,18 @@ fun CampusTrackrApp(
                     }
                     composable<AppRoute.Home> {
                         HomeScreen(
-                            settings = container.settings,
                             canPop = nav.previousBackStackEntry != null,
                             onPop = { nav.popBackStack() },
-                            onLost = ::goHome,
-                            onFound = { openReport(lost = false) },
+                            onLost = {
+                                markHomeSeen()
+                                browseShowFound = true
+                                showTab(0)
+                            },
+                            onFound = {
+                                // A guest has only left Home once past sign-in.
+                                if (signedIn) markHomeSeen()
+                                openReport(lost = false)
+                            },
                         )
                     }
                     composable<AppRoute.Account> {
@@ -621,7 +642,7 @@ fun CampusTrackrApp(
                                 canPop = nav.previousBackStackEntry != null,
                                 onPop = { nav.popBackStack() },
                                 onHome = ::goHome,
-                                onOpenHomeScreen = { nav.navigate(AppRoute.Home) },
+                                onOpenHomeScreen = ::openHome,
                                 onOpenDesk = { nav.navigate(AppRoute.Desk) },
                                 onSignedOut = ::goHome,
                                 onDeleted = {

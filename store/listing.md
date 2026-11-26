@@ -51,7 +51,7 @@ Phone screenshots (at least 2 for Play, up to 8; 6.9" and 6.5" iPhone sizes for 
 2. An item screen with the found tag and Return Path
 3. The campus map with a building picked
 4. The report form, step 3 (building and floor)
-5. A claim with its proof (Claims tab)
+5. A claim with its proof (Activity tab)
 6. The handover chat
 
 **Play feature graphic** (1024 × 500): the wordmark on paper with the found tag. [TO DESIGN]

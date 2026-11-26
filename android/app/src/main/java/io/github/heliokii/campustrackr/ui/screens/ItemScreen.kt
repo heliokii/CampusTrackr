@@ -169,6 +169,9 @@ fun ItemScreen(
         }
         else -> {
             val activeItem = item!!
+            val waitingOn = viewer?.let {
+                ItemsRepository.waitingOn(activeItem.status, it.finderConfirmed, it.ownerConfirmed)
+            }
             val b = Places.buildingById(activeItem.buildingId)
             val alt = listOfNotNull(
                 activeItem.name,
@@ -239,7 +242,7 @@ fun ItemScreen(
                         "Where" to Format.placeLong(b, activeItem.floor),
                         "When" to Format.formatWhen(activeItem.happenedAt),
                         // Held back until this person's claim is known, so an approved claimant never reads "Claim pending".
-                        if (viewerLoading) null else "Status" to ItemsRepository.statusText(activeItem, viewer?.claim?.status),
+                        if (viewerLoading) null else "Status" to ItemsRepository.statusText(activeItem, viewer?.claim?.status, waitingOn),
                     ),
                 )
 
@@ -267,7 +270,10 @@ fun ItemScreen(
                         style = AppType.title.copy(color = c.ink),
                         modifier = Modifier.semantics { heading() },
                     )
-                    ReturnPath(step = ItemsRepository.returnStep(activeItem.status, claim = viewer?.claim?.status))
+                    ReturnPath(
+                        step = ItemsRepository.returnStep(activeItem.status, viewer?.claim?.status, waitingOn),
+                        waitingOn = waitingOn,
+                    )
                 }
 
                 Text(
@@ -364,7 +370,7 @@ private fun ItemActions(
         if (mine) {
             ActionNote(
                 "This is your report.",
-                "Finders see it, and it stays with your other reports on the Claims tab.",
+                "Finders see it, and it stays with your other reports on the Activity tab.",
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -385,9 +391,9 @@ private fun ItemActions(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val statusMsg = when {
                 returned -> "Returned. This report is now closed."
-                claim?.status == ClaimStatus.PENDING -> "Someone has claimed it. Check their proof on the Claims tab."
+                claim?.status == ClaimStatus.PENDING -> "Someone has claimed it. Check their proof on the Activity tab."
                 claim?.status == ClaimStatus.APPROVED -> "You approved a claim. A private chat is open to plan the handover."
-                else -> "Claims on it show up on the Claims tab, with the proof the claimant gives."
+                else -> "Claims on it show up on the Activity tab, with the proof the claimant gives."
             }
             ActionNote("This is your report.", statusMsg)
             if (approvedClaim != null) {
