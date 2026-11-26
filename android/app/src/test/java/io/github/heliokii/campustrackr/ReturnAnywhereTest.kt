@@ -85,7 +85,7 @@ class ReturnAnywhereTest {
     }
 
     private fun openClaims(subTab: String) {
-        app.ui.onNodeWithContentDescription("Claims").performClick()
+        app.ui.onNodeWithContentDescription("Activity").performClick()
         app.ui.onNodeWithText(subTab).performScrollTo().performClick()
     }
 
