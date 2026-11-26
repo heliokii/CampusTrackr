@@ -1,5 +1,6 @@
 package io.github.heliokii.campustrackr.data
 
+import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
@@ -7,16 +8,20 @@ import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -24,6 +29,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
+import java.util.UUID
 
 enum class NotificationKind { CLAIM_RECEIVED, CLAIM_APPROVED, CLAIM_REJECTED }
 
@@ -75,40 +81,43 @@ data class AppNotification(
     }
 }
 
-/** Where notifications come from; tests swap in a fake through the app container. */
-interface NotificationsSource {
-    suspend fun load(): List<AppNotification>
+/** Where the bell's rows come from. */
+interface NotificationSource {
+    suspend fun fetch(): List<AppNotification>
 
-    /** Emits when a new notification for [userId] arrives. */
-    fun changes(userId: String): Flow<Unit>
+    /** Emits when a notification is written for [userId]; cancelling the collection drops the subscription. */
+    fun inserts(userId: String): Flow<Unit>
+
     suspend fun markAllRead()
 }
 
-object SupabaseNotifications : NotificationsSource {
-    override suspend fun load(): List<AppNotification> =
-        Backend.client.postgrest.from("notifications")
+class SupabaseNotificationSource(private val client: () -> SupabaseClient = { Backend.client }) : NotificationSource {
+    override suspend fun fetch(): List<AppNotification> =
+        client().postgrest.from("notifications")
             .select(Columns.raw("id, kind, item_id, read_at, created_at, items(item_name)")) {
                 order("created_at", Order.DESCENDING)
                 limit(50)
             }.decodeList<NotificationRow>()
             .map { AppNotification.fromRow(it) }
 
-    override fun changes(userId: String): Flow<Unit> = flow {
-        val ch = Backend.client.channel("notifications:$userId")
+    override fun inserts(userId: String): Flow<Unit> = flow {
+        // A name of its own: the client lives as long as the process, which outlives the activity (Back, rotation,
+        // theme change), and an already joined channel handed back by name refuses new listeners.
+        val channel = client().channel("notifications:$userId:${UUID.randomUUID()}")
+        val changes = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+            table = "notifications"
+            filter("user_id", FilterOperator.EQ, userId)
+        }
         try {
-            val inserts = ch.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
-                table = "notifications"
-                filter("user_id", FilterOperator.EQ, userId)
-            }
-            ch.subscribe()
-            inserts.collect { emit(Unit) }
+            channel.subscribe()
+            emitAll(changes.map { })
         } finally {
-            withContext(NonCancellable) { runCatching { ch.unsubscribe() } }
+            withContext(NonCancellable) { runCatching { client().realtime.removeChannel(channel) } }
         }
     }
 
     override suspend fun markAllRead() {
-        Backend.client.postgrest.from("notifications").update(
+        client().postgrest.from("notifications").update(
             buildJsonObject { put("read_at", Instant.now().toString()) }
         ) {
             filter { exact("read_at", null) }
@@ -116,47 +125,37 @@ object SupabaseNotifications : NotificationsSource {
     }
 }
 
+/** The bell's state for whoever is signed in: follows [userId] across sign-in, sign-out and account switches. */
 class NotificationsController(
-    private val auth: AuthController,
-    private val source: NotificationsSource = SupabaseNotifications,
+    userId: StateFlow<String?>,
+    private val source: NotificationSource = SupabaseNotificationSource(),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _items = MutableStateFlow<List<AppNotification>>(emptyList())
     val items: StateFlow<List<AppNotification>> = _items.asStateFlow()
 
-    private var currentUser: String? = null
-    private var listenJob: Job? = null
-
     init {
         scope.launch {
-            // A demo build never has a user id, so the source is only reached with a real or fake session.
-            auth.userId.collect { uid ->
-                if (uid == currentUser) return@collect
-                currentUser = uid
-                listenJob?.cancel()
-                listenJob = null
+            // a new account cancels the previous one's block, and with it that account's subscription
+            userId.collectLatest { uid ->
                 _items.value = emptyList()
                 if (uid != null) {
                     load()
-                    listenJob = scope.launch {
-                        runCatching { source.changes(uid).collect { load() } }
-                    }
+                    source.inserts(uid).catch { }.collect { load() }
                 }
             }
         }
     }
 
     suspend fun load() {
-        runCatching { source.load() }.onSuccess { _items.value = it }
+        runCatching { _items.value = source.fetch() }
     }
 
     fun markAllRead() {
         val current = _items.value
         if (current.none { !it.read }) return
         _items.value = current.map { it.asRead }
-        scope.launch {
-            runCatching { source.markAllRead() }
-        }
+        scope.launch { runCatching { source.markAllRead() } }
     }
 }

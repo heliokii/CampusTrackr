@@ -9,8 +9,8 @@ import io.github.heliokii.campustrackr.data.ClaimsRepository
 import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.ConnectivityMonitor
 import io.github.heliokii.campustrackr.data.ItemsRepository
+import io.github.heliokii.campustrackr.data.NotificationSource
 import io.github.heliokii.campustrackr.data.NotificationsController
-import io.github.heliokii.campustrackr.data.NotificationsSource
 import io.github.heliokii.campustrackr.data.OfflineStore
 import io.github.heliokii.campustrackr.data.OnnxEmbedder
 import io.github.heliokii.campustrackr.data.Places
@@ -19,7 +19,7 @@ import io.github.heliokii.campustrackr.data.SemanticSearch
 import io.github.heliokii.campustrackr.data.SettingsStore
 import io.github.heliokii.campustrackr.data.SqliteOfflineStore
 import io.github.heliokii.campustrackr.data.SqliteVectorStore
-import io.github.heliokii.campustrackr.data.SupabaseNotifications
+import io.github.heliokii.campustrackr.data.SupabaseNotificationSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,7 +30,7 @@ class AppContainer(
     val auth: AuthController = AuthController(),
     val claims: ClaimsSource = ClaimsRepository,
     val chat: ChatSource = ChatRepository,
-    notificationsSource: NotificationsSource = SupabaseNotifications,
+    notificationSource: NotificationSource = SupabaseNotificationSource(),
 ) {
     private val appContext = context.applicationContext
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -41,7 +41,7 @@ class AppContainer(
     val items = ItemsRepository(storeProvider = { offlineStore }, connectivity = connectivity)
     val report = ReportRepository(storeProvider = { offlineStore }, connectivity = connectivity)
     val account = AccountRepository(storeProvider = { offlineStore })
-    val notifications = NotificationsController(auth, notificationsSource)
+    val notifications = NotificationsController(auth.userId, notificationSource)
     val semantic = SemanticSearch(
         embedderFactory = { OnnxEmbedder.load(appContext) },
         storeFactory = { SqliteVectorStore(appContext) },

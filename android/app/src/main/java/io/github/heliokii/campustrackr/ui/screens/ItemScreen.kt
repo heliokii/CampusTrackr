@@ -234,11 +234,12 @@ fun ItemScreen(
 
                 FoundTag(
                     lost = activeItem.lost,
-                    rows = listOf(
+                    rows = listOfNotNull(
                         "Category" to Places.categoryLabel(activeItem.categoryId),
                         "Where" to Format.placeLong(b, activeItem.floor),
                         "When" to Format.formatWhen(activeItem.happenedAt),
-                        "Status" to ItemsRepository.statusText(activeItem),
+                        // Held back until this person's claim is known, so an approved claimant never reads "Claim pending".
+                        if (viewerLoading) null else "Status" to ItemsRepository.statusText(activeItem, viewer?.claim?.status),
                     ),
                 )
 
@@ -247,7 +248,7 @@ fun ItemScreen(
                     signedIn = signedIn,
                     viewer = viewer,
                     loading = viewerLoading,
-                    onOpenReport = { onOpenReport(false, activeItem.name) },
+                    onOpenReport = { onOpenReport(!activeItem.lost, activeItem.name) },
                     onOpenAuth = { onOpenAuth("/item/${activeItem.id}") },
                     onOpenDashboard = onOpenDashboard,
                     onOpenChat = onOpenChat,
@@ -425,6 +426,7 @@ private fun ItemActions(
                 "The finder is checking their proof. If it's yours too, check back soon.",
             )
             Text(privacyCopy, style = AppType.bodySm.copy(color = c.muted))
+            SecondaryButton(onPressed = onOpenReport) { Text("Report it lost") }
         }
         return
     }
@@ -451,5 +453,6 @@ private fun ItemActions(
             )
         }
         Text(privacyCopy, style = AppType.bodySm.copy(color = c.muted))
+        SecondaryButton(onPressed = onOpenReport) { Text("Report it lost") }
     }
 }

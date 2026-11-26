@@ -15,7 +15,7 @@ import io.github.heliokii.campustrackr.data.ChatSource
 import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.Dashboard
-import io.github.heliokii.campustrackr.data.NotificationsSource
+import io.github.heliokii.campustrackr.data.NotificationSource
 import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.data.SubmitClaimResult
 import io.github.heliokii.campustrackr.data.Viewer
@@ -84,7 +84,7 @@ class AppHarness : TestRule {
             auth = AuthController(demoUserId = "sample-student"),
             claims = claims,
             chat = chat,
-            notificationsSource = notifications,
+            notificationSource = notifications,
         )
         runBlocking { container.settings.setThemeMode(theme) }
         ui.setContent {
@@ -131,7 +131,7 @@ class FakeChat : ChatSource {
     override suspend fun markItemReturned(itemId: String) = Unit
 }
 
-class FakeNotifications : NotificationsSource {
+class FakeNotifications : NotificationSource {
     private var inbox = emptyList<AppNotification>()
     private val signal = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
 
@@ -141,8 +141,8 @@ class FakeNotifications : NotificationsSource {
         signal.tryEmit(Unit)
     }
 
-    override suspend fun load() = inbox
-    override fun changes(userId: String): Flow<Unit> = signal
+    override suspend fun fetch() = inbox
+    override fun inserts(userId: String): Flow<Unit> = signal
     override suspend fun markAllRead() {
         inbox = inbox.map { it.asRead }
     }

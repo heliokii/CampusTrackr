@@ -445,7 +445,7 @@ Four steps, one per screen on mobile, with the ticket counting `REPORT · 01 / 0
 
 After submit: a toast, the new item's page, and a **Possible matches** panel when the keyword or semantic engine finds candidates. Entered values persist when going back (WCAG 3.3.7) and as an offline draft.
 
-*In the app (proposed):* Report is a tab, so a half-filled report survives a look at Browse. Up to 3 photos, compressed to WebP on the phone, with their location data removed. Guests who tap Report sign in first and come back to the form. **Report it lost** on an empty search, and **Report it found** on a lost report, open the form at step 2 with the words already in the name (only when the form is untouched).
+*In the app (proposed):* Report is a tab, so a half-filled report survives a look at Browse. Up to 3 photos, compressed to WebP on the phone, with their location data removed. Guests who tap Report sign in first and come back to the form. **Report it lost** (on an empty search or a found report) and **Report it found** (on a lost report) always open the form at step 2 with the words already in the name. If that would overwrite an unfinished report, a sheet asks first: **Replace** or **Keep**. The map's **Report here** asks the same way.
 
 *Offline (A9):* a report that gets no answer from the server (after 15 s) waits on the phone with its photos, and the form starts fresh with the toast "Saved on this phone. It sends when you're back online." It goes out when the connection returns, at the next start, or when its account signs in again, with a toast ("Your saved report was sent."). While offline the form shows the banner "Your report saves on this phone and sends when you're back online.", and step 1 shows how many reports wait *(proposed)*. The phone picks each report's id, so a report whose answer was lost and is sent again is filed once *(proposed)*. A half-filled form isn't kept across a restart; only submitted reports wait.
 
@@ -541,6 +541,8 @@ stateDiagram-v2
 | `3` Approved | Proof accepted, chat open | `claims.status = approved` |
 | `4` Returned | Handover confirmed (orange) | `items.status = resolved` |
 
+The item screen's status row reads the same step, from the report's status and the claim this person can see: "Waiting for its owner" or "Still missing" (1), "Claim pending" (2), "Claim approved" (3), "Returned" (4). An archived report reads "Archived". Students who can't see the claim stay on step 2 until the item is returned.
+
 ### 5.4 Report wizard
 
 ```mermaid
@@ -604,6 +606,7 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 | Claim sent | "Claim sent. We'll tell you when the finder replies." |
 | Approved | "Claim approved. A private chat is open to plan the handover." |
 | Returned | "Returned. This report is now closed." |
+| Unfinished report | "Replace your unfinished report?" · "Replace starts a new one and clears what you typed. Keep goes back to it." · **Replace** · **Keep** |
 | Offline | "Offline. Searching items saved on this phone, last updated 9:42 AM." |
 | Field error | "Add a detail that isn't in the photo, like a mark or a sticker." |
 | Pricing | "Set after pilot" (never invent prices, counts or testimonials) |
