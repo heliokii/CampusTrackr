@@ -315,8 +315,8 @@ fun CampusTrackrApp(
         // Redirect signed-in users off /auth to ?next= (mirrors GoRouter redirect)
         LaunchedEffect(signedIn, backEntry) {
             if (signedIn && destination?.hasRoute<AppRoute.Auth>() == true) {
-                // Past sign-in, so "I found something" on Home has now led somewhere.
-                markHomeSeen()
+                // Sign-in opened over Home is "I found something", which has now led somewhere.
+                if (nav.previousBackStackEntry?.destination?.hasRoute<AppRoute.Home>() == true) markHomeSeen()
                 val next = backEntry?.toRoute<AppRoute.Auth>()?.next
                 val target = routeFromPath(AuthValidation.safeNext(next))
                 val tabIdx = tabIndexOf(target)

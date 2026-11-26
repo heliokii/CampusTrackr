@@ -84,6 +84,18 @@ class HomeTest {
     }
 
     @Test
+    fun signingInFromTheHeaderLeavesHomeUnseen() {
+        app.launch(guest = true)
+        ui.onNodeWithText("Sign in").performClick()
+        ui.onNodeWithText("Sign in to claim and report").assertIsDisplayed()
+
+        app.signIn()
+
+        ui.onNodeWithText("Sign in to claim and report").assertDoesNotExist()
+        assert(!app.container.settings.seenHome)
+    }
+
+    @Test
     fun openingTheAppOnHomeDoesNotCountAsSeen() {
         app.launch(start = AppRoute.Home)
 
