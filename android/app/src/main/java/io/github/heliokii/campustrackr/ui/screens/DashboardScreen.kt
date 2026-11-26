@@ -85,10 +85,10 @@ fun claimStatusWord(s: ClaimStatus): String = when (s) {
 }
 
 /** The chip on a claim card: the item screen's words, except that a rejection stays the claim's own outcome. */
-fun claimChipText(claim: Claim): String {
+fun claimChipText(claim: Claim, viewerIsFinder: Boolean): String {
     val item = claim.item
     return if (item == null || claim.status == ClaimStatus.REJECTED) claimStatusWord(claim.status)
-    else ItemsRepository.statusText(item, claim.status, claim.waitingOn(item.status))
+    else ItemsRepository.statusText(item, claim.status, claim.waitingOn(item.status, viewerIsFinder))
 }
 
 /** `/manage-dashboard` (the Activity tab): claims on my reports, my claims, and my reports. */
@@ -344,7 +344,7 @@ private fun ResponseCard(
         ) {
             Stamp(index.toString().padStart(2, '0'), color = c.accentInk)
             Stamp(text = Format.relativeTime(claim.createdAt), small = true, color = c.muted)
-            StatusChip(claimChipText(claim))
+            StatusChip(claimChipText(claim, viewerIsFinder = true))
         }
 
         if (item != null) {
@@ -433,7 +433,7 @@ private fun MyClaimCard(
             Text("A report that has since closed", style = AppType.bodyUiStrong.copy(color = c.ink))
         }
         // stacked: a waiting status is too long to sit beside the message
-        StatusChip(claimChipText(claim))
+        StatusChip(claimChipText(claim, viewerIsFinder = false))
         Text(statusMsg, style = AppType.bodySm.copy(color = c.text))
         if (claim.status == ClaimStatus.APPROVED) {
             SecondaryButton(onPressed = { onOpenChat(claim.id) }) {

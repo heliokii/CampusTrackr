@@ -49,7 +49,7 @@ fun ItemCard(
     modifier: Modifier = Modifier,
     matched: List<String> = emptyList(),
     kind: MatchKind = MatchKind.NONE,
-    /** The claim this person can see on the report, so the card says what the item screen says. */
+    /** The approved claim on this student's own report (so they are its finder): the card says what the item screen says. */
     claim: Claim? = null,
     /** Off where the card around this one already says the status. */
     showStatus: Boolean = true,
@@ -59,7 +59,7 @@ fun ItemCard(
     val whenStr = Format.relativeTime(item.createdAt)
     // an open, unclaimed report needs no chip: its Lost or Found tag says it
     val status = if (showStatus && item.status != ItemStatus.ACTIVE) {
-        ItemsRepository.statusText(item, claim?.status, claim?.waitingOn(item.status))
+        ItemsRepository.statusText(item, claim?.status, claim?.waitingOn(item.status, viewerIsFinder = true))
     } else null
     val place = if (b == null) "" else b.abbr.ifEmpty { b.name }
     val reason = matchReasonText(matched, kind, place)
