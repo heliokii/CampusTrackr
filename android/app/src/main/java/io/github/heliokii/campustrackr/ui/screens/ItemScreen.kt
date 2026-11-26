@@ -35,7 +35,6 @@ import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.AppContainer
 import io.github.heliokii.campustrackr.data.Backend
 import io.github.heliokii.campustrackr.data.ClaimStatus
-import io.github.heliokii.campustrackr.data.ClaimsRepository
 import io.github.heliokii.campustrackr.data.Format
 import io.github.heliokii.campustrackr.data.Hit
 import io.github.heliokii.campustrackr.data.Item
@@ -113,13 +112,13 @@ fun ItemScreen(
     }
 
     LaunchedEffect(id, signedIn, reloadKey) {
-        if (!signedIn || Backend.isDemo) {
+        if (!signedIn) {
             viewer = null
             viewerLoading = false
             return@LaunchedEffect
         }
         viewerLoading = true
-        runCatching { ClaimsRepository.viewerOf(id) }
+        runCatching { container.claims.viewerOf(id) }
             .onSuccess {
                 viewer = it
                 viewerLoading = false

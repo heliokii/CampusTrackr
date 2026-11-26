@@ -1,0 +1,149 @@
+package io.github.heliokii.campustrackr
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.test.core.app.ApplicationProvider
+import io.github.heliokii.campustrackr.data.AppNotification
+import io.github.heliokii.campustrackr.data.AuthController
+import io.github.heliokii.campustrackr.data.Backend
+import io.github.heliokii.campustrackr.data.ChatMessage
+import io.github.heliokii.campustrackr.data.ChatSource
+import io.github.heliokii.campustrackr.data.ClaimsSource
+import io.github.heliokii.campustrackr.data.Conversation
+import io.github.heliokii.campustrackr.data.Dashboard
+import io.github.heliokii.campustrackr.data.NotificationsSource
+import io.github.heliokii.campustrackr.data.Places
+import io.github.heliokii.campustrackr.data.SubmitClaimResult
+import io.github.heliokii.campustrackr.data.Viewer
+import io.github.heliokii.campustrackr.navigation.AppRoute
+import io.github.heliokii.campustrackr.theme.ThemeSetting
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.rules.TestRule
+import org.junit.runner.Description
+import org.junit.runners.model.Statement
+import java.time.Instant
+
+/**
+ * The whole app (tab shell, routes, overlays) on demo data, signed in as a made-up student, offline from any backend.
+ *
+ * ```
+ * @RunWith(RobolectricTestRunner::class)
+ * @Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+ * class MyTest {
+ *     @get:Rule val app = AppHarness()
+ *
+ *     @Test fun example() {
+ *         app.claims.dashboard = ...   // set what the student has, before launch
+ *         app.launch()
+ *         app.ui.onNodeWithContentDescription("Claims").performClick()
+ *         app.back()
+ *     }
+ * }
+ * ```
+ *
+ * - [claims], [chat], [notifications]: what the app reads. Change their fields at any time; screens see it on their
+ *   next load. [FakeNotifications.push] is how "something happened on the other side" reaches a running app.
+ *   Writes (claim, decide, send, mark returned) succeed and change nothing.
+ * - Only those three are faked. Reports, account and desk calls have no backend here and fail as if offline.
+ * - [launch]: 360dp (from the class's `@Config`), 2.0 font scale, light unless told otherwise.
+ * - [ui]: the Compose test rule. Assert on what the student sees; stamps expose their sentence-case text as the
+ *   content description.
+ * - [back]: the system Back button.
+ * - The Map tab composes without the native map (`LocalInspectionMode`).
+ */
+class AppHarness : TestRule {
+    val ui = createAndroidComposeRule<ComponentActivity>()
+    val claims = FakeClaims()
+    val chat = FakeChat()
+    val notifications = FakeNotifications()
+
+    override fun apply(base: Statement, description: Description): Statement {
+        val inner = ui.apply(base, description)
+        return object : Statement() {
+            override fun evaluate() {
+                Backend.setDemoForTesting(true)
+                try {
+                    inner.evaluate()
+                } finally {
+                    Backend.setDemoForTesting(null)
+                }
+            }
+        }
+    }
+
+    fun launch(theme: ThemeSetting = ThemeSetting.LIGHT, start: AppRoute = AppRoute.Browse()) {
+        Places.load(ApplicationProvider.getApplicationContext())
+        val container = AppContainer(
+            context = ApplicationProvider.getApplicationContext(),
+            auth = AuthController(demoUserId = "sample-student"),
+            claims = claims,
+            chat = chat,
+            notificationsSource = notifications,
+        )
+        runBlocking { container.settings.setThemeMode(theme) }
+        ui.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(base.density, fontScale = 2.0f),
+                LocalInspectionMode provides true,
+            ) {
+                CampusTrackrApp(container = container, initialRoute = start)
+            }
+        }
+        ui.waitForIdle()
+    }
+
+    fun back() {
+        ui.runOnUiThread { ui.activity.onBackPressedDispatcher.onBackPressed() }
+        ui.waitForIdle()
+    }
+}
+
+class FakeClaims : ClaimsSource {
+    var dashboard = Dashboard(received = emptyList(), mine = emptyList(), reports = emptyList())
+
+    /** By item id. An item that isn't listed is someone else's, unclaimed by this student. */
+    val viewers = mutableMapOf<String, Viewer>()
+
+    override suspend fun submitClaim(itemId: String, proof: String, photo: ByteArray?) =
+        SubmitClaimResult(id = "sample-claim", photoFailed = false)
+
+    override suspend fun viewerOf(itemId: String) = viewers[itemId] ?: Viewer(mine = false, claim = null)
+    override suspend fun loadDashboard() = dashboard
+    override suspend fun decideClaim(id: String, approve: Boolean, reason: String) = Unit
+}
+
+class FakeChat : ChatSource {
+    var conversations = emptyList<Conversation>()
+
+    override suspend fun loadConversations() = conversations
+    override suspend fun loadThread(claimId: String) = conversations.firstOrNull { it.claimId == claimId }
+    override suspend fun sendMessage(claimId: String, body: String) =
+        ChatMessage(id = "sample-message-${body.hashCode()}", body = body, mine = true, createdAt = Instant.now())
+
+    override fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit = {}
+    override suspend fun markItemReturned(itemId: String) = Unit
+}
+
+class FakeNotifications : NotificationsSource {
+    private var inbox = emptyList<AppNotification>()
+    private val signal = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+
+    /** Adds a notification and tells the running app, like a Realtime insert. */
+    fun push(notification: AppNotification) {
+        inbox = listOf(notification) + inbox
+        signal.tryEmit(Unit)
+    }
+
+    override suspend fun load() = inbox
+    override fun changes(userId: String): Flow<Unit> = signal
+    override suspend fun markAllRead() {
+        inbox = inbox.map { it.asRead }
+    }
+}

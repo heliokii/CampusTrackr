@@ -5,17 +5,20 @@ import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
-import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -72,59 +75,80 @@ data class AppNotification(
     }
 }
 
-class NotificationsController(private val auth: AuthController) {
+/** Where notifications come from; tests swap in a fake through the app container. */
+interface NotificationsSource {
+    suspend fun load(): List<AppNotification>
+
+    /** Emits when a new notification for [userId] arrives. */
+    fun changes(userId: String): Flow<Unit>
+    suspend fun markAllRead()
+}
+
+object SupabaseNotifications : NotificationsSource {
+    override suspend fun load(): List<AppNotification> =
+        Backend.client.postgrest.from("notifications")
+            .select(Columns.raw("id, kind, item_id, read_at, created_at, items(item_name)")) {
+                order("created_at", Order.DESCENDING)
+                limit(50)
+            }.decodeList<NotificationRow>()
+            .map { AppNotification.fromRow(it) }
+
+    override fun changes(userId: String): Flow<Unit> = flow {
+        val ch = Backend.client.channel("notifications:$userId")
+        try {
+            val inserts = ch.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+                table = "notifications"
+                filter("user_id", FilterOperator.EQ, userId)
+            }
+            ch.subscribe()
+            inserts.collect { emit(Unit) }
+        } finally {
+            withContext(NonCancellable) { runCatching { ch.unsubscribe() } }
+        }
+    }
+
+    override suspend fun markAllRead() {
+        Backend.client.postgrest.from("notifications").update(
+            buildJsonObject { put("read_at", Instant.now().toString()) }
+        ) {
+            filter { exact("read_at", null) }
+        }
+    }
+}
+
+class NotificationsController(
+    private val auth: AuthController,
+    private val source: NotificationsSource = SupabaseNotifications,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _items = MutableStateFlow<List<AppNotification>>(emptyList())
     val items: StateFlow<List<AppNotification>> = _items.asStateFlow()
 
     private var currentUser: String? = null
-    private var channel: RealtimeChannel? = null
     private var listenJob: Job? = null
 
     init {
         scope.launch {
+            // A demo build never has a user id, so the source is only reached with a real or fake session.
             auth.userId.collect { uid ->
-                val activeUser = if (Backend.isDemo) null else uid
-                if (activeUser == currentUser) return@collect
-                currentUser = activeUser
+                if (uid == currentUser) return@collect
+                currentUser = uid
                 listenJob?.cancel()
                 listenJob = null
-                channel?.let { ch -> launch { runCatching { ch.unsubscribe() } } }
-                channel = null
                 _items.value = emptyList()
-                if (activeUser != null) {
+                if (uid != null) {
                     load()
-                    subscribe(activeUser)
+                    listenJob = scope.launch {
+                        runCatching { source.changes(uid).collect { load() } }
+                    }
                 }
-            }
-        }
-    }
-
-    private fun subscribe(userId: String) {
-        listenJob = scope.launch {
-            runCatching {
-                val ch = Backend.client.channel("notifications:$userId")
-                channel = ch
-                val flow = ch.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
-                    table = "notifications"
-                    filter("user_id", FilterOperator.EQ, userId)
-                }
-                ch.subscribe()
-                flow.collect { load() }
             }
         }
     }
 
     suspend fun load() {
-        runCatching {
-            val rows = Backend.client.postgrest.from("notifications")
-                .select(Columns.raw("id, kind, item_id, read_at, created_at, items(item_name)")) {
-                    order("created_at", Order.DESCENDING)
-                    limit(50)
-                }.decodeList<NotificationRow>()
-            _items.value = rows.map { AppNotification.fromRow(it) }
-        }
+        runCatching { source.load() }.onSuccess { _items.value = it }
     }
 
     fun markAllRead() {
@@ -132,13 +156,7 @@ class NotificationsController(private val auth: AuthController) {
         if (current.none { !it.read }) return
         _items.value = current.map { it.asRead }
         scope.launch {
-            runCatching {
-                Backend.client.postgrest.from("notifications").update(
-                    buildJsonObject { put("read_at", Instant.now().toString()) }
-                ) {
-                    filter { exact("read_at", null) }
-                }
-            }
+            runCatching { source.markAllRead() }
         }
     }
 }

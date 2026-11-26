@@ -3,9 +3,14 @@ package io.github.heliokii.campustrackr
 import android.content.Context
 import io.github.heliokii.campustrackr.data.AccountRepository
 import io.github.heliokii.campustrackr.data.AuthController
+import io.github.heliokii.campustrackr.data.ChatRepository
+import io.github.heliokii.campustrackr.data.ChatSource
+import io.github.heliokii.campustrackr.data.ClaimsRepository
+import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.ConnectivityMonitor
 import io.github.heliokii.campustrackr.data.ItemsRepository
 import io.github.heliokii.campustrackr.data.NotificationsController
+import io.github.heliokii.campustrackr.data.NotificationsSource
 import io.github.heliokii.campustrackr.data.OfflineStore
 import io.github.heliokii.campustrackr.data.OnnxEmbedder
 import io.github.heliokii.campustrackr.data.Places
@@ -14,12 +19,19 @@ import io.github.heliokii.campustrackr.data.SemanticSearch
 import io.github.heliokii.campustrackr.data.SettingsStore
 import io.github.heliokii.campustrackr.data.SqliteOfflineStore
 import io.github.heliokii.campustrackr.data.SqliteVectorStore
+import io.github.heliokii.campustrackr.data.SupabaseNotifications
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class AppContainer(context: Context) {
+class AppContainer(
+    context: Context,
+    val auth: AuthController = AuthController(),
+    val claims: ClaimsSource = ClaimsRepository,
+    val chat: ChatSource = ChatRepository,
+    notificationsSource: NotificationsSource = SupabaseNotifications,
+) {
     private val appContext = context.applicationContext
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -29,8 +41,7 @@ class AppContainer(context: Context) {
     val items = ItemsRepository(storeProvider = { offlineStore }, connectivity = connectivity)
     val report = ReportRepository(storeProvider = { offlineStore }, connectivity = connectivity)
     val account = AccountRepository(storeProvider = { offlineStore })
-    val auth = AuthController()
-    val notifications = NotificationsController(auth)
+    val notifications = NotificationsController(auth, notificationsSource)
     val semantic = SemanticSearch(
         embedderFactory = { OnnxEmbedder.load(appContext) },
         storeFactory = { SqliteVectorStore(appContext) },

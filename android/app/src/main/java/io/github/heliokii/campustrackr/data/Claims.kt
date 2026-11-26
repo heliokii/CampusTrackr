@@ -70,7 +70,15 @@ private data class IdOnlyRow(val id: String)
 
 private const val CLAIM_COLUMNS = "id, item_id, proof, proof_path, status, reject_reason, created_at, decided_at, items($ITEM_COLUMNS)"
 
-object ClaimsRepository {
+/** The claim calls the screens make; tests swap in a fake through the app container. */
+interface ClaimsSource {
+    suspend fun submitClaim(itemId: String, proof: String, photo: ByteArray?): SubmitClaimResult
+    suspend fun viewerOf(itemId: String): Viewer
+    suspend fun loadDashboard(): Dashboard
+    suspend fun decideClaim(id: String, approve: Boolean, reason: String = "")
+}
+
+object ClaimsRepository : ClaimsSource {
     fun validateProof(proof: String): String? {
         val text = proof.trim()
         if (text.length < 10) return "Add a detail that isn't in the photo, like a mark or a sticker."
@@ -81,7 +89,7 @@ object ClaimsRepository {
     fun claimTaken(error: Throwable): Boolean =
         error is PostgrestRestException && (error.code == "42501" || error.code == "23505")
 
-    suspend fun submitClaim(itemId: String, proof: String, photo: ByteArray?): SubmitClaimResult {
+    override suspend fun submitClaim(itemId: String, proof: String, photo: ByteArray?): SubmitClaimResult {
         val row = Backend.client.postgrest.from("claims").insert(
             buildJsonObject {
                 put("item_id", itemId)
@@ -109,7 +117,7 @@ object ClaimsRepository {
         }
     }
 
-    suspend fun viewerOf(itemId: String): Viewer = coroutineScope {
+    override suspend fun viewerOf(itemId: String): Viewer = coroutineScope {
         val mineDeferred = async {
             Backend.client.postgrest.rpc("owns_item", buildJsonObject { put("item", itemId) }).decodeAs<Boolean>()
         }
@@ -125,7 +133,7 @@ object ClaimsRepository {
         Viewer(mine = mine, claim = row?.let { Claim.fromRow(it) })
     }
 
-    suspend fun loadDashboard(): Dashboard = coroutineScope {
+    override suspend fun loadDashboard(): Dashboard = coroutineScope {
         val me = Backend.client.auth.currentUserOrNull()!!.id
         val reportRows = Backend.client.postgrest.rpc("my_items") {
             select(Columns.raw(ITEM_COLUMNS))
@@ -157,7 +165,7 @@ object ClaimsRepository {
         )
     }
 
-    suspend fun decideClaim(id: String, approve: Boolean, reason: String = "") {
+    override suspend fun decideClaim(id: String, approve: Boolean, reason: String) {
         val changed = Backend.client.postgrest.from("claims").update(
             buildJsonObject {
                 put("status", if (approve) "approved" else "rejected")
