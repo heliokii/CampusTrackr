@@ -191,16 +191,25 @@ class ItemsRepository(
     }
 
     companion object {
-        fun returnStep(status: ItemStatus, claim: ClaimStatus? = null): Int = when {
-            status == ItemStatus.RESOLVED -> 4
+        /** Who still has to confirm a return ("owner" or "finder"); null unless exactly one side has. */
+        fun waitingOn(status: ItemStatus, finderConfirmed: Boolean, ownerConfirmed: Boolean): String? = when {
+            status == ItemStatus.RESOLVED || finderConfirmed == ownerConfirmed -> null
+            finderConfirmed -> "owner"
+            else -> "finder"
+        }
+
+        /** The current step in returnSteps(waitingOn): waiting adds one between Approved and Returned. */
+        fun returnStep(status: ItemStatus, claim: ClaimStatus? = null, waitingOn: String? = null): Int = when {
+            status == ItemStatus.RESOLVED || waitingOn != null -> 4
             claim == ClaimStatus.APPROVED -> 3
             status == ItemStatus.PENDING_CLAIM -> 2
             else -> 1
         }
 
         /** The status in words, from the same step as the Return Path. [claim] is the claim this person can see. */
-        fun statusText(item: Item, claim: ClaimStatus? = null): String {
+        fun statusText(item: Item, claim: ClaimStatus? = null, waitingOn: String? = null): String {
             if (item.status == ItemStatus.ARCHIVED) return "Archived"
+            if (waitingOn != null) return "Waiting for the $waitingOn to confirm"
             return when (returnStep(item.status, claim)) {
                 4 -> "Returned"
                 3 -> "Claim approved"

@@ -72,7 +72,6 @@ import io.github.heliokii.campustrackr.data.ChatRepository
 import io.github.heliokii.campustrackr.data.ClaimStatus
 import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.Format
-import io.github.heliokii.campustrackr.data.Item
 import io.github.heliokii.campustrackr.data.ItemStatus
 import io.github.heliokii.campustrackr.data.ItemsRepository
 import io.github.heliokii.campustrackr.theme.AppRadius
@@ -86,11 +85,11 @@ import io.github.heliokii.campustrackr.ui.common.PrimaryButton
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.common.SheetFrame
 import io.github.heliokii.campustrackr.ui.form.FormError
-import io.github.heliokii.campustrackr.ui.signature.RETURN_STEPS
+import io.github.heliokii.campustrackr.ui.signature.returnSteps
 import io.github.heliokii.campustrackr.ui.signature.Stamp
 import kotlinx.coroutines.launch
 
-/** `/chat/:id`: the handover chat for one approved claim. The finder marks the item returned. */
+/** `/chat/:id`: the handover chat for one approved claim. Both sides confirm the return. */
 @Composable
 fun ThreadScreen(
     id: String,
@@ -103,7 +102,8 @@ fun ThreadScreen(
     load: suspend (String) -> Conversation? = { ChatRepository.loadThread(it) },
     send: suspend (String, String) -> ChatMessage = { cid, body -> ChatRepository.sendMessage(cid, body) },
     listen: (String, (ChatMessage) -> Unit) -> () -> Unit = { cid, cb -> ChatRepository.listenToThread(cid, cb) },
-    markReturned: suspend (String) -> Unit = { ChatRepository.markItemReturned(it) },
+    confirmReturn: suspend (String) -> Boolean = { ChatRepository.confirmReturn(it) },
+    withdrawReturn: suspend (String) -> Unit = { ChatRepository.withdrawReturn(it) },
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -118,7 +118,8 @@ fun ThreadScreen(
     var sending by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    var confirmReturnItem by remember { mutableStateOf<Item?>(null) }
+    var confirming by remember { mutableStateOf(false) }
+    var undoing by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     if (listState.isScrollInProgress) {
@@ -179,6 +180,22 @@ fun ThreadScreen(
                 sending = false
                 error = "Couldn't send your message. Check your connection and try again."
             }
+        }
+    }
+
+    fun undoReturn() {
+        undoing = true
+        scope.launch {
+            try {
+                withdrawReturn(id)
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            } catch (_: Throwable) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onToast("Couldn't undo that. Check your connection and try again.")
+            }
+            // reload either way: a refused undo usually means the other side confirmed first
+            openThread()
+            undoing = false
         }
     }
 
@@ -275,7 +292,8 @@ fun ThreadScreen(
                     Column(modifier = Modifier.fillMaxSize()) {
                         ThreadHeader(
                             chat = activeChat,
-                            onMarkReturned = { confirmReturnItem = it },
+                            onMarkReturned = { confirming = true },
+                            onUndo = if (undoing) null else ::undoReturn,
                             onViewReport = { activeChat.item?.let { onOpenItem(it.id) } },
                         )
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -324,13 +342,14 @@ fun ThreadScreen(
         }
     }
 
-    confirmReturnItem?.let { item ->
+    val activeChat = chat
+    if (confirming && activeChat != null) {
         ReturnSheet(
-            itemId = item.id,
-            markReturned = markReturned,
-            onDismiss = { didReturn ->
-                confirmReturnItem = null
-                if (didReturn) scope.launch { openThread() }
+            chat = activeChat,
+            confirmReturn = confirmReturn,
+            onDismiss = { didConfirm ->
+                confirming = false
+                if (didConfirm) scope.launch { openThread() }
             },
             onToast = onToast,
         )
@@ -341,13 +360,17 @@ fun ThreadScreen(
 @Composable
 private fun ThreadHeader(
     chat: Conversation,
-    onMarkReturned: (Item) -> Unit,
+    onMarkReturned: () -> Unit,
+    onUndo: (() -> Unit)?,
     onViewReport: () -> Unit,
 ) {
     val c = LocalAppColors.current
     val item = chat.item
-    val step = ItemsRepository.returnStep(item?.status ?: ItemStatus.PENDING_CLAIM, claim = ClaimStatus.APPROVED)
-    val returned = step == RETURN_STEPS.size
+    val status = item?.status ?: ItemStatus.PENDING_CLAIM
+    val waitingOn = chat.waitingOn
+    val steps = returnSteps(waitingOn)
+    val step = ItemsRepository.returnStep(status, claim = ClaimStatus.APPROVED, waitingOn = waitingOn)
+    val returned = status == ItemStatus.RESOLVED
 
     Column(
         modifier = Modifier
@@ -356,12 +379,18 @@ private fun ThreadHeader(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Stamp(
-            text = "Step 0$step / 0${RETURN_STEPS.size} · ${RETURN_STEPS[step - 1]}",
+            text = "Step 0$step / 0${steps.size} · ${steps[step - 1]}",
             color = if (returned) c.accentInk else c.ink,
         )
         if (returned) {
             Text(
                 text = "Returned. This report is now closed.",
+                style = AppType.bodySm.copy(color = c.text),
+            )
+        }
+        if (!returned && chat.iConfirmed) {
+            Text(
+                text = "Waiting for the ${if (chat.finder) "owner" else "finder"} to confirm",
                 style = AppType.bodySm.copy(color = c.text),
             )
         }
@@ -371,9 +400,13 @@ private fun ThreadHeader(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                if (chat.finder && !returned) {
+                if (!returned && chat.iConfirmed) {
+                    InkTextButton(onPressed = onUndo) {
+                        Text("Undo")
+                    }
+                } else if (!returned) {
                     SecondaryButton(
-                        onPressed = { onMarkReturned(item) },
+                        onPressed = onMarkReturned,
                         fillWidth = false,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     ) {
@@ -536,9 +569,9 @@ private fun ThreadComposer(
 
 @Composable
 private fun ReturnSheet(
-    itemId: String,
-    markReturned: suspend (String) -> Unit,
-    onDismiss: (returned: Boolean) -> Unit,
+    chat: Conversation,
+    confirmReturn: suspend (String) -> Boolean,
+    onDismiss: (confirmed: Boolean) -> Unit,
     onToast: (String) -> Unit,
 ) {
     val c = LocalAppColors.current
@@ -546,16 +579,17 @@ private fun ReturnSheet(
     val haptic = LocalHapticFeedback.current
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val other = if (chat.finder) "owner" else "finder"
 
     fun save() {
         busy = true
         error = null
         scope.launch {
             try {
-                markReturned(itemId)
+                val closed = confirmReturn(chat.claimId)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onDismiss(true)
-                onToast("Returned. This report is now closed.")
+                onToast(if (closed) "Returned. This report is now closed." else "Confirmed. Waiting for the $other to confirm.")
             } catch (_: Throwable) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 busy = false
@@ -578,7 +612,8 @@ private fun ReturnSheet(
                 modifier = Modifier.semantics { heading() },
             )
             Text(
-                text = "Do this once the owner has it back. The report closes and leaves Browse.",
+                text = (if (chat.finder) "Do this once the owner has it back." else "Do this once you have it back.") +
+                    if (chat.waitingOn != null) " The report closes and leaves Browse." else " The report closes when the $other confirms too.",
                 style = AppType.bodyUi.copy(color = c.text),
             )
             error?.let { FormError(it) }

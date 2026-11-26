@@ -170,6 +170,9 @@ fun ItemScreen(
         }
         else -> {
             val activeItem = item!!
+            val waitingOn = viewer?.let {
+                ItemsRepository.waitingOn(activeItem.status, it.finderConfirmed, it.ownerConfirmed)
+            }
             val b = Places.buildingById(activeItem.buildingId)
             val alt = listOfNotNull(
                 activeItem.name,
@@ -240,7 +243,7 @@ fun ItemScreen(
                         "Where" to Format.placeLong(b, activeItem.floor),
                         "When" to Format.formatWhen(activeItem.happenedAt),
                         // Held back until this person's claim is known, so an approved claimant never reads "Claim pending".
-                        if (viewerLoading) null else "Status" to ItemsRepository.statusText(activeItem, viewer?.claim?.status),
+                        if (viewerLoading) null else "Status" to ItemsRepository.statusText(activeItem, viewer?.claim?.status, waitingOn),
                     ),
                 )
 
@@ -268,7 +271,10 @@ fun ItemScreen(
                         style = AppType.title.copy(color = c.ink),
                         modifier = Modifier.semantics { heading() },
                     )
-                    ReturnPath(step = ItemsRepository.returnStep(activeItem.status, claim = viewer?.claim?.status))
+                    ReturnPath(
+                        step = ItemsRepository.returnStep(activeItem.status, viewer?.claim?.status, waitingOn),
+                        waitingOn = waitingOn,
+                    )
                 }
 
                 Text(
