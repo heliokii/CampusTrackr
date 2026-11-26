@@ -60,8 +60,7 @@ class AppContainer(
     val offlineStore: OfflineStore by lazy { SqliteOfflineStore(appContext) }
     val items = ItemsRepository(storeProvider = { offlineStore }, connectivity = connectivity, demoItems = demoItems)
     val report = ReportRepository(storeProvider = { offlineStore }, connectivity = connectivity, remote = reportRemote, onSent = changes::fire)
-    val account: AccountSource =
-        accountSource ?: AccountRepository(storeProvider = { offlineStore }, onDeleted = changes::fire)
+    val account = (accountSource ?: AccountRepository(storeProvider = { offlineStore })).signalling(changes)
     val notifications = NotificationsController(auth.userId, notificationSource, changes)
     val semantic = SemanticSearch(
         embedderFactory = { OnnxEmbedder.load(appContext) },

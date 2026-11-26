@@ -20,6 +20,8 @@ import io.github.heliokii.campustrackr.data.ItemStatus
 import io.github.heliokii.campustrackr.data.NotificationKind
 import io.github.heliokii.campustrackr.data.Viewer
 import io.github.heliokii.campustrackr.navigation.AppRoute
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -164,6 +166,16 @@ class LiveUpdatesTest {
 
         shows(approvedText)
         assertBellShowsOne()
+    }
+
+    @Test
+    fun deletingTheAccountFiresTheSignal() {
+        app.launch()
+        val before = app.container.changes.version.value
+
+        runBlocking { app.container.account.deleteAccount() }
+
+        assertEquals(before + 1, app.container.changes.version.value)
     }
 
     @Test

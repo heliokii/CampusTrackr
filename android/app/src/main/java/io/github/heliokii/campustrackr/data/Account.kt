@@ -39,10 +39,7 @@ interface AccountSource {
     suspend fun deleteAccount()
 }
 
-class AccountRepository(
-    private val storeProvider: () -> OfflineStore,
-    private val onDeleted: () -> Unit = {},
-) : AccountSource {
+class AccountRepository(private val storeProvider: () -> OfflineStore) : AccountSource {
     override suspend fun loadAccount(): Account = coroutineScope {
         val user = Backend.client.auth.currentUserOrNull()!!
 
@@ -96,7 +93,6 @@ class AccountRepository(
                 store.remove(r.id)
             }
         }
-        onDeleted()
     }
 
     companion object {

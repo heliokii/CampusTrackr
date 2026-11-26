@@ -88,3 +88,14 @@ fun ChatSource.signalling(changes: ChangeSignal): ChatSource {
         }
     }
 }
+
+/** Deleting the account takes this student's reports and claims with it. */
+fun AccountSource.signalling(changes: ChangeSignal): AccountSource {
+    val source = this
+    return object : AccountSource by source {
+        override suspend fun deleteAccount() {
+            source.deleteAccount()
+            changes.fire()
+        }
+    }
+}
