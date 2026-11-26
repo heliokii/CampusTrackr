@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -79,7 +78,7 @@ fun claimStatusWord(s: ClaimStatus): String = when (s) {
     ClaimStatus.REJECTED -> "Not approved"
 }
 
-/** `/manage-dashboard` (the Claims tab): claims on my reports, my claims, and my reports. */
+/** `/manage-dashboard` (the Activity tab): claims on my reports, my claims, and my reports. */
 @Composable
 fun DashboardScreen(
     container: AppContainer,
@@ -97,7 +96,7 @@ fun DashboardScreen(
     val scope = rememberCoroutineScope()
     val signedIn by container.auth.signedIn.collectAsState()
 
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf<Int?>(null) } // null until picked
     var data by remember { mutableStateOf<Dashboard?>(null) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
@@ -108,6 +107,11 @@ fun DashboardScreen(
         runCatching { container.claims.loadDashboard() }
             .onSuccess {
                 data = it
+                // First open: a claim waiting for a decision, else my claims, else the empty Responses.
+                if (tab == null) {
+                    val toDecide = it.received.any { c -> c.status == ClaimStatus.PENDING }
+                    tab = if (!toDecide && it.mine.isNotEmpty()) 1 else 0
+                }
                 loading = false
                 refreshing = false
             }
@@ -160,7 +164,7 @@ fun DashboardScreen(
     ) {
         Segmented(
             labels = listOf("Responses", "My claims", "My reports"),
-            value = tab,
+            value = tab ?: 0,
             onChanged = { tab = it },
         )
         when {
@@ -187,7 +191,7 @@ fun DashboardScreen(
             }
             else -> {
                 val d = data!!
-                when (tab) {
+                when (tab ?: 0) {
                     0 -> {
                         if (d.received.isEmpty()) {
                             Note(

@@ -25,7 +25,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
 
-enum class NotificationKind { CLAIM_RECEIVED, CLAIM_APPROVED, CLAIM_REJECTED }
+enum class NotificationKind { CLAIM_RECEIVED, CLAIM_APPROVED, CLAIM_REJECTED, RETURN_CONFIRMED, RETURNED }
 
 @Serializable
 data class NotificationItemRef(@SerialName("item_name") val itemName: String? = null)
@@ -56,6 +56,8 @@ data class AppNotification(
             kind = when (r.kind) {
                 "claim_approved" -> NotificationKind.CLAIM_APPROVED
                 "claim_rejected" -> NotificationKind.CLAIM_REJECTED
+                "return_confirmed" -> NotificationKind.RETURN_CONFIRMED
+                "returned" -> NotificationKind.RETURNED
                 else -> NotificationKind.CLAIM_RECEIVED
             },
             itemId = r.itemId,
@@ -70,6 +72,8 @@ data class AppNotification(
                 NotificationKind.CLAIM_RECEIVED -> "Someone claimed $name. Check their proof."
                 NotificationKind.CLAIM_APPROVED -> "Your claim on $name was approved."
                 NotificationKind.CLAIM_REJECTED -> "Your claim on $name wasn't approved."
+                NotificationKind.RETURN_CONFIRMED -> "The other side confirmed the return of $name. Confirm it too."
+                NotificationKind.RETURNED -> "Both sides confirmed the return of $name."
             }
         }
     }
