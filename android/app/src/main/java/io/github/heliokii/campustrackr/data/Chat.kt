@@ -16,8 +16,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import java.time.Instant
 
 @Serializable
@@ -93,7 +95,7 @@ interface ChatSource {
     suspend fun loadThread(claimId: String): Conversation?
     suspend fun sendMessage(claimId: String, body: String): ChatMessage
     fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit
-    suspend fun confirmReturn(claimId: String): Boolean
+    suspend fun confirmReturn(claimId: String, lostIds: List<String> = emptyList()): Boolean
     suspend fun withdrawReturn(claimId: String)
 }
 
@@ -172,9 +174,18 @@ object ChatRepository : ChatSource {
         }
     }
 
-    /** Confirms this student's side of the return. True when both have, which closes the report. */
-    override suspend fun confirmReturn(claimId: String): Boolean =
-        Backend.client.postgrest.rpc("confirm_return", buildJsonObject { put("claim_id", claimId) }).decodeAs<Boolean>()
+    /**
+     * Confirms this student's side of the return. True when both have, which closes the report.
+     * [lostIds] are the student's own lost reports to close along with it.
+     */
+    override suspend fun confirmReturn(claimId: String, lostIds: List<String>): Boolean =
+        Backend.client.postgrest.rpc(
+            "confirm_return",
+            buildJsonObject {
+                put("claim_id", claimId)
+                if (lostIds.isNotEmpty()) putJsonArray("lost_item_ids") { lostIds.forEach { add(it) } }
+            },
+        ).decodeAs<Boolean>()
 
     override suspend fun withdrawReturn(claimId: String) {
         Backend.client.postgrest.rpc("withdraw_return", buildJsonObject { put("claim_id", claimId) })

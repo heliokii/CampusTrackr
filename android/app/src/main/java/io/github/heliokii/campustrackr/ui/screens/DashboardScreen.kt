@@ -49,6 +49,7 @@ import io.github.heliokii.campustrackr.data.ClaimStatus
 import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Dashboard
 import io.github.heliokii.campustrackr.data.Format
+import io.github.heliokii.campustrackr.data.ItemStatus
 import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
@@ -62,6 +63,7 @@ import io.github.heliokii.campustrackr.ui.common.ItemPhoto
 import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.NotificationBell
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReturnControls
 import io.github.heliokii.campustrackr.ui.common.ProofPhoto
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.common.SheetFrame
@@ -131,6 +133,20 @@ fun DashboardScreen(
     }
 
     val waiting = data?.received?.count { it.status == ClaimStatus.PENDING } ?: 0
+
+    @Composable
+    fun returnControls(claim: Claim, finder: Boolean) {
+        val item = claim.item ?: return
+        ReturnControls(
+            claim = claim,
+            status = item.status,
+            finder = finder,
+            chat = container.chat,
+            claims = container.claims,
+            onToast = onToast,
+            onChanged = { scope.launch { refresh(pull = false) } },
+        )
+    }
 
     AppScaffold(
         root = true,
@@ -214,6 +230,7 @@ fun DashboardScreen(
                                     onOpenItem = onOpenItem,
                                     onOpenChat = onOpenChat,
                                     onDecide = { approve -> decisionTarget = claim to approve },
+                                    returnControls = { returnControls(claim, finder = true) },
                                 )
                             }
                         }
@@ -234,6 +251,7 @@ fun DashboardScreen(
                                     claim = claim,
                                     onOpenItem = onOpenItem,
                                     onOpenChat = onOpenChat,
+                                    returnControls = { returnControls(claim, finder = false) },
                                 )
                             }
                         }
@@ -280,6 +298,7 @@ private fun ResponseCard(
     onOpenItem: (String) -> Unit,
     onOpenChat: (String) -> Unit,
     onDecide: (approve: Boolean) -> Unit,
+    returnControls: @Composable () -> Unit,
 ) {
     val c = LocalAppColors.current
     val item = claim.item
@@ -349,12 +368,14 @@ private fun ResponseCard(
             ClaimStatus.APPROVED -> {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "You approved this claim. Plan the handover in a private chat.",
+                        if (item?.status == ItemStatus.RESOLVED) "Returned. This report is now closed."
+                        else "You approved this claim. Plan the handover in a private chat.",
                         style = AppType.bodySm.copy(color = c.muted),
                     )
                     SecondaryButton(onPressed = { onOpenChat(claim.id) }) {
                         Text("Open chat")
                     }
+                    returnControls()
                 }
             }
             ClaimStatus.REJECTED -> {
@@ -372,13 +393,16 @@ private fun MyClaimCard(
     claim: Claim,
     onOpenItem: (String) -> Unit,
     onOpenChat: (String) -> Unit,
+    returnControls: @Composable () -> Unit,
 ) {
     val c = LocalAppColors.current
     val item = claim.item
     val reason = claim.rejectReason ?: ""
     val statusMsg = when (claim.status) {
         ClaimStatus.PENDING -> "Waiting for the finder to check your proof."
-        ClaimStatus.APPROVED -> "Approved. A private chat is open to plan the handover."
+        ClaimStatus.APPROVED ->
+            if (item?.status == ItemStatus.RESOLVED) "Returned. This report is now closed."
+            else "Approved. A private chat is open to plan the handover."
         ClaimStatus.REJECTED -> if (reason.isEmpty()) "Not approved." else "Not approved. The finder said: \"$reason\""
     }
 
@@ -403,6 +427,7 @@ private fun MyClaimCard(
             SecondaryButton(onPressed = { onOpenChat(claim.id) }) {
                 Text("Open chat")
             }
+            returnControls()
         }
     }
 }

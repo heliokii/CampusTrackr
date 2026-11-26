@@ -2,7 +2,7 @@ package io.github.heliokii.campustrackr.ui.form
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,9 +50,9 @@ fun ConsentCheck(
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 48.dp)
                 .clip(RoundedCornerShape(AppRadius.md))
-                .clickable(enabled = enabled, role = Role.Checkbox) {
+                .toggleable(value = value, enabled = enabled, role = Role.Checkbox) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onChanged(!value)
+                    onChanged(it)
                 }
                 .padding(vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),

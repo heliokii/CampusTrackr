@@ -52,6 +52,7 @@ import io.github.heliokii.campustrackr.ui.common.ItemCard
 import io.github.heliokii.campustrackr.ui.common.ItemPhoto
 import io.github.heliokii.campustrackr.ui.common.PhotoViewerDialog
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReturnControls
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.signature.FoundTag
 import io.github.heliokii.campustrackr.ui.signature.ReturnPath
@@ -129,6 +130,14 @@ fun ItemScreen(
             }
     }
 
+    // in place, so the screen doesn't blink back to its skeleton
+    fun reloadReturn() {
+        scope.launch {
+            runCatching { container.items.getItem(id) }.onSuccess { item = it ?: item }
+            runCatching { container.claims.viewerOf(id) }.onSuccess { viewer = it }
+        }
+    }
+
     when {
         loading -> {
             AppScaffold(
@@ -169,7 +178,7 @@ fun ItemScreen(
         }
         else -> {
             val activeItem = item!!
-            val waitingOn = viewer?.let {
+            val waitingOn = viewer?.claim?.handover?.let {
                 ItemsRepository.waitingOn(activeItem.status, it.finderConfirmed, it.ownerConfirmed)
             }
             val b = Places.buildingById(activeItem.buildingId)
@@ -255,6 +264,19 @@ fun ItemScreen(
                     onOpenAuth = { onOpenAuth("/item/${activeItem.id}") },
                     onOpenDashboard = onOpenDashboard,
                     onOpenChat = onOpenChat,
+                    returnControls = {
+                        viewer?.claim?.let {
+                            ReturnControls(
+                                claim = it,
+                                status = activeItem.status,
+                                finder = viewer?.mine == true,
+                                chat = container.chat,
+                                claims = container.claims,
+                                onToast = onToast,
+                                onChanged = ::reloadReturn,
+                            )
+                        }
+                    },
                     onClaim = {
                         if (claimSheetContent != null) {
                             claiming = true
@@ -344,6 +366,7 @@ private fun ItemActions(
     onOpenAuth: () -> Unit,
     onOpenDashboard: () -> Unit,
     onOpenChat: (String) -> Unit,
+    returnControls: @Composable () -> Unit,
     onClaim: () -> Unit,
 ) {
     val c = LocalAppColors.current
@@ -398,6 +421,7 @@ private fun ItemActions(
             ActionNote("This is your report.", statusMsg)
             if (approvedClaim != null) {
                 PrimaryButton(label = "Open chat", onPressed = { onOpenChat(approvedClaim.id) })
+                returnControls()
             }
             SecondaryButton(onPressed = onOpenDashboard) {
                 Text("View claims")
@@ -419,6 +443,7 @@ private fun ItemActions(
                 ActionNote("Claim approved.", "A private chat is open to plan the handover.")
             }
             PrimaryButton(label = "Open chat", onPressed = { onOpenChat(approvedClaim.id) })
+            returnControls()
         }
         return
     }

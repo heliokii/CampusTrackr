@@ -462,6 +462,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - **Tabs:** segmented control with a sliding pill: **Responses received**, **My claims**, **My reports**, each with a tabular count.
 - **Claim rows:** index `01`, item thumbnail and name, proof text and proof photo, status chip, then **Approve claim** (primary) or **Reject** (secondary; asks for an optional reason that goes in the email).
 - **My reports:** each row shows its Return Path in compact form and a **Mark as returned** action once a chat exists.
+- **In the app:** approved claim cards under **Responses** and **My claims**, and the item screen, show **Mark as returned** to the finder and the owner, then the waiting text with **Undo**. **My reports** has no return action of its own.
 
 ### 4.7 Chat · `/chat` (protected)
 
@@ -469,7 +470,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - **Thread header:** item name, compact Return Path, **Mark as returned** (both sides; the report closes when both have confirmed).
 - **Handover helpers** *(proposed)*: suggested meeting points as chips (Library guard desk, CICS lobby, Student Service Center).
 - **Bubbles:** own in ink, other in tint; timestamps in muted mono. New messages are announced through a polite `role="log"` region.
-- **In the app *(proposed)*:** the Chat tab lists one chat per approved claim (item, Approved or Returned, the last message); the thread at `/chat/:id` covers the bottom bar, and its id is the claim's. The two people are "the finder" and "the owner" to each other, never names. The thread header shows `STEP 03 / 04 · APPROVED` instead of the full Return Path, with **View report**, and **Mark as returned** for both (a confirm sheet). After the first confirmation the stamp reads `STEP 04 / 05 · OWNER TO CONFIRM` (or `FINDER`), and the person who confirmed sees "Waiting for the owner to confirm" (or "the finder") with **Undo**. The second one closes the report: "Returned. This report is now closed." A meeting-point chip writes "Can we meet at the CICS lobby?" into the message without sending it. Claim rows on the Claims tab and the item screen offer **Open chat** once a claim is approved. The chat stays open after the return; there are no read receipts or message notifications yet.
+- **In the app *(proposed)*:** the Chat tab lists one chat per approved claim (item, Approved or Returned, the last message); the thread at `/chat/:id` covers the bottom bar, and its id is the claim's. The two people are "the finder" and "the owner" to each other, never names. The thread header shows `STEP 03 / 04 · APPROVED` instead of the full Return Path, with **View report**, and **Mark as returned** for both (a confirm sheet). After the first confirmation the stamp reads `STEP 04 / 05 · OWNER TO CONFIRM` (or `FINDER`), and the person who confirmed sees "Waiting for the owner to confirm" (or "the finder") with **Undo**. The second one closes the report: "Returned. This report is now closed." A meeting-point chip writes "Can we meet at the CICS lobby?" into the message without sending it. Claim rows on the Claims tab and the item screen offer **Open chat** once a claim is approved, with the same **Mark as returned** and **Undo** as the thread. The owner's confirm sheet lists their own open lost reports, all unticked; ticked ones close when both have confirmed. The chat stays open after the return; there are no read receipts or message notifications yet.
 
 ### 4.8 Sign in and register · `/auth`
 
@@ -609,6 +610,7 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 | Approved | "Claim approved. A private chat is open to plan the handover." |
 | Returned | "Returned. This report is now closed." |
 | Confirm sheet | "Do this once you have it back. The report closes when the finder confirms too." (the finder reads "once the owner has it back … when the owner confirms too") |
+| Confirm sheet, owner's lost reports | "Close your lost reports too" · "Ticked reports close when the return is complete." · "Couldn't load your lost reports. You can still mark this as returned." |
 | One side confirmed | "Confirmed. Waiting for the owner to confirm." (toast) · "Waiting for the owner to confirm" with **Undo** |
 | Undo failed | "Couldn't undo that. Check your connection and try again." |
 | Bell, return | "The other side confirmed the return of {item}. Confirm it too." · "Both sides confirmed the return of {item}." |
@@ -939,6 +941,8 @@ erDiagram
 
 **Two-sided returns (`0010_return_confirmation.sql`):** `conversations` gains `finder_confirmed_at` and `owner_confirmed_at` (nullable; the API roles can't write them). Two security-definer functions, for the chat's two people only, on an approved claim whose report isn't resolved: `confirm_return(claim_id)` sets the caller's time (a second call changes nothing) and returns true when that closed the report; `withdraw_return(claim_id)` clears it. The first confirmation writes a `return_confirmed` notification to the other side and the report stays `pending_claim`; the second sets it `resolved` and writes `returned` to both. Notifications hold the kind and item (and claim) only, no text. A trigger on `items` refuses a student's direct update to `resolved` while the report has an approved claim *(proposed: otherwise the finder could still close it alone)*; the desk's `release_item()` is unchanged.
 
+**Closing lost reports with a return (`0011_return_closes_lost.sql`):** `confirm_return(claim_id, lost_item_ids)` also takes an optional list of the caller's own active lost reports; anything else in it is ignored. They wait in `return_closes` (claim, item; no access for the API roles, so the other side never learns what was ticked) and are set `resolved` when the return resolves. `withdraw_return` drops the caller's ticks. A report the desk releases with `release_item()` closes no ticked lost reports.
+
 **Deleting an account (`0008_deletion.sql`, A11):** the `delete-account` Edge Function checks the caller's session, refuses desk and admin accounts, removes the student's report photos, proof photos (theirs and those on claims to their reports) and profile photo, then deletes the auth user; profiles, reports, claims, notifications and chats go by cascade. A trigger reopens an item (`active`) when a pending or approved claim on it is deleted this way. The desk keeps its release time, with the releaser and the claim emptied.
 
 **Security desk (`0007_desk.sql`):** `desk_items` (the item, its shelf or box, who logged it and when, who released it, when, and the approved claim it went to), readable only by staff (`is_staff()`: the `desk` and `admin` roles, set in the SQL editor). Staff may insert only the item and the shelf, as themselves, and only for found reports; nobody updates or deletes a row. `release_item(item)` (security definer) needs staff, an approved claim and an unreleased row, records the release and closes the report (`resolved`). Desk items are ordinary found reports filed from the desk account, so claims, notifications and the handover chat work as for any report.
@@ -1028,7 +1032,7 @@ CampusTrackr/
 │   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
 ├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
 ├── supabase/
-│   ├── migrations/               # 0001_core.sql to 0010_return_confirmation.sql (never edit an applied one)
+│   ├── migrations/               # 0001_core.sql to 0011_return_closes_lost.sql (never edit an applied one)
 │   ├── functions/                # notify-email (claim emails), delete-account (A11)
 │   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
 ├── CLAUDE.md · DESIGN.md · README.md
@@ -1106,6 +1110,7 @@ Widget tests run on a 360dp phone in light and dark:
 - **`report_screen_test.dart`**: the four steps with their checks, values kept going back, links that fill the form, a report kept on the phone when sending gets no answer, and the guidelines on every step.
 - **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned, empty and error states, the guidelines, 200% text).
 - **`ReturnTest.kt`** *(Android)*: both sides confirm and undo in the chat, the second confirmation closes the report, the waiting step and its words, and the two return notifications.
+- **`ReturnAnywhereTest.kt`** *(Android)*: confirm and undo from the item screen and both claim cards, the owner's lost-report checkboxes, and no controls once returned or outside the handover.
 - **`desk_test.dart`**: where an item stands at the desk (on shelf, claim to check, to release, released; a rejected claim puts it back), reading a desk row, the shelf check, and the desk on stand-in data (the tabs, a claim to check, a release and its record, the page for anyone but staff, a failed load, an intake that fails and is tried again with the same report id), with the guidelines and 200% text.
 - **`offline_test.dart`**: a load keeps a copy of the open reports; with no answer (no network, a timeout) the copy comes back with its time and the app is marked offline, while a refusal from the server stays an error; waiting reports go only as their account, a refused one stays while the rest go on, no answer stops the run; report ids are UUID v4; the banner's words. **`browse_test.dart`** and **`report_screen_test.dart`** add the banner (search still works, the guidelines, 200% text) and a report kept on the phone when sending gets no answer (toast, fresh form, waiting note).
 - **From A3**, the full journey (sign in, report an item with a photo, see it in the catalog) runs against a test Supabase project.

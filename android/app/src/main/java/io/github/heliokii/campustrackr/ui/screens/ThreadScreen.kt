@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -71,6 +70,7 @@ import io.github.heliokii.campustrackr.data.ChatMessage
 import io.github.heliokii.campustrackr.data.ChatRepository
 import io.github.heliokii.campustrackr.data.ChatSource
 import io.github.heliokii.campustrackr.data.ClaimStatus
+import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.Format
 import io.github.heliokii.campustrackr.data.ItemStatus
@@ -83,8 +83,9 @@ import io.github.heliokii.campustrackr.ui.common.InkTextButton
 import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.PillChip
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReturnSheet
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
-import io.github.heliokii.campustrackr.ui.common.SheetFrame
+import io.github.heliokii.campustrackr.ui.common.UndoReturnButton
 import io.github.heliokii.campustrackr.ui.form.FormError
 import io.github.heliokii.campustrackr.ui.signature.returnSteps
 import io.github.heliokii.campustrackr.ui.signature.Stamp
@@ -101,6 +102,7 @@ fun ThreadScreen(
     onOpenItem: (String) -> Unit,
     onToast: (String) -> Unit,
     source: ChatSource,
+    claims: ClaimsSource,
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -116,7 +118,6 @@ fun ThreadScreen(
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var confirming by remember { mutableStateOf(false) }
-    var undoing by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     if (listState.isScrollInProgress) {
@@ -177,22 +178,6 @@ fun ThreadScreen(
                 sending = false
                 error = "Couldn't send your message. Check your connection and try again."
             }
-        }
-    }
-
-    fun undoReturn() {
-        undoing = true
-        scope.launch {
-            try {
-                source.withdrawReturn(id)
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            } catch (_: Throwable) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onToast("Couldn't undo that. Check your connection and try again.")
-            }
-            // reload either way: a refused undo usually means the other side confirmed first
-            openThread()
-            undoing = false
         }
     }
 
@@ -290,7 +275,9 @@ fun ThreadScreen(
                         ThreadHeader(
                             chat = activeChat,
                             onMarkReturned = { confirming = true },
-                            onUndo = if (undoing) null else ::undoReturn,
+                            undo = {
+                                UndoReturnButton(id, source, onToast, onChanged = { scope.launch { openThread() } })
+                            },
                             onViewReport = { activeChat.item?.let { onOpenItem(it.id) } },
                         )
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
@@ -342,8 +329,11 @@ fun ThreadScreen(
     val activeChat = chat
     if (confirming && activeChat != null) {
         ReturnSheet(
-            chat = activeChat,
-            confirmReturn = source::confirmReturn,
+            claimId = activeChat.claimId,
+            finder = activeChat.finder,
+            otherConfirmed = activeChat.waitingOn != null,
+            chat = source,
+            claims = claims,
             onDismiss = { didConfirm ->
                 confirming = false
                 if (didConfirm) scope.launch { openThread() }
@@ -358,7 +348,7 @@ fun ThreadScreen(
 private fun ThreadHeader(
     chat: Conversation,
     onMarkReturned: () -> Unit,
-    onUndo: (() -> Unit)?,
+    undo: @Composable () -> Unit,
     onViewReport: () -> Unit,
 ) {
     val c = LocalAppColors.current
@@ -398,9 +388,7 @@ private fun ThreadHeader(
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 if (!returned && chat.iConfirmed) {
-                    InkTextButton(onPressed = onUndo) {
-                        Text("Undo")
-                    }
+                    undo()
                 } else if (!returned) {
                     SecondaryButton(
                         onPressed = onMarkReturned,
@@ -559,74 +547,6 @@ private fun ThreadComposer(
                     tint = if (canSend) c.page else c.muted,
                     modifier = Modifier.size(22.dp),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReturnSheet(
-    chat: Conversation,
-    confirmReturn: suspend (String) -> Boolean,
-    onDismiss: (confirmed: Boolean) -> Unit,
-    onToast: (String) -> Unit,
-) {
-    val c = LocalAppColors.current
-    val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    val other = if (chat.finder) "owner" else "finder"
-
-    fun save() {
-        busy = true
-        error = null
-        scope.launch {
-            try {
-                val closed = confirmReturn(chat.claimId)
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onDismiss(true)
-                onToast(if (closed) "Returned. This report is now closed." else "Confirmed. Waiting for the $other to confirm.")
-            } catch (_: Throwable) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                busy = false
-                error = "Couldn't mark it returned. Check your connection and try again."
-            }
-        }
-    }
-
-    SheetFrame(onDismiss = { if (!busy) onDismiss(false) }) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = Gutter, end = Gutter, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Text(
-                text = "Mark as returned?",
-                style = AppType.title.copy(color = c.ink),
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = (if (chat.finder) "Do this once the owner has it back." else "Do this once you have it back.") +
-                    if (chat.waitingOn != null) " The report closes and leaves Browse." else " The report closes when the $other confirms too.",
-                style = AppType.bodyUi.copy(color = c.text),
-            )
-            error?.let { FormError(it) }
-            PrimaryButton(
-                label = "Mark as returned",
-                busy = busy,
-                busyLabel = "Saving…",
-                onPressed = ::save,
-            )
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                InkTextButton(onPressed = if (busy) null else { { onDismiss(false) } }) {
-                    Text("Cancel")
-                }
             }
         }
     }
