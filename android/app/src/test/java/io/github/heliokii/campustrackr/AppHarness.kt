@@ -77,6 +77,8 @@ class AppHarness : TestRule {
 
     val account = FakeAccount()
     var filedItemId = "sample-01"
+    /** Runs while a report is being sent; suspend in it to keep the send in flight. */
+    var whileSending: suspend () -> Unit = {}
     /** Fires the app's change signal, as a write or the other side would. */
     fun fire() {
         ui.runOnUiThread { container.changes.fire() }
@@ -106,7 +108,10 @@ class AppHarness : TestRule {
             chat = chat,
             notificationSource = notifications,
             demoItems = { items },
-            reportRemote = { _, _ -> SendReportResult(filedItemId, failedPhotos = 0) },
+            reportRemote = { _, _ ->
+                whileSending()
+                SendReportResult(filedItemId, failedPhotos = 0)
+            },
             accountSource = account,
         )
         runBlocking { container.settings.setThemeMode(theme) }

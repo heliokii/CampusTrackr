@@ -103,13 +103,19 @@ class ReportWizardViewModel : ViewModel() {
     var formError by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
 
+    /** A shortcut tapped while sending; [sent] applies it. */
+    private var waiting: AppRoute.Report? = null
+
     /**
      * The one way a shortcut opens the form. Returns false, changing nothing, when it would overwrite
      * an unfinished report: ask the student, then call again with [replace].
      */
     fun start(report: AppRoute.Report, replace: Boolean = false): Boolean {
-        // The send in flight resets the form when it ends, which would wipe anything put here now.
-        if (busy) return true
+        // The draft belongs to the send in flight until it ends.
+        if (busy) {
+            waiting = report
+            return true
+        }
 
         val lost = when (report.type) {
             "lost" -> true
@@ -147,6 +153,22 @@ class ReportWizardViewModel : ViewModel() {
         errors = emptyMap()
         formError = null
         busy = false
+        waiting = null
+    }
+
+    /** The send went through: a fresh form, then the shortcut tapped meanwhile. True if there was one. */
+    fun sent(): Boolean {
+        val next = waiting
+        reset()
+        next?.let { start(it) }
+        return next != null
+    }
+
+    /** The send failed: the draft stays, so the shortcut is dropped rather than overwrite it later. */
+    fun failed(message: String) {
+        busy = false
+        waiting = null
+        formError = message
     }
 }
 
@@ -232,27 +254,27 @@ fun ReportScreen(
                 val filed = container.report.sendReport(row, photos)
                 launch { runCatching { container.items.listItems(refresh = true) } }
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                vm.reset()
+                val shortcut = vm.sent()
                 val n = filed.failedPhotos
                 onToast(
                     if (n == 0) "Report filed."
                     else "Report filed. $n ${if (n == 1) "photo didn't" else "photos didn't"} upload."
                 )
-                onOpenItem(filed.id)
+                // A shortcut tapped meanwhile is on the form now; don't cover it with the filed report.
+                if (!shortcut) onOpenItem(filed.id)
             } catch (e: Throwable) {
                 if (isOfflineError(e)) {
                     val kept = runCatching { container.report.queueReport(row, photos) }.isSuccess
                     if (kept) {
                         container.connectivity.setOffline(true)
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        vm.reset()
+                        vm.sent()
                         onToast("Saved on this phone. It sends when you're back online.")
                         return@launch
                     }
                 }
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                vm.busy = false
-                vm.formError = "Couldn't send your report. Check your connection and try again."
+                vm.failed("Couldn't send your report. Check your connection and try again.")
             }
         }
     }

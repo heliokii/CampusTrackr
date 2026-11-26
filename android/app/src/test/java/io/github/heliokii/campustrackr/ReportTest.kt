@@ -171,7 +171,7 @@ class ReportTest {
     }
 
     @Test
-    fun aShortcutLeavesAReportThatIsBeingSentAlone() {
+    fun aShortcutTappedWhileSendingOpensOnceTheSendIsThrough() {
         val vm = ReportWizardViewModel()
         vm.draft = vm.draft.copy(lost = true, name = "Silver bottle")
         vm.step = 4
@@ -180,6 +180,30 @@ class ReportTest {
         assertTrue(vm.start(foundUmbrella))
         assertEquals(4, vm.step)
         assertEquals("Silver bottle", vm.draft.name)
+
+        assertTrue(vm.sent())
+        assertFalse(vm.busy)
+        assertEquals(2, vm.step)
+        assertEquals(false, vm.draft.lost)
+        assertEquals("Black umbrella", vm.draft.name)
+    }
+
+    @Test
+    fun aFailedSendKeepsItsDraftAndForgetsTheShortcut() {
+        val vm = ReportWizardViewModel()
+        vm.draft = vm.draft.copy(lost = true, name = "Silver bottle")
+        vm.step = 4
+        vm.busy = true
+        vm.start(foundUmbrella)
+
+        vm.failed("Sample error")
+        assertFalse(vm.busy)
+        assertEquals(4, vm.step)
+        assertEquals("Silver bottle", vm.draft.name)
+
+        // a later send goes through: the form is simply empty again
+        assertFalse(vm.sent())
+        assertTrue(vm.draft.pristine)
     }
 
     @Test
