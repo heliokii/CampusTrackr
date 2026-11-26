@@ -170,6 +170,20 @@ class FakeChat : ChatSource {
 
     override suspend fun confirmReturn(claimId: String, lostIds: List<String>) = onConfirm(lostIds)
     override suspend fun withdrawReturn(claimId: String) = onWithdraw()
+
+    /** Hiding works like the database: this student's side of [conversations] changes. Throw from [onHide] to fail. */
+    var onHide: () -> Unit = {}
+
+    override suspend fun hideChat(claimId: String) {
+        onHide()
+        setHidden(claimId, Instant.now())
+    }
+
+    override suspend fun unhideChat(claimId: String) = setHidden(claimId, null)
+
+    private fun setHidden(claimId: String, at: Instant?) {
+        conversations = conversations.map { if (it.claimId == claimId) it.copy(hiddenAt = at) else it }
+    }
 }
 
 class FakeAccount : AccountSource {
