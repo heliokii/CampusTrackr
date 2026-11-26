@@ -467,10 +467,10 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 ### 4.7 Chat · `/chat` (protected)
 
 - **Layout:** conversation list (item name, small status tag, last message, time) and the thread. On mobile, list and thread are separate screens that slide side by side.
-- **Thread header:** item name, compact Return Path, **Mark as returned** (finder only).
+- **Thread header:** item name, compact Return Path, **Mark as returned** (both sides; the report closes when both have confirmed).
 - **Handover helpers** *(proposed)*: suggested meeting points as chips (Library guard desk, CICS lobby, Student Service Center).
 - **Bubbles:** own in ink, other in tint; timestamps in muted mono. New messages are announced through a polite `role="log"` region.
-- **In the app *(proposed)*:** the Chat tab lists one chat per approved claim (item, Approved or Returned, the last message); the thread at `/chat/:id` covers the bottom bar, and its id is the claim's. The two people are "the finder" and "the owner" to each other, never names. The thread header shows `STEP 03 / 04 · APPROVED` instead of the full Return Path, with **View report**, and **Mark as returned** for the finder (a confirm sheet, then "Returned. This report is now closed."). A meeting-point chip writes "Can we meet at the CICS lobby?" into the message without sending it. Claim rows on the Activity tab and the item screen offer **Open chat** once a claim is approved. The chat stays open after the return; there are no read receipts or message notifications yet.
+- **In the app *(proposed)*:** the Chat tab lists one chat per approved claim (item, Approved or Returned, the last message); the thread at `/chat/:id` covers the bottom bar, and its id is the claim's. The two people are "the finder" and "the owner" to each other, never names. The thread header shows `STEP 03 / 04 · APPROVED` instead of the full Return Path, with **View report**, and **Mark as returned** for both (a confirm sheet). After the first confirmation the stamp reads `STEP 04 / 05 · OWNER TO CONFIRM` (or `FINDER`), and the person who confirmed sees "Waiting for the owner to confirm" (or "the finder") with **Undo**. The second one closes the report: "Returned. This report is now closed." A meeting-point chip writes "Can we meet at the CICS lobby?" into the message without sending it. Claim rows on the Activity tab and the item screen offer **Open chat** once a claim is approved. The chat stays open after the return; there are no read receipts or message notifications yet.
 
 ### 4.8 Sign in and register · `/auth`
 
@@ -540,7 +540,9 @@ stateDiagram-v2
 | `1` Reported | The report exists | `items.status = active` |
 | `2` Claimed | A claim is waiting | `claims.status = pending` |
 | `3` Approved | Proof accepted, chat open | `claims.status = approved` |
-| `4` Returned | Handover confirmed (orange) | `items.status = resolved` |
+| `4` Returned | Both sides confirmed (orange) | `items.status = resolved` |
+
+While only one side has confirmed, the path has a fifth step between Approved and Returned, the current one: "Owner to confirm" or "Finder to confirm", whoever still has to (`conversations.finder_confirmed_at` / `owner_confirmed_at`, one of them set). The status row then reads "Waiting for the owner (or finder) to confirm". Returned is then step 4 of 4 again.
 
 The item screen's status row reads the same step, from the report's status and the claim this person can see: "Waiting for its owner" or "Still missing" (1), "Claim pending" (2), "Claim approved" (3), "Returned" (4). An archived report reads "Archived". Students who can't see the claim stay on step 2 until the item is returned.
 
@@ -608,6 +610,10 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 | Claim sent | "Claim sent. We'll tell you when the finder replies." |
 | Approved | "Claim approved. A private chat is open to plan the handover." |
 | Returned | "Returned. This report is now closed." |
+| Confirm sheet | "Do this once you have it back. The report closes when the finder confirms too." (the finder reads "once the owner has it back … when the owner confirms too") |
+| One side confirmed | "Confirmed. Waiting for the owner to confirm." (toast) · "Waiting for the owner to confirm" with **Undo** |
+| Undo failed | "Couldn't undo that. Check your connection and try again." |
+| Bell, return | "The other side confirmed the return of {item}. Confirm it too." · "Both sides confirmed the return of {item}." |
 | Unfinished report | "Replace your unfinished report?" · "Replace starts a new one and clears what you typed. Keep goes back to it." · **Replace** · **Keep** |
 | Offline | "Offline. Searching items saved on this phone, last updated 9:42 AM." |
 | Field error | "Add a detail that isn't in the photo, like a mark or a sticker." |
@@ -685,8 +691,10 @@ sequenceDiagram
     Finder->>UI: Opens /chat to agree on a handover point
     Loser->>UI: Responds in /chat (real-time messaging)
     Note over Finder,Loser: Physical handover completed on campus
-    Finder->>UI: Marks item as "Returned"
-    UI->>DB: Updates item status to "resolved" (hidden from active Browse)
+    Finder->>UI: Taps "Mark as returned"
+    UI->>DB: confirm_return: one side, the owner is told
+    Loser->>UI: Taps "Mark as returned"
+    UI->>DB: confirm_return: both sides, status "resolved" (hidden from active Browse)
 ```
 
 ---
@@ -894,6 +902,8 @@ erDiagram
         uuid item_id FK
         uuid finder_id FK
         uuid owner_id FK
+        timestamptz finder_confirmed_at "0010"
+        timestamptz owner_confirmed_at "0010"
         timestamptz created_at
     }
 
@@ -927,7 +937,9 @@ erDiagram
 
 **Claims and notifications (`0004_claims.sql`):** `claims` (item, claimant, proof, proof photo path, status `pending` / `approved` / `rejected`, optional rejection reason, decided time) with one pending claim per item; `notifications` (recipient, kind `claim_received` / `claim_approved` / `claim_rejected`, item, claim, read time) with no text. Triggers hold the item (`pending_claim`) when a claim arrives, reopen it on rejection, and write the notifications. A guard trigger lets the finder or desk decide once and the claimant attach one proof photo. Proof photos live in the private `proofs` bucket at `<claim id>/0.webp`, readable by the claimant, the reporter and desk staff through signed links. `my_items()` lists the caller's own reports. Notifications are published to Realtime.
 
-**Handover chat (`0005_chat.sql`):** a trigger opens one `conversations` row when a claim goes from pending to approved, keyed by that claim (`claim_id` is the primary key, so the chat needs no id of its own), with the item, the finder (the item's reporter) and the owner (the claimant). Only those two read the chat and its `messages` (`in_conversation()`), and they can only write as themselves; the API roles may insert just `conversation_id` and `body`, and nobody edits or deletes a message. A new item policy lets the owner keep reading the item after it is returned. The finder marks it returned through the existing reporter update (`items.status = resolved`). Messages are published to Realtime. *(Proposed changes to the planned model: no `last_message_at`, since the list sorts by its last message, and no `is_read`, since there are no read receipts yet.)* The two can see each other's user ids, which link to nothing: profiles are read-own and `items.reporter_id` stays hidden.
+**Handover chat (`0005_chat.sql`):** a trigger opens one `conversations` row when a claim goes from pending to approved, keyed by that claim (`claim_id` is the primary key, so the chat needs no id of its own), with the item, the finder (the item's reporter) and the owner (the claimant). Only those two read the chat and its `messages` (`in_conversation()`), and they can only write as themselves; the API roles may insert just `conversation_id` and `body`, and nobody edits or deletes a message. A new item policy lets the owner keep reading the item after it is returned. Marking it returned is `0010`, below. Messages are published to Realtime. *(Proposed changes to the planned model: no `last_message_at`, since the list sorts by its last message, and no `is_read`, since there are no read receipts yet.)* The two can see each other's user ids, which link to nothing: profiles are read-own and `items.reporter_id` stays hidden.
+
+**Two-sided returns (`0010_return_confirmation.sql`):** `conversations` gains `finder_confirmed_at` and `owner_confirmed_at` (nullable; the API roles can't write them). Two security-definer functions, for the chat's two people only, on an approved claim whose report isn't resolved: `confirm_return(claim_id)` sets the caller's time (a second call changes nothing) and returns true when that closed the report; `withdraw_return(claim_id)` clears it. The first confirmation writes a `return_confirmed` notification to the other side and the report stays `pending_claim`; the second sets it `resolved` and writes `returned` to both. Notifications hold the kind and item (and claim) only, no text. A trigger on `items` refuses a student's direct update to `resolved` while the report has an approved claim *(proposed: otherwise the finder could still close it alone)*; the desk's `release_item()` is unchanged.
 
 **Deleting an account (`0008_deletion.sql`, A11):** the `delete-account` Edge Function checks the caller's session, refuses desk and admin accounts, removes the student's report photos, proof photos (theirs and those on claims to their reports) and profile photo, then deletes the auth user; profiles, reports, claims, notifications and chats go by cascade. A trigger reopens an item (`active`) when a pending or approved claim on it is deleted this way. The desk keeps its release time, with the releaser and the claim emptied.
 
@@ -1018,7 +1030,7 @@ CampusTrackr/
 │   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
 ├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
 ├── supabase/
-│   ├── migrations/               # 0001_core.sql to 0008_deletion.sql (one file per milestone)
+│   ├── migrations/               # 0001_core.sql to 0010_return_confirmation.sql (never edit an applied one)
 │   ├── functions/                # notify-email (claim emails), delete-account (A11)
 │   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
 ├── CLAUDE.md · DESIGN.md · README.md
@@ -1069,9 +1081,9 @@ Flutter 3.50 stable, Android Studio with the Android SDK (licences accepted), an
 
 The app never sends email: it has no other student's address and holds no EmailJS key. A database webhook calls an Edge Function for each new notification; the function reads the recipient's address from Supabase Auth and sends through EmailJS.
 
-1. EmailJS: create a service, and one template per kind (claim received, approved, rejected) that uses `{{to_email}}` as the recipient and `{{message}}`, `{{item_name}}` and `{{reason}}` in the body. Under Account, Security, allow the API for non-browser applications.
+1. EmailJS: create a service, and one template per kind (claim received, approved, rejected; return confirmed, returned) that uses `{{to_email}}` as the recipient and `{{message}}`, `{{item_name}}` and `{{reason}}` in the body. Under Account, Security, allow the API for non-browser applications.
 2. `supabase functions deploy notify-email --no-verify-jwt` (the webhook authenticates with its own header instead).
-3. `supabase secrets set WEBHOOK_SECRET=... EMAILJS_SERVICE_ID=... EMAILJS_PUBLIC_KEY=... EMAILJS_PRIVATE_KEY=... EMAILJS_TEMPLATE_CLAIM_RECEIVED=... EMAILJS_TEMPLATE_CLAIM_APPROVED=... EMAILJS_TEMPLATE_CLAIM_REJECTED=...` (a missing template means that kind sends no email).
+3. `supabase secrets set WEBHOOK_SECRET=... EMAILJS_SERVICE_ID=... EMAILJS_PUBLIC_KEY=... EMAILJS_PRIVATE_KEY=... EMAILJS_TEMPLATE_CLAIM_RECEIVED=... EMAILJS_TEMPLATE_CLAIM_APPROVED=... EMAILJS_TEMPLATE_CLAIM_REJECTED=... EMAILJS_TEMPLATE_RETURN_CONFIRMED=... EMAILJS_TEMPLATE_RETURNED=...` (a missing template means that kind sends no email).
 4. Dashboard, Database, Webhooks: on `public.notifications` INSERT, call the `notify-email` function with the header `x-webhook-secret` set to the same secret.
 
 ---
@@ -1094,7 +1106,8 @@ Widget tests run on a 360dp phone in light and dark:
 - **`campus_map_test.dart`**: the campus from the bundled GeoJSON (outline, roads, 17 buildings, bounds, centers), one slab per floor with its gap, the picked floor in orange with the floors above it hidden, hotspot tint short of the selection color, open-report counts; the map panel without its map (list, building, floors, View items here, Report here, the picker), the guidelines and 200% text.
 - **`account_test.dart`**: the theme and the welcome survive a restart, initials, the returned count, Account (profile, counts, theme switch, failed load, deleting the account after a confirm, a desk account sent to the security office, the desk link for staff) and Home (both actions), with the guidelines (the delete sheet too) and 200% text.
 - **`report_screen_test.dart`**: the four steps with their checks, values kept going back, links that fill the form, a report kept on the phone when sending gets no answer, and the guidelines on every step.
-- **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned for the finder only, empty and error states, the guidelines, 200% text).
+- **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned, empty and error states, the guidelines, 200% text).
+- **`ReturnTest.kt`** *(Android)*: both sides confirm and undo in the chat, the second confirmation closes the report, the waiting step and its words, and the two return notifications.
 - **`desk_test.dart`**: where an item stands at the desk (on shelf, claim to check, to release, released; a rejected claim puts it back), reading a desk row, the shelf check, and the desk on stand-in data (the tabs, a claim to check, a release and its record, the page for anyone but staff, a failed load, an intake that fails and is tried again with the same report id), with the guidelines and 200% text.
 - **`offline_test.dart`**: a load keeps a copy of the open reports; with no answer (no network, a timeout) the copy comes back with its time and the app is marked offline, while a refusal from the server stays an error; waiting reports go only as their account, a refused one stays while the rest go on, no answer stops the run; report ids are UUID v4; the banner's words. **`browse_test.dart`** and **`report_screen_test.dart`** add the banner (search still works, the guidelines, 200% text) and a report kept on the phone when sending gets no answer (toast, fresh form, waiting note).
 - **From A3**, the full journey (sign in, report an item with a photo, see it in the catalog) runs against a test Supabase project.
