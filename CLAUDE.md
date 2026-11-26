@@ -261,7 +261,7 @@ Milestones run in order. Each one ends with `flutter analyze`, `flutter test` an
 - [x] Camera or gallery photo, compressed to WebP on the phone, uploaded to the `item-photos` bucket (migration `0003_storage.sql`), dashed dropzone
 - [x] Building list + `FloorPicker`; time defaults to now (Asia/Manila)
 - [x] After submit: the item screen plus **Possible matches** from keyword search
-- [x] Extras **(proposed)**: up to 3 photos per report (EXIF, including location, is dropped when compressing); **Report it lost** / **Report it found** from an empty search or a lost report, carrying the words into the form (a link only fills an untouched form)
+- [x] Extras **(proposed)**: up to 3 photos per report (EXIF, including location, is dropped when compressing); **Report it lost** / **Report it found** from an empty search or a lost report, carrying the words into the form (a link opens step 2 with the words; a touched draft asks Replace or Keep first)
 - [x] Reporter privacy: `0003_storage.sql` also stops the API roles reading `items.reporter_id` (see section 4)
 - Deps: `image_picker`, `flutter_image_compress`
 - **Done when:** a signed-in user files lost and found reports end to end against Supabase.

@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
@@ -28,7 +30,6 @@ import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,8 +61,10 @@ import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.data.ReportDraft
 import io.github.heliokii.campustrackr.data.ReportRepository
 import io.github.heliokii.campustrackr.data.isOfflineError
+import io.github.heliokii.campustrackr.navigation.AppRoute
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
+import io.github.heliokii.campustrackr.theme.Gutter
 import io.github.heliokii.campustrackr.theme.LocalAppColors
 import io.github.heliokii.campustrackr.ui.common.AccountButton
 import io.github.heliokii.campustrackr.ui.common.AppScaffold
@@ -71,6 +74,7 @@ import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.PillChip
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
+import io.github.heliokii.campustrackr.ui.common.SheetFrame
 import io.github.heliokii.campustrackr.ui.common.pressScale
 import io.github.heliokii.campustrackr.ui.form.Field
 import io.github.heliokii.campustrackr.ui.form.FormError
@@ -98,29 +102,38 @@ class ReportWizardViewModel : ViewModel() {
     var errors by mutableStateOf<FieldErrors>(emptyMap())
     var formError by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
-    private var lastPrefillKey: String? = null
 
-    fun prefillIfUntouched(type: String?, name: String?, building: String?, floor: String?) {
-        val key = "$type|$name|$building|$floor"
-        if (key == lastPrefillKey) return
-        lastPrefillKey = key
-        if (!draft.pristine) return
+    /**
+     * The one way a shortcut opens the form. Returns false, changing nothing, when it would overwrite
+     * an unfinished report: ask the student, then call again with [replace].
+     */
+    fun start(report: AppRoute.Report, replace: Boolean = false): Boolean {
+        // The send in flight resets the form when it ends, which would wipe anything put here now.
+        if (busy) return true
 
-        val b = Places.buildingById(building)
-        if (b != null) {
-            val parsedFloor = floor?.toIntOrNull()
-            draft = draft.copy(
-                buildingId = b.id,
-                floor = if (parsedFloor != null && parsedFloor in 1..b.levels) parsedFloor else null,
-            )
-        }
-        val lost = when (type) {
+        val lost = when (report.type) {
             "lost" -> true
             "found" -> false
             else -> null
-        } ?: return
-        draft = draft.copy(lost = lost, name = name?.trim() ?: "")
-        step = 2
+        }
+        val name = report.name?.trim().orEmpty()
+        val b = Places.buildingById(report.building)
+        val floor = report.floor?.toIntOrNull()?.takeIf { b != null && it in 1..b.levels }
+
+        // A draft that already holds everything the shortcut carries is kept, with what was typed since.
+        val holdsIt = (lost == null || draft.lost == lost) &&
+            (name.isEmpty() || draft.name.trim() == name) &&
+            (b == null || draft.buildingId == b.id) &&
+            (floor == null || draft.floor == floor)
+        if (!holdsIt || replace) {
+            if (!draft.pristine && !replace) return false
+            draft = ReportDraft(lost = lost, name = name, buildingId = b?.id, floor = floor)
+            step = 1
+        }
+        errors = emptyMap()
+        formError = null
+        if (lost != null) step = 2
+        return true
     }
 
     fun applyPickedPlace(place: PickedPlace) {
@@ -134,7 +147,6 @@ class ReportWizardViewModel : ViewModel() {
         errors = emptyMap()
         formError = null
         busy = false
-        lastPrefillKey = null
     }
 }
 
@@ -144,10 +156,6 @@ class ReportWizardViewModel : ViewModel() {
 fun ReportScreen(
     vm: ReportWizardViewModel,
     container: AppContainer,
-    initialType: String?,
-    initialName: String?,
-    initialBuilding: String?,
-    initialFloor: String?,
     onOpenItem: (String) -> Unit,
     onOpenAuth: () -> Unit,
     onOpenAccount: () -> Unit,
@@ -165,10 +173,6 @@ fun ReportScreen(
     var pickingBuilding by remember { mutableStateOf(false) }
     var pickingDay by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
-
-    LaunchedEffect(initialType, initialName, initialBuilding, initialFloor) {
-        vm.prefillIfUntouched(initialType, initialName, initialBuilding, initialFloor)
-    }
 
     fun back() {
         vm.step--
@@ -590,6 +594,33 @@ fun ReportScreen(
                     ) { Text("OK") }
                 }
             }
+        }
+    }
+}
+
+/** Shown when a shortcut would overwrite an unfinished report. */
+@Composable
+fun ReplaceReportSheet(onReplace: () -> Unit, onKeep: () -> Unit, onDismiss: () -> Unit) {
+    val c = LocalAppColors.current
+    SheetFrame(onDismiss = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = Gutter, end = Gutter, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Text(
+                text = "Replace your unfinished report?",
+                style = AppType.title.copy(color = c.ink),
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = "Replace starts a new one and clears what you typed. Keep goes back to it.",
+                style = AppType.bodyUi.copy(color = c.text),
+            )
+            PrimaryButton(label = "Replace", onPressed = onReplace)
+            SecondaryButton(onPressed = onKeep) { Text("Keep") }
         }
     }
 }
