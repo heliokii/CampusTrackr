@@ -15,7 +15,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,7 +34,6 @@ import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.AppContainer
 import io.github.heliokii.campustrackr.data.Backend
 import io.github.heliokii.campustrackr.data.ClaimStatus
-import io.github.heliokii.campustrackr.data.ClaimsRepository
 import io.github.heliokii.campustrackr.data.Format
 import io.github.heliokii.campustrackr.data.Hit
 import io.github.heliokii.campustrackr.data.Item
@@ -53,11 +51,15 @@ import io.github.heliokii.campustrackr.ui.common.ItemCard
 import io.github.heliokii.campustrackr.ui.common.ItemPhoto
 import io.github.heliokii.campustrackr.ui.common.PhotoViewerDialog
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReturnControls
+import io.github.heliokii.campustrackr.ui.common.ReloadOnChange
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.signature.FoundTag
 import io.github.heliokii.campustrackr.ui.signature.ReturnPath
 import io.github.heliokii.campustrackr.ui.signature.Stamp
 import io.github.heliokii.campustrackr.ui.signature.Ticket
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** `/item/:id`: decide "is this mine?" and act. Never names who reported it. */
@@ -92,42 +94,42 @@ fun ItemScreen(
     var viewerOpen by remember { mutableStateOf(false) }
     var claiming by remember { mutableStateOf(false) }
 
-    LaunchedEffect(id, reloadKey) {
-        loading = true
-        loadError = false
+    // Reloads keep what is on screen: only the first load shows the skeleton, and a failed one keeps the last answer.
+    ReloadOnChange(container.changes, key = id to reloadKey) {
         runCatching { container.items.getItem(id) }
             .onSuccess { loaded ->
                 item = loaded
                 loading = false
+                loadError = false
                 if (loaded != null) {
-                    launch {
-                        runCatching { container.items.listItems() }
-                            .onSuccess { pool -> matches = Search.possibleMatches(loaded, pool) }
-                    }
+                    runCatching { container.items.listItems() }
+                        .onSuccess { pool -> matches = Search.possibleMatches(loaded, pool) }
                 }
             }
             .onFailure {
+                currentCoroutineContext().ensureActive() // left mid-load: nothing failed
                 loading = false
-                loadError = true
+                if (item == null) loadError = true
             }
     }
 
-    LaunchedEffect(id, signedIn, reloadKey) {
-        if (!signedIn || Backend.isDemo) {
+    ReloadOnChange(container.changes, key = Triple(id, signedIn, reloadKey)) {
+        if (!signedIn) {
             viewer = null
             viewerLoading = false
-            return@LaunchedEffect
+            return@ReloadOnChange
         }
-        viewerLoading = true
-        runCatching { ClaimsRepository.viewerOf(id) }
-            .onSuccess {
-                viewer = it
-                viewerLoading = false
-            }
-            .onFailure {
-                viewer = null
-                viewerLoading = false
-            }
+        if (viewer == null) viewerLoading = true
+        runCatching { container.claims.viewerOf(id) }.onSuccess { viewer = it }
+        viewerLoading = false
+    }
+
+    // in place, so the screen doesn't blink back to its skeleton
+    fun reloadReturn() {
+        scope.launch {
+            runCatching { container.items.getItem(id) }.onSuccess { item = it ?: item }
+            runCatching { container.claims.viewerOf(id) }.onSuccess { viewer = it }
+        }
     }
 
     when {
@@ -155,7 +157,14 @@ fun ItemScreen(
                 onHome = onHome,
             ) {
                 Text("Check your connection and try again.", style = AppType.lead.copy(color = c.ink))
-                PrimaryButton(label = "Try again", onPressed = { reloadKey++ })
+                PrimaryButton(
+                    label = "Try again",
+                    onPressed = {
+                        loading = true
+                        loadError = false
+                        reloadKey++
+                    },
+                )
             }
         }
         item == null -> {
@@ -170,6 +179,9 @@ fun ItemScreen(
         }
         else -> {
             val activeItem = item!!
+            val waitingOn = viewer?.claim?.handover?.let {
+                ItemsRepository.waitingOn(activeItem.status, it.finderConfirmed, it.ownerConfirmed, viewer?.mine == true)
+            }
             val b = Places.buildingById(activeItem.buildingId)
             val alt = listOfNotNull(
                 activeItem.name,
@@ -235,11 +247,12 @@ fun ItemScreen(
 
                 FoundTag(
                     lost = activeItem.lost,
-                    rows = listOf(
+                    rows = listOfNotNull(
                         "Category" to Places.categoryLabel(activeItem.categoryId),
                         "Where" to Format.placeLong(b, activeItem.floor),
                         "When" to Format.formatWhen(activeItem.happenedAt),
-                        "Status" to ItemsRepository.statusText(activeItem),
+                        // Held back until this person's claim is known, so an approved claimant never reads "Claim pending".
+                        if (viewerLoading) null else "Status" to ItemsRepository.statusText(activeItem, viewer?.claim?.status, waitingOn),
                     ),
                 )
 
@@ -248,10 +261,23 @@ fun ItemScreen(
                     signedIn = signedIn,
                     viewer = viewer,
                     loading = viewerLoading,
-                    onOpenReport = { onOpenReport(false, activeItem.name) },
+                    onOpenReport = { onOpenReport(!activeItem.lost, activeItem.name) },
                     onOpenAuth = { onOpenAuth("/item/${activeItem.id}") },
                     onOpenDashboard = onOpenDashboard,
                     onOpenChat = onOpenChat,
+                    returnControls = {
+                        viewer?.claim?.let {
+                            ReturnControls(
+                                claim = it,
+                                status = activeItem.status,
+                                finder = viewer?.mine == true,
+                                chat = container.chat,
+                                claims = container.claims,
+                                onToast = onToast,
+                                onChanged = ::reloadReturn,
+                            )
+                        }
+                    },
                     onClaim = {
                         if (claimSheetContent != null) {
                             claiming = true
@@ -267,7 +293,10 @@ fun ItemScreen(
                         style = AppType.title.copy(color = c.ink),
                         modifier = Modifier.semantics { heading() },
                     )
-                    ReturnPath(step = ItemsRepository.returnStep(activeItem.status, claim = viewer?.claim?.status))
+                    ReturnPath(
+                        step = ItemsRepository.returnStep(activeItem.status, viewer?.claim?.status, waitingOn),
+                        waitingOn = waitingOn,
+                    )
                 }
 
                 Text(
@@ -338,6 +367,7 @@ private fun ItemActions(
     onOpenAuth: () -> Unit,
     onOpenDashboard: () -> Unit,
     onOpenChat: (String) -> Unit,
+    returnControls: @Composable () -> Unit,
     onClaim: () -> Unit,
 ) {
     val c = LocalAppColors.current
@@ -364,7 +394,7 @@ private fun ItemActions(
         if (mine) {
             ActionNote(
                 "This is your report.",
-                "Finders see it, and it stays with your other reports on the Claims tab.",
+                "Finders see it, and it stays with your other reports on the Activity tab.",
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -385,13 +415,14 @@ private fun ItemActions(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             val statusMsg = when {
                 returned -> "Returned. This report is now closed."
-                claim?.status == ClaimStatus.PENDING -> "Someone has claimed it. Check their proof on the Claims tab."
+                claim?.status == ClaimStatus.PENDING -> "Someone has claimed it. Check their proof on the Activity tab."
                 claim?.status == ClaimStatus.APPROVED -> "You approved a claim. A private chat is open to plan the handover."
-                else -> "Claims on it show up on the Claims tab, with the proof the claimant gives."
+                else -> "Claims on it show up on the Activity tab, with the proof the claimant gives."
             }
             ActionNote("This is your report.", statusMsg)
             if (approvedClaim != null) {
                 PrimaryButton(label = "Open chat", onPressed = { onOpenChat(approvedClaim.id) })
+                returnControls()
             }
             SecondaryButton(onPressed = onOpenDashboard) {
                 Text("View claims")
@@ -413,6 +444,7 @@ private fun ItemActions(
                 ActionNote("Claim approved.", "A private chat is open to plan the handover.")
             }
             PrimaryButton(label = "Open chat", onPressed = { onOpenChat(approvedClaim.id) })
+            returnControls()
         }
         return
     }
@@ -426,6 +458,7 @@ private fun ItemActions(
                 "The finder is checking their proof. If it's yours too, check back soon.",
             )
             Text(privacyCopy, style = AppType.bodySm.copy(color = c.muted))
+            SecondaryButton(onPressed = onOpenReport) { Text("Report it lost") }
         }
         return
     }
@@ -452,5 +485,6 @@ private fun ItemActions(
             )
         }
         Text(privacyCopy, style = AppType.bodySm.copy(color = c.muted))
+        SecondaryButton(onPressed = onOpenReport) { Text("Report it lost") }
     }
 }

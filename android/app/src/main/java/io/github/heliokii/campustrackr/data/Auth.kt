@@ -92,13 +92,14 @@ object AuthValidation {
         if (next != null && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) next else fallback
 }
 
-class AuthController {
+/** [demoUserId] signs a made-up student in for tests; a real backend's session replaces it. */
+class AuthController(demoUserId: String? = null) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private val _signedIn = MutableStateFlow(false)
+    private val _signedIn = MutableStateFlow(demoUserId != null)
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
-    private val _userId = MutableStateFlow<String?>(null)
+    private val _userId = MutableStateFlow(demoUserId)
     val userId: StateFlow<String?> = _userId.asStateFlow()
 
     private var codeAcceptedFor: String? = null
@@ -125,6 +126,12 @@ class AuthController {
                 }
             }
         }
+    }
+
+    /** Stands in for a finished sign-in in tests, where there is no backend to answer one. */
+    internal fun demoSignIn(userId: String) {
+        _userId.value = userId
+        _signedIn.value = true
     }
 
     val currentEmail: String?
@@ -192,7 +199,13 @@ class AuthController {
     }
 
     suspend fun signOut(): String? = runAuth(AuthStep.SIGN_OUT) {
-        Backend.client.auth.signOut()
+        // Only tests are signed in on demo data; there is no session to end.
+        if (Backend.isDemo) {
+            _signedIn.value = false
+            _userId.value = null
+        } else {
+            Backend.client.auth.signOut()
+        }
     }
 
     private suspend fun runAuth(step: AuthStep, call: suspend () -> Unit): String? {

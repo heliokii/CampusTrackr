@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,9 +47,11 @@ import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.AppContainer
 import io.github.heliokii.campustrackr.data.Claim
 import io.github.heliokii.campustrackr.data.ClaimStatus
-import io.github.heliokii.campustrackr.data.ClaimsRepository
+import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Dashboard
 import io.github.heliokii.campustrackr.data.Format
+import io.github.heliokii.campustrackr.data.ItemStatus
+import io.github.heliokii.campustrackr.data.ItemsRepository
 import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
@@ -62,6 +65,8 @@ import io.github.heliokii.campustrackr.ui.common.ItemPhoto
 import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.NotificationBell
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReturnControls
+import io.github.heliokii.campustrackr.ui.common.ReloadOnChange
 import io.github.heliokii.campustrackr.ui.common.ProofPhoto
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.common.SheetFrame
@@ -79,7 +84,14 @@ fun claimStatusWord(s: ClaimStatus): String = when (s) {
     ClaimStatus.REJECTED -> "Not approved"
 }
 
-/** `/manage-dashboard` (the Claims tab): claims on my reports, my claims, and my reports. */
+/** The chip on a claim card: the item screen's words, except that a rejection stays the claim's own outcome. */
+fun claimChipText(claim: Claim, viewerIsFinder: Boolean): String {
+    val item = claim.item
+    return if (item == null || claim.status == ClaimStatus.REJECTED) claimStatusWord(claim.status)
+    else ItemsRepository.statusText(item, claim.status, claim.waitingOn(item.status, viewerIsFinder))
+}
+
+/** `/manage-dashboard` (the Activity tab): claims on my reports, my claims, and my reports. */
 @Composable
 fun DashboardScreen(
     container: AppContainer,
@@ -91,25 +103,32 @@ fun DashboardScreen(
     onOpenAccount: () -> Unit,
     onHome: () -> Unit,
     onToast: (String) -> Unit,
-    load: suspend () -> Dashboard = { ClaimsRepository.loadDashboard() },
+    /** Set when a notification about a claim on my report brought the student here. */
+    showResponses: Boolean = false,
+    onShowedResponses: () -> Unit = {},
+    visible: Boolean = true,
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
     val signedIn by container.auth.signedIn.collectAsState()
-    val notifications by container.notifications.items.collectAsState()
 
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf<Int?>(null) } // null until picked
     var data by remember { mutableStateOf<Dashboard?>(null) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var decisionTarget by remember { mutableStateOf<Pair<Claim, Boolean>?>(null) }
-    var latestNoticeId by remember { mutableStateOf(notifications.firstOrNull()?.id) }
 
     suspend fun refresh(pull: Boolean) {
         if (!pull && data == null) loading = true
-        runCatching { load() }
+        runCatching { container.claims.loadDashboard() }
             .onSuccess {
                 data = it
+                // First open: a claim waiting for a decision, else my claims, else the empty Responses.
+                // With neither, nothing is picked yet, so a later load can still choose.
+                if (tab == null && (it.received.isNotEmpty() || it.mine.isNotEmpty())) {
+                    val toDecide = it.received.any { c -> c.status == ClaimStatus.PENDING }
+                    tab = if (!toDecide && it.mine.isNotEmpty()) 1 else 0
+                }
                 loading = false
                 refreshing = false
             }
@@ -119,19 +138,30 @@ fun DashboardScreen(
             }
     }
 
-    LaunchedEffect(Unit) {
-        refresh(pull = false)
-    }
+    ReloadOnChange(container.changes, visible) { refresh(pull = false) }
 
-    LaunchedEffect(notifications.firstOrNull()?.id) {
-        val newest = notifications.firstOrNull()?.id
-        if (newest != null && newest != latestNoticeId) {
-            latestNoticeId = newest
-            refresh(pull = false)
+    LaunchedEffect(showResponses) {
+        if (showResponses) {
+            tab = 0
+            onShowedResponses()
         }
     }
 
     val waiting = data?.received?.count { it.status == ClaimStatus.PENDING } ?: 0
+
+    @Composable
+    fun returnControls(claim: Claim, finder: Boolean) {
+        val item = claim.item ?: return
+        ReturnControls(
+            claim = claim,
+            status = item.status,
+            finder = finder,
+            chat = container.chat,
+            claims = container.claims,
+            onToast = onToast,
+            onChanged = { scope.launch { refresh(pull = false) } },
+        )
+    }
 
     AppScaffold(
         root = true,
@@ -155,7 +185,10 @@ fun DashboardScreen(
         actions = {
             NotificationBell(
                 controller = container.notifications,
-                onOpenDashboard = { scope.launch { refresh(pull = false) } },
+                onOpenDashboard = {
+                    tab = 0
+                    scope.launch { refresh(pull = false) }
+                },
                 onOpenItem = onOpenItem,
             )
             AccountButton(
@@ -172,7 +205,7 @@ fun DashboardScreen(
     ) {
         Segmented(
             labels = listOf("Responses", "My claims", "My reports"),
-            value = tab,
+            value = tab ?: 0,
             onChanged = { tab = it },
         )
         when {
@@ -199,7 +232,7 @@ fun DashboardScreen(
             }
             else -> {
                 val d = data!!
-                when (tab) {
+                when (tab ?: 0) {
                     0 -> {
                         if (d.received.isEmpty()) {
                             Note(
@@ -215,6 +248,7 @@ fun DashboardScreen(
                                     onOpenItem = onOpenItem,
                                     onOpenChat = onOpenChat,
                                     onDecide = { approve -> decisionTarget = claim to approve },
+                                    returnControls = { returnControls(claim, finder = true) },
                                 )
                             }
                         }
@@ -235,6 +269,7 @@ fun DashboardScreen(
                                     claim = claim,
                                     onOpenItem = onOpenItem,
                                     onOpenChat = onOpenChat,
+                                    returnControls = { returnControls(claim, finder = false) },
                                 )
                             }
                         }
@@ -251,7 +286,11 @@ fun DashboardScreen(
                             )
                         } else {
                             for (item in d.reports) {
-                                ItemCard(item = item, onTap = { onOpenItem(item.id) })
+                                ItemCard(
+                                    item = item,
+                                    onTap = { onOpenItem(item.id) },
+                                    claim = d.received.firstOrNull { it.itemId == item.id && it.status == ClaimStatus.APPROVED },
+                                )
                             }
                         }
                     }
@@ -264,6 +303,7 @@ fun DashboardScreen(
         DecisionSheet(
             claim = claim,
             approve = approve,
+            claims = container.claims,
             onDismiss = { decided ->
                 decisionTarget = null
                 if (decided) scope.launch { refresh(pull = false) }
@@ -273,6 +313,7 @@ fun DashboardScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ResponseCard(
     index: Int,
@@ -280,6 +321,7 @@ private fun ResponseCard(
     onOpenItem: (String) -> Unit,
     onOpenChat: (String) -> Unit,
     onDecide: (approve: Boolean) -> Unit,
+    returnControls: @Composable () -> Unit,
 ) {
     val c = LocalAppColors.current
     val item = claim.item
@@ -293,19 +335,16 @@ private fun ResponseCard(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
+        // wraps: a waiting status is too long to share the line
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Stamp(index.toString().padStart(2, '0'), color = c.accentInk)
-            Stamp(
-                text = Format.relativeTime(claim.createdAt),
-                small = true,
-                color = c.muted,
-                modifier = Modifier.weight(1f),
-            )
-            StatusChip(claimStatusWord(claim.status))
+            Stamp(text = Format.relativeTime(claim.createdAt), small = true, color = c.muted)
+            StatusChip(claimChipText(claim, viewerIsFinder = true))
         }
 
         if (item != null) {
@@ -349,12 +388,14 @@ private fun ResponseCard(
             ClaimStatus.APPROVED -> {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "You approved this claim. Plan the handover in a private chat.",
+                        if (item?.status == ItemStatus.RESOLVED) "Returned. This report is now closed."
+                        else "You approved this claim. Plan the handover in a private chat.",
                         style = AppType.bodySm.copy(color = c.muted),
                     )
                     SecondaryButton(onPressed = { onOpenChat(claim.id) }) {
                         Text("Open chat")
                     }
+                    returnControls()
                 }
             }
             ClaimStatus.REJECTED -> {
@@ -372,37 +413,33 @@ private fun MyClaimCard(
     claim: Claim,
     onOpenItem: (String) -> Unit,
     onOpenChat: (String) -> Unit,
+    returnControls: @Composable () -> Unit,
 ) {
     val c = LocalAppColors.current
     val item = claim.item
     val reason = claim.rejectReason ?: ""
     val statusMsg = when (claim.status) {
         ClaimStatus.PENDING -> "Waiting for the finder to check your proof."
-        ClaimStatus.APPROVED -> "Approved. A private chat is open to plan the handover."
+        ClaimStatus.APPROVED ->
+            if (item?.status == ItemStatus.RESOLVED) "Returned. This report is now closed."
+            else "Approved. A private chat is open to plan the handover."
         ClaimStatus.REJECTED -> if (reason.isEmpty()) "Not approved." else "Not approved. The finder said: \"$reason\""
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (item != null) {
-            ItemCard(item = item, onTap = { onOpenItem(item.id) })
+            ItemCard(item = item, onTap = { onOpenItem(item.id) }, showStatus = false)
         } else {
             Text("A report that has since closed", style = AppType.bodyUiStrong.copy(color = c.ink))
         }
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            StatusChip(claimStatusWord(claim.status))
-            Text(
-                text = statusMsg,
-                style = AppType.bodySm.copy(color = c.text),
-                modifier = Modifier.weight(1f),
-            )
-        }
+        // stacked: a waiting status is too long to sit beside the message
+        StatusChip(claimChipText(claim, viewerIsFinder = false))
+        Text(statusMsg, style = AppType.bodySm.copy(color = c.text))
         if (claim.status == ClaimStatus.APPROVED) {
             SecondaryButton(onPressed = { onOpenChat(claim.id) }) {
                 Text("Open chat")
             }
+            returnControls()
         }
     }
 }
@@ -412,6 +449,7 @@ private fun MyClaimCard(
 fun DecisionSheet(
     claim: Claim,
     approve: Boolean,
+    claims: ClaimsSource,
     onDismiss: (decided: Boolean) -> Unit,
     onToast: (String) -> Unit,
 ) {
@@ -436,7 +474,7 @@ fun DecisionSheet(
         formError = null
         scope.launch {
             try {
-                ClaimsRepository.decideClaim(claim.id, approve = approve, reason = reason)
+                claims.decideClaim(claim.id, approve = approve, reason = reason)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onDismiss(true)
                 onToast(

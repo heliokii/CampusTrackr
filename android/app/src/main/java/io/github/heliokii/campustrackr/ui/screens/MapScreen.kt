@@ -49,9 +49,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -142,6 +146,7 @@ fun MapScreen(
     pick: Boolean = false,
     onPicked: ((PickedPlace) -> Unit)? = null,
     onCancelPick: (() -> Unit)? = null,
+    header: (@Composable () -> Unit)? = null,
     onViewItems: (buildingId: String, floor: Int?) -> Unit = { _, _ -> },
     onReportHere: (buildingId: String, floor: Int?) -> Unit = { _, _ -> },
 ) {
@@ -210,12 +215,23 @@ fun MapScreen(
         }
     }
 
+    Column(modifier = Modifier.fillMaxSize()) {
+    if (header != null) {
+        // The space is kept while the tab is hidden, so the warm map never resizes.
+        Box(modifier = Modifier.windowInsetsPadding(WindowInsets.statusBars).height(64.dp)) {
+            if (active) header()
+        }
+    }
+    // The picker has no header, so its controls clear the status bar themselves.
+    val topInset = if (header == null) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier
     BoxWithConstraints(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .weight(1f)
             .background(mapBg),
     ) {
         val screenHeightDp = maxHeight
+        var creditBottom by remember { mutableStateOf(0.dp) }
         var sheetFraction by remember { mutableFloatStateOf(0.42f) }
         val animatedHeight by animateDpAsState(
             targetValue = screenHeightDp * sheetFraction,
@@ -224,7 +240,8 @@ fun MapScreen(
         )
 
         val activeCampus = campus
-        if (activeCampus != null) {
+        // MapLibre is native: previews and JVM tests (inspection mode) get everything but the map itself.
+        if (activeCampus != null && !LocalInspectionMode.current) {
             val mapBgArgb = mapBg.toArgb()
             val mapView = remember {
                 MapLibre.getInstance(context)
@@ -406,7 +423,8 @@ fun MapScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .onGloballyPositioned { creditBottom = with(density) { it.boundsInParent().bottom.toDp() } }
+                    .then(topInset)
                     .padding(top = 8.dp, end = 12.dp, start = if (pick) 64.dp else 12.dp)
                     .background(c.page, RoundedCornerShape(AppRadius.sm))
                     .padding(horizontal = 8.dp, vertical = 4.dp),
@@ -422,7 +440,7 @@ fun MapScreen(
                     onClick = onCancelPick,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .then(topInset)
                         .padding(top = 4.dp, start = 8.dp)
                         .size(48.dp)
                         .clip(RoundedCornerShape(AppRadius.md))
@@ -443,7 +461,8 @@ fun MapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(animatedHeight)
+                    .height(minOf(animatedHeight, screenHeightDp - creditBottom - 8.dp)) // never over the credit
+                    .testTag("map-sheet")
                     .clip(sheetShape)
                     .background(c.page)
                     .topRoundedBorder(color = c.ink, width = 1.5.dp, radius = AppRadius.xxl)
@@ -452,6 +471,7 @@ fun MapScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .testTag("map-sheet-handle")
                     .pointerInput(screenHeightDp) {
                         val maxPx = with(density) { screenHeightDp.toPx() }
                         detectVerticalDragGestures(
@@ -521,17 +541,37 @@ fun MapScreen(
                             pick = pick,
                             onBackToAll = { selectBuilding(null) },
                             onSelectFloor = { f -> selectBuilding(selectedBuilding.id, floor = f) },
-                            onUsePlace = { place -> onPicked?.invoke(PickedPlace(selectedBuilding.id, place)) },
                             onViewItems = { onViewItems(selectedBuilding.id, selectedFloor) },
                             onReportHere = { floor -> onReportHere(selectedBuilding.id, floor) },
                         )
                     }
                 }
             }
+            // Pinned under the list, so a long floor list never pushes it out of view.
+            if (pick && selectedBuilding != null) {
+                val floor = placeFloor(selectedBuilding, selectedFloor)
+                Column(
+                    modifier = Modifier.padding(horizontal = Gutter, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    PrimaryButton(
+                        label = "Use this place",
+                        onPressed = if (floor == null) null else {
+                            { onPicked?.invoke(PickedPlace(selectedBuilding.id, floor)) }
+                        },
+                    )
+                    if (floor == null) {
+                        Text("Pick a floor first.", style = AppType.bodySm.copy(color = c.muted))
+                    }
+                }
+            }
             }
         }
     }
+    }
 }
+
+private fun placeFloor(building: Building, selected: Int?): Int? = if (building.levels == 1) 1 else selected
 
 @Composable
 fun MapPickerDialog(
@@ -560,7 +600,6 @@ private fun BuildingDetail(
     pick: Boolean,
     onBackToAll: () -> Unit,
     onSelectFloor: (Int?) -> Unit,
-    onUsePlace: (Int) -> Unit,
     onViewItems: () -> Unit,
     onReportHere: (Int?) -> Unit,
 ) {
@@ -575,8 +614,6 @@ private fun BuildingDetail(
         if (total == 0) "No open reports in this building yet."
         else "${reportsLabel(total)} in this building."
     }
-    val placeFloor = if (building.levels == 1) 1 else selectedFloor
-
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -622,21 +659,11 @@ private fun BuildingDetail(
                 onChanged = onSelectFloor,
             )
         }
-        Spacer(modifier = Modifier.height(12.dp))
-        if (pick) {
-            PrimaryButton(
-                label = "Use this place",
-                onPressed = if (placeFloor == null) null else {
-                    { onUsePlace(placeFloor) }
-                },
-            )
-            if (placeFloor == null) {
-                Text("Pick a floor first.", style = AppType.bodySm.copy(color = c.muted))
-            }
-        } else {
+        if (!pick) {
+            Spacer(modifier = Modifier.height(12.dp))
             PrimaryButton(label = "View items here", onPressed = onViewItems)
             Spacer(modifier = Modifier.height(4.dp))
-            SecondaryButton(onPressed = { onReportHere(placeFloor) }) {
+            SecondaryButton(onPressed = { onReportHere(placeFloor(building, selectedFloor)) }) {
                 Text("Report here")
             }
         }

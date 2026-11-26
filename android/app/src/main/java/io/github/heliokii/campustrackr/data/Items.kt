@@ -105,6 +105,7 @@ fun isOfflineError(e: Throwable): Boolean {
 class ItemsRepository(
     private val storeProvider: () -> OfflineStore,
     private val connectivity: ConnectivityMonitor,
+    private val demoItems: () -> List<Item> = { DemoItems.items },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -117,7 +118,7 @@ class ItemsRepository(
         private set
 
     suspend fun listItems(refresh: Boolean = false): List<Item> {
-        if (Backend.isDemo) return DemoItems.items
+        if (Backend.isDemo) return demoItems()
         if (!refresh) {
             cache?.let { existing ->
                 return existing.await()
@@ -174,7 +175,7 @@ class ItemsRepository(
     }
 
     suspend fun getItem(id: String): Item? {
-        if (Backend.isDemo) return DemoItems.items.firstOrNull { it.id == id }
+        if (Backend.isDemo) return demoItems().firstOrNull { it.id == id }
         return try {
             val row = withTimeout(10_000L) {
                 Backend.client.postgrest.from("items").select(Columns.raw(ITEM_COLUMNS)) {
@@ -191,18 +192,39 @@ class ItemsRepository(
     }
 
     companion object {
-        fun returnStep(status: ItemStatus, claim: ClaimStatus? = null): Int = when {
+        /**
+         * Who still has to confirm a return, as the viewer reads it: "you", "owner" or "finder", so nobody is told to
+         * wait for their own role. Null unless exactly one side has confirmed.
+         */
+        fun waitingOn(status: ItemStatus, finderConfirmed: Boolean, ownerConfirmed: Boolean, viewerIsFinder: Boolean): String? = when {
+            status == ItemStatus.RESOLVED || finderConfirmed == ownerConfirmed -> null
+            !(if (viewerIsFinder) finderConfirmed else ownerConfirmed) -> "you"
+            finderConfirmed -> "owner"
+            else -> "finder"
+        }
+
+        /** [waitingOn] is "you", "owner" or "finder". */
+        fun waitingText(waitingOn: String): String =
+            "Waiting for ${if (waitingOn == "you") "you" else "the $waitingOn"} to confirm"
+
+        /** The current step in returnSteps(waitingOn): waiting for the other side is still step 3. */
+        fun returnStep(status: ItemStatus, claim: ClaimStatus? = null, waitingOn: String? = null): Int = when {
             status == ItemStatus.RESOLVED -> 4
-            claim == ClaimStatus.APPROVED -> 3
+            waitingOn != null || claim == ClaimStatus.APPROVED -> 3
             status == ItemStatus.PENDING_CLAIM -> 2
             else -> 1
         }
 
-        fun statusText(item: Item): String = when (item.status) {
-            ItemStatus.ACTIVE -> if (item.lost) "Still missing" else "Waiting for its owner"
-            ItemStatus.PENDING_CLAIM -> "Claim pending"
-            ItemStatus.RESOLVED -> "Returned"
-            ItemStatus.ARCHIVED -> "Archived"
+        /** The status in words, from the same step as the Return Path. [claim] is the claim this person can see. */
+        fun statusText(item: Item, claim: ClaimStatus? = null, waitingOn: String? = null): String {
+            if (item.status == ItemStatus.ARCHIVED) return "Archived"
+            if (waitingOn != null) return waitingText(waitingOn)
+            return when (returnStep(item.status, claim)) {
+                4 -> "Returned"
+                3 -> "Claim approved"
+                2 -> "Claim pending"
+                else -> if (item.lost) "Still missing" else "Waiting for its owner"
+            }
         }
 
         fun shareText(item: Item): String {

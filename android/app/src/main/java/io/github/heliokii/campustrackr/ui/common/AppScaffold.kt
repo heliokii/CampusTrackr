@@ -113,55 +113,11 @@ fun AppScaffold(
         containerColor = c.page,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(c.page)
-                    .windowInsetsPadding(WindowInsets.statusBars)
-                    .height(64.dp)
-                    .drawBehind {
-                        if (underBar) {
-                            drawLine(
-                                color = c.line,
-                                start = Offset(0f, size.height),
-                                end = Offset(size.width, size.height),
-                                strokeWidth = 1.dp.toPx(),
-                            )
-                        }
-                    }
-                    .padding(start = if (showBack) 4.dp else Gutter),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (showBack) {
-                    IconButton(
-                        onClick = { (onBack ?: onPop)?.invoke() },
-                        modifier = Modifier.size(48.dp),
-                    ) {
-                        Icon(
-                            painter = painterResource(LucideR.drawable.lucide_ic_arrow_left),
-                            contentDescription = "Back",
-                            tint = c.ink,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                }
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart,
-                ) {
-                    if (root || !showBack) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(AppRadius.md))
-                                .clickable(enabled = onHome != null, role = Role.Button) { onHome?.invoke() }
-                                .semantics { contentDescription = "CampusTrackr home" }
-                                .padding(vertical = 12.dp),
-                        ) {
-                            Box(modifier = Modifier.clearAndSetSemantics { }) {
-                                Wordmark()
-                            }
-                        }
-                    } else {
+            AppHeader(
+                onHome = onHome,
+                onBack = if (showBack) { { (onBack ?: onPop)?.invoke() } } else null,
+                title = if (root || !showBack) null else {
+                    {
                         Text(
                             text = title,
                             maxLines = 1,
@@ -172,9 +128,10 @@ fun AppScaffold(
                                 .clearAndSetSemantics { },
                         )
                     }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, content = actions)
-            }
+                },
+                underBar = underBar,
+                actions = actions,
+            )
         },
     ) { innerPadding ->
         val scrollBody: @Composable () -> Unit = {
@@ -250,5 +207,72 @@ fun AppScaffold(
                 scrollBody()
             }
         }
+    }
+}
+
+/** The 64dp bar: back when given, the wordmark (or a collapsed title) and the actions. */
+@Composable
+fun AppHeader(
+    onHome: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    underBar: Boolean = false,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val c = LocalAppColors.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(c.page)
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .height(64.dp)
+            .drawBehind {
+                if (underBar) {
+                    drawLine(
+                        color = c.line,
+                        start = Offset(0f, size.height),
+                        end = Offset(size.width, size.height),
+                        strokeWidth = 1.dp.toPx(),
+                    )
+                }
+            }
+            .padding(start = if (onBack != null) 4.dp else Gutter),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.size(48.dp),
+            ) {
+                Icon(
+                    painter = painterResource(LucideR.drawable.lucide_ic_arrow_left),
+                    contentDescription = "Back",
+                    tint = c.ink,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+        }
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (title != null) {
+                title()
+            } else {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(AppRadius.md))
+                        .clickable(enabled = onHome != null, role = Role.Button) { onHome?.invoke() }
+                        .semantics { contentDescription = "CampusTrackr home" }
+                        .padding(vertical = 12.dp),
+                ) {
+                    Box(modifier = Modifier.clearAndSetSemantics { }) {
+                        Wordmark()
+                    }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }

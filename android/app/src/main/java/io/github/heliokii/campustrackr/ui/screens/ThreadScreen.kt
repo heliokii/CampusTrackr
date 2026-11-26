@@ -33,7 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -67,14 +66,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
+import io.github.heliokii.campustrackr.data.ChangeSignal
 import io.github.heliokii.campustrackr.data.ChatMessage
 import io.github.heliokii.campustrackr.data.ChatRepository
+import io.github.heliokii.campustrackr.data.ChatSource
 import io.github.heliokii.campustrackr.data.ClaimStatus
+import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.Format
-import io.github.heliokii.campustrackr.data.Item
 import io.github.heliokii.campustrackr.data.ItemStatus
 import io.github.heliokii.campustrackr.data.ItemsRepository
+import io.github.heliokii.campustrackr.data.ReturnMark
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
@@ -83,14 +85,19 @@ import io.github.heliokii.campustrackr.ui.common.InkTextButton
 import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.PillChip
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReturnSheet
+import io.github.heliokii.campustrackr.ui.common.ReloadOnChange
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
-import io.github.heliokii.campustrackr.ui.common.SheetFrame
+import io.github.heliokii.campustrackr.ui.common.WaitingForReturn
 import io.github.heliokii.campustrackr.ui.form.FormError
-import io.github.heliokii.campustrackr.ui.signature.RETURN_STEPS
+import io.github.heliokii.campustrackr.ui.signature.returnSteps
 import io.github.heliokii.campustrackr.ui.signature.Stamp
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import java.time.Instant
 
-/** `/chat/:id`: the handover chat for one approved claim. The finder marks the item returned. */
+/** `/chat/:id`: the handover chat for one approved claim. Both sides confirm the return. */
 @Composable
 fun ThreadScreen(
     id: String,
@@ -100,10 +107,9 @@ fun ThreadScreen(
     onHome: () -> Unit,
     onOpenItem: (String) -> Unit,
     onToast: (String) -> Unit,
-    load: suspend (String) -> Conversation? = { ChatRepository.loadThread(it) },
-    send: suspend (String, String) -> ChatMessage = { cid, body -> ChatRepository.sendMessage(cid, body) },
-    listen: (String, (ChatMessage) -> Unit) -> () -> Unit = { cid, cb -> ChatRepository.listenToThread(cid, cb) },
-    markReturned: suspend (String) -> Unit = { ChatRepository.markItemReturned(it) },
+    source: ChatSource,
+    claims: ClaimsSource,
+    changes: ChangeSignal = remember { ChangeSignal() },
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -118,7 +124,7 @@ fun ThreadScreen(
     var sending by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
-    var confirmReturnItem by remember { mutableStateOf<Item?>(null) }
+    var confirming by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     if (listState.isScrollInProgress) {
@@ -126,7 +132,7 @@ fun ThreadScreen(
     }
 
     suspend fun openThread() {
-        runCatching { load(id) }
+        runCatching { source.loadThread(id) }
             .onSuccess { loaded ->
                 chat = loaded
                 messages = messages.fold(loaded?.messages ?: emptyList()) { acc, m ->
@@ -136,17 +142,17 @@ fun ThreadScreen(
                 failed = false
             }
             .onFailure {
+                currentCoroutineContext().ensureActive() // left mid-load: nothing failed
                 loading = false
-                failed = true
+                failed = chat == null
             }
     }
 
-    LaunchedEffect(id) {
-        openThread()
-    }
+    // the header reads the live status; messages are merged, so nothing sent meanwhile is lost
+    ReloadOnChange(changes, key = id) { openThread() }
 
     DisposableEffect(id) {
-        val stop = listen(id) { m ->
+        val stop = source.listenToThread(id) { m ->
             val before = messages
             val next = ChatRepository.mergeMessage(before, m)
             messages = next
@@ -169,7 +175,7 @@ fun ThreadScreen(
         val body = draft
         scope.launch {
             try {
-                val m = send(id, body)
+                val m = source.sendMessage(id, body)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 draft = ""
                 sending = false
@@ -272,14 +278,32 @@ fun ThreadScreen(
                 }
                 else -> {
                     val activeChat = chat!!
+                    val marks = activeChat.returnMarks
+                    // newest first, like the list: each confirmation sits among the messages at its time
+                    val entries: List<Pair<Instant, Any>> =
+                        (messages.map { it.createdAt to it } + marks.map { it.at to it }).sortedByDescending { it.first }
+                    // a line that just arrived is scrolled to, unless the student is reading further up
+                    LaunchedEffect(marks) {
+                        if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+                    }
                     Column(modifier = Modifier.fillMaxSize()) {
                         ThreadHeader(
                             chat = activeChat,
-                            onMarkReturned = { confirmReturnItem = it },
+                            onMarkReturned = { confirming = true },
+                            waiting = {
+                                WaitingForReturn(
+                                    claimId = id,
+                                    finder = activeChat.finder,
+                                    chat = source,
+                                    onToast = onToast,
+                                    onChanged = { scope.launch { openThread() } },
+                                    fillWidth = false,
+                                )
+                            },
                             onViewReport = { activeChat.item?.let { onOpenItem(it.id) } },
                         )
                         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                            if (messages.isEmpty()) {
+                            if (entries.isEmpty()) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
@@ -300,8 +324,20 @@ fun ThreadScreen(
                                     verticalArrangement = Arrangement.spacedBy(12.dp),
                                     modifier = Modifier.fillMaxSize(),
                                 ) {
-                                    items(messages, key = { it.id }) { m ->
-                                        MessageBubble(message = m, other = activeChat.other)
+                                    items(
+                                        entries,
+                                        key = { (_, e) -> if (e is ChatMessage) e.id else "return-${(e as ReturnMark).mine}" },
+                                    ) { (_, e) ->
+                                        if (e is ChatMessage) {
+                                            MessageBubble(message = e, other = activeChat.other)
+                                        } else {
+                                            Text(
+                                                text = (e as ReturnMark).text,
+                                                textAlign = TextAlign.Center,
+                                                style = AppType.bodySm.copy(color = c.muted),
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -324,13 +360,17 @@ fun ThreadScreen(
         }
     }
 
-    confirmReturnItem?.let { item ->
+    val activeChat = chat
+    if (confirming && activeChat != null) {
         ReturnSheet(
-            itemId = item.id,
-            markReturned = markReturned,
-            onDismiss = { didReturn ->
-                confirmReturnItem = null
-                if (didReturn) scope.launch { openThread() }
+            claimId = activeChat.claimId,
+            finder = activeChat.finder,
+            otherConfirmed = activeChat.waitingOn != null,
+            chat = source,
+            claims = claims,
+            onDismiss = { didConfirm ->
+                confirming = false
+                if (didConfirm) scope.launch { openThread() }
             },
             onToast = onToast,
         )
@@ -341,13 +381,17 @@ fun ThreadScreen(
 @Composable
 private fun ThreadHeader(
     chat: Conversation,
-    onMarkReturned: (Item) -> Unit,
+    onMarkReturned: () -> Unit,
+    waiting: @Composable () -> Unit,
     onViewReport: () -> Unit,
 ) {
     val c = LocalAppColors.current
     val item = chat.item
-    val step = ItemsRepository.returnStep(item?.status ?: ItemStatus.PENDING_CLAIM, claim = ClaimStatus.APPROVED)
-    val returned = step == RETURN_STEPS.size
+    val status = item?.status ?: ItemStatus.PENDING_CLAIM
+    val waitingOn = chat.waitingOn
+    val steps = returnSteps(waitingOn)
+    val step = ItemsRepository.returnStep(status, claim = ClaimStatus.APPROVED, waitingOn = waitingOn)
+    val returned = status == ItemStatus.RESOLVED
 
     Column(
         modifier = Modifier
@@ -356,7 +400,7 @@ private fun ThreadHeader(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Stamp(
-            text = "Step 0$step / 0${RETURN_STEPS.size} · ${RETURN_STEPS[step - 1]}",
+            text = "Step 0$step / 0${steps.size} · ${steps[step - 1]}",
             color = if (returned) c.accentInk else c.ink,
         )
         if (returned) {
@@ -365,15 +409,18 @@ private fun ThreadHeader(
                 style = AppType.bodySm.copy(color = c.text),
             )
         }
+        if (!returned && chat.iConfirmed) {
+            waiting()
+        }
         if (item != null) {
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
-                if (chat.finder && !returned) {
+                if (!returned && !chat.iConfirmed) {
                     SecondaryButton(
-                        onPressed = { onMarkReturned(item) },
+                        onPressed = onMarkReturned,
                         fillWidth = false,
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                     ) {
@@ -412,7 +459,7 @@ private fun MessageBubble(
             modifier = Modifier
                 .widthIn(max = maxBubbleWidth)
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "${if (mine) "You" else other}: ${message.body}. $whenStr"
+                    contentDescription = "${if (mine) "You" else other}: ${Format.sentence(message.body)} $whenStr"
                 },
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -529,72 +576,6 @@ private fun ThreadComposer(
                     tint = if (canSend) c.page else c.muted,
                     modifier = Modifier.size(22.dp),
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReturnSheet(
-    itemId: String,
-    markReturned: suspend (String) -> Unit,
-    onDismiss: (returned: Boolean) -> Unit,
-    onToast: (String) -> Unit,
-) {
-    val c = LocalAppColors.current
-    val scope = rememberCoroutineScope()
-    val haptic = LocalHapticFeedback.current
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    fun save() {
-        busy = true
-        error = null
-        scope.launch {
-            try {
-                markReturned(itemId)
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onDismiss(true)
-                onToast("Returned. This report is now closed.")
-            } catch (_: Throwable) {
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                busy = false
-                error = "Couldn't mark it returned. Check your connection and try again."
-            }
-        }
-    }
-
-    SheetFrame(onDismiss = { if (!busy) onDismiss(false) }) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = Gutter, end = Gutter, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            Text(
-                text = "Mark as returned?",
-                style = AppType.title.copy(color = c.ink),
-                modifier = Modifier.semantics { heading() },
-            )
-            Text(
-                text = "Do this once the owner has it back. The report closes and leaves Browse.",
-                style = AppType.bodyUi.copy(color = c.text),
-            )
-            error?.let { FormError(it) }
-            PrimaryButton(
-                label = "Mark as returned",
-                busy = busy,
-                busyLabel = "Saving…",
-                onPressed = ::save,
-            )
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center,
-            ) {
-                InkTextButton(onPressed = if (busy) null else { { onDismiss(false) } }) {
-                    Text("Cancel")
-                }
             }
         }
     }

@@ -12,14 +12,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,17 +39,25 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -63,7 +77,10 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.CampusTrackrTheme
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.ui.common.AccountButton
+import io.github.heliokii.campustrackr.ui.common.AppHeader
 import io.github.heliokii.campustrackr.ui.common.BottomBar
+import io.github.heliokii.campustrackr.ui.common.NotificationBell
 import io.github.heliokii.campustrackr.ui.screens.AccountScreen
 import io.github.heliokii.campustrackr.ui.screens.AuthScreen
 import io.github.heliokii.campustrackr.ui.screens.BrowseScreen
@@ -77,6 +94,7 @@ import io.github.heliokii.campustrackr.ui.screens.ItemScreen
 import io.github.heliokii.campustrackr.ui.screens.MapPickerDialog
 import io.github.heliokii.campustrackr.ui.screens.MapScreen
 import io.github.heliokii.campustrackr.ui.screens.NotFoundScreen
+import io.github.heliokii.campustrackr.ui.screens.ReplaceReportSheet
 import io.github.heliokii.campustrackr.ui.screens.ReportScreen
 import io.github.heliokii.campustrackr.ui.screens.ReportWizardViewModel
 import io.github.heliokii.campustrackr.ui.screens.ThreadScreen
@@ -117,6 +135,25 @@ private fun TabSlot(
     }
 }
 
+/** A toast's one button, edged for the inverse fill. */
+@Composable
+private fun ToastAction(label: String, onClick: () -> Unit) {
+    val c = LocalAppColors.current
+    val shape = RoundedCornerShape(AppRadius.md)
+    Box(
+        modifier = Modifier
+            .padding(vertical = 4.dp)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .clip(shape)
+            .border(1.5.dp, c.inverseText, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, style = AppType.button.copy(color = c.inverseText))
+    }
+}
+
 @Composable
 fun CampusTrackrApp(
     container: AppContainer,
@@ -130,10 +167,11 @@ fun CampusTrackrApp(
     val scope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    fun toast(msg: String) {
+    fun toast(msg: String, undo: (() -> Unit)? = null) {
         scope.launch {
             snackbarHost.currentSnackbarData?.dismiss()
-            snackbarHost.showSnackbar(msg)
+            val result = snackbarHost.showSnackbar(msg, undo?.let { "Undo" }, duration = SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) undo?.invoke()
         }
     }
 
@@ -173,15 +211,17 @@ fun CampusTrackrApp(
         var currentTab by rememberSaveable { mutableIntStateOf(initialTab) }
         var visitedTabs by remember { mutableStateOf(setOf(0, currentTab)) }
         var mapWarmed by remember { mutableStateOf(currentTab == 1) }
+        // The tab the Report tab was opened from, where Back goes after it.
+        var reportOrigin by rememberSaveable { mutableIntStateOf(0) }
 
         var browseBuilding by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Browse)?.building) }
         var browseFloor by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Browse)?.floor) }
         var browsePrefillNonce by rememberSaveable { mutableIntStateOf(0) }
+        var browseShowFound by rememberSaveable { mutableStateOf(false) }
+        var activityShowResponses by rememberSaveable { mutableStateOf(false) }
 
-        var reportType by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.type) }
-        var reportName by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.name) }
-        var reportBuilding by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.building) }
-        var reportFloor by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.floor) }
+        // A report shortcut waiting for Replace or Keep.
+        var replaceAsk by remember { mutableStateOf<AppRoute.Report?>(null) }
 
         // Parse campus GeoJSON off main thread, then attach hidden MapView after first frame so Map tab opens instantaneously.
         LaunchedEffect(Unit) {
@@ -197,15 +237,31 @@ fun CampusTrackrApp(
             if (!signedIn) {
                 visitedTabs = visitedTabs - setOf(2, 3, 4)
                 if (currentTab in 2..4) currentTab = 0
+                reportOrigin = 0
                 reportVm.reset()
             }
         }
 
         val onTabsScreen = destination?.hasRoute<AppRoute.Tabs>() == true
 
-        fun showTab(index: Int) {
+        // The bell sits in the tab headers: look again whenever one comes into view.
+        LifecycleResumeEffect(onTabsScreen, currentTab) {
+            if (signedIn && onTabsScreen) scope.launch { container.notifications.load() }
+            onPauseOrDispose { }
+        }
+
+        // Leaving a tab (or covering the tabs) closes its keyboard; hidden tabs stay composed and would keep focus.
+        val focus = LocalFocusManager.current
+        LaunchedEffect(currentTab, onTabsScreen) { focus.clearFocus() }
+
+        fun selectTab(index: Int) {
+            if (index == 2 && currentTab != 2) reportOrigin = currentTab
             visitedTabs = visitedTabs + index
             currentTab = index
+        }
+
+        fun showTab(index: Int) {
+            selectTab(index)
             if (index == 1) mapWarmed = true
             if (destination?.hasRoute<AppRoute.Tabs>() != true) {
                 nav.navigate(AppRoute.Tabs) {
@@ -228,18 +284,43 @@ fun CampusTrackrApp(
             showTab(0)
         }
 
+        // For claims on my reports: Activity on Responses, whatever sub-tab was picked before.
+        fun openResponses() {
+            activityShowResponses = true
+            goToTab(3)
+        }
+
+        fun openHome() {
+            nav.navigate(AppRoute.Home) { launchSingleTop = true }
+        }
+
+        // On the container's scope, so the write outlives the screen that is being left.
+        fun markHomeSeen() {
+            container.scope.launch { container.settings.markHomeSeen() }
+        }
+
+        // A shortcut with a type, or one tapped over a screen, opens on top of it, so Back returns there.
+        fun showReport(report: AppRoute.Report) {
+            if (report.type == null && nav.currentDestination?.hasRoute<AppRoute.Tabs>() == true) {
+                showTab(2)
+            } else {
+                nav.navigate(report)
+            }
+        }
+
         fun openReport(lost: Boolean? = null, name: String = "", building: String? = null, floor: Int? = null) {
             if (!signedIn) {
                 val target = reportPath(lost = lost, name = name, building = building, floor = floor)
                 nav.navigate(AppRoute.Auth(next = target))
                 return
             }
-            reportType = lost?.let { if (it) "lost" else "found" }
-            reportName = name.trim().ifEmpty { null }
-            reportBuilding = building
-            reportFloor = floor?.toString()
-            reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
-            showTab(2)
+            val report = AppRoute.Report(
+                type = lost?.let { if (it) "lost" else "found" },
+                name = name,
+                building = building,
+                floor = floor?.toString(),
+            )
+            if (reportVm.start(report)) showReport(report) else replaceAsk = report
         }
 
         fun openRoute(route: AppRoute, clearStack: Boolean = false) {
@@ -251,13 +332,7 @@ fun CampusTrackrApp(
                         browseFloor = route.floor
                         browsePrefillNonce++
                     }
-                    is AppRoute.Report -> {
-                        reportType = route.type
-                        reportName = route.name
-                        reportBuilding = route.building
-                        reportFloor = route.floor
-                        reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
-                    }
+                    is AppRoute.Report -> reportVm.start(route)
                     else -> Unit
                 }
                 showTab(tabIdx)
@@ -272,23 +347,26 @@ fun CampusTrackrApp(
         // Redirect signed-in users off /auth to ?next= (mirrors GoRouter redirect)
         LaunchedEffect(signedIn, backEntry) {
             if (signedIn && destination?.hasRoute<AppRoute.Auth>() == true) {
+                // Sign-in opened over Home is "I found something", which has now led somewhere.
+                if (nav.previousBackStackEntry?.destination?.hasRoute<AppRoute.Home>() == true) markHomeSeen()
                 val next = backEntry?.toRoute<AppRoute.Auth>()?.next
                 val target = routeFromPath(AuthValidation.safeNext(next))
                 val tabIdx = tabIndexOf(target)
-                if (tabIdx >= 0) {
+                val under = nav.previousBackStackEntry?.destination
+                if (target is AppRoute.Report && under != null &&
+                    (target.type != null || !under.hasRoute<AppRoute.Tabs>())
+                ) {
+                    reportVm.start(target)
+                    nav.navigate(target) { popUpTo<AppRoute.Auth> { inclusive = true } }
+                } else if (tabIdx >= 0) {
                     if (target is AppRoute.Browse) {
                         browseBuilding = target.building
                         browseFloor = target.floor
                         browsePrefillNonce++
                     } else if (target is AppRoute.Report) {
-                        reportType = target.type
-                        reportName = target.name
-                        reportBuilding = target.building
-                        reportFloor = target.floor
-                        reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
+                        reportVm.start(target)
                     }
-                    visitedTabs = visitedTabs + tabIdx
-                    currentTab = tabIdx
+                    selectTab(tabIdx)
                     nav.navigate(AppRoute.Tabs) {
                         popUpTo<AppRoute.Auth> { inclusive = true }
                         launchSingleTop = true
@@ -301,10 +379,58 @@ fun CampusTrackrApp(
 
         // Registered before TabsShell so ReportScreen's inner BackHandler wins on steps 2..4.
         BackHandler(enabled = onTabsScreen && currentTab != 0 && !(currentTab == 2 && reportVm.step > 1)) {
-            currentTab = 0
+            currentTab = if (currentTab == 2) reportOrigin else 0
         }
 
         val startDest: AppRoute = if (tabIndexOf(initialRoute) >= 0) AppRoute.Tabs else initialRoute
+
+        replaceAsk?.let { report ->
+            ReplaceReportSheet(
+                onReplace = {
+                    replaceAsk = null
+                    reportVm.start(report, replace = true)
+                    showReport(report)
+                },
+                onKeep = {
+                    replaceAsk = null
+                    showReport(report)
+                },
+                onDismiss = { replaceAsk = null },
+            )
+        }
+
+        @Composable
+        fun ReportForm(
+            active: Boolean,
+            onFiled: (String) -> Unit,
+            onLeave: (() -> Unit)? = null,
+            entryStep: Int = 1,
+        ) {
+            var pickingMap by remember { mutableStateOf(false) }
+            ReportScreen(
+                vm = reportVm,
+                container = container,
+                onOpenItem = onFiled,
+                onOpenAuth = { nav.navigate(AppRoute.Auth()) },
+                onOpenAccount = { nav.navigate(AppRoute.Account) },
+                onPickOnMap = { pickingMap = true },
+                onHome = ::openHome,
+                onToast = ::toast,
+                active = active,
+                onLeave = onLeave,
+                entryStep = entryStep,
+            )
+            if (pickingMap) {
+                MapPickerDialog(
+                    container = container,
+                    onPicked = { place ->
+                        reportVm.applyPickedPlace(place)
+                        pickingMap = false
+                    },
+                    onDismiss = { pickingMap = false },
+                )
+            }
+        }
 
         Scaffold(
             containerColor = c.page,
@@ -315,6 +441,7 @@ fun CampusTrackrApp(
                         contentColor = c.inverseText,
                         shape = RoundedCornerShape(AppRadius.lg),
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        action = data.visuals.actionLabel?.let { label -> { ToastAction(label, data::performAction) } },
                     ) {
                         Text(data.visuals.message, style = AppType.bodyUi.copy(color = c.inverseText))
                     }
@@ -359,8 +486,11 @@ fun CampusTrackrApp(
                             onOpenReport = { lost, name -> openReport(lost = lost, name = name) },
                             onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                             onOpenAccount = { nav.navigate(AppRoute.Account) },
-                            onOpenDashboard = { goToTab(3) },
-                            onHome = ::goHome,
+                            onOpenDashboard = ::openResponses,
+                            onHome = ::openHome,
+                            showFound = browseShowFound,
+                            onShowedFound = { browseShowFound = false },
+                            visible = onTabsScreen && currentTab == 0,
                         )
                     }
 
@@ -373,6 +503,22 @@ fun CampusTrackrApp(
                             MapScreen(
                                 container = container,
                                 active = currentTab == 1,
+                                header = {
+                                    AppHeader(onHome = ::openHome, underBar = true) {
+                                        if (signedIn) {
+                                            NotificationBell(
+                                                controller = container.notifications,
+                                                onOpenDashboard = ::openResponses,
+                                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                            )
+                                        }
+                                        AccountButton(
+                                            signedIn = signedIn,
+                                            onSignIn = { nav.navigate(AppRoute.Auth()) },
+                                            onAccount = { nav.navigate(AppRoute.Account) },
+                                        )
+                                    }
+                                },
                                 onViewItems = { buildingId, floor ->
                                     browseBuilding = buildingId
                                     browseFloor = floor?.toString()
@@ -388,31 +534,14 @@ fun CampusTrackrApp(
 
                     if (signedIn && (2 in visitedTabs || currentTab == 2)) {
                         TabSlot(active = currentTab == 2) {
-                            var pickingMap by remember { mutableStateOf(false) }
-                            ReportScreen(
-                                vm = reportVm,
-                                container = container,
-                                initialType = reportType,
-                                initialName = reportName,
-                                initialBuilding = reportBuilding,
-                                initialFloor = reportFloor,
-                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
-                                onOpenAuth = { nav.navigate(AppRoute.Auth()) },
-                                onOpenAccount = { nav.navigate(AppRoute.Account) },
-                                onPickOnMap = { pickingMap = true },
-                                onHome = ::goHome,
-                                onToast = ::toast,
+                            ReportForm(
+                                active = onTabsScreen && currentTab == 2,
+                                // The filed report opens over the tab the student came from; Back goes there.
+                                onFiled = { itemId ->
+                                    if (currentTab == 2) currentTab = reportOrigin
+                                    nav.navigate(AppRoute.ItemDetail(itemId))
+                                },
                             )
-                            if (pickingMap) {
-                                MapPickerDialog(
-                                    container = container,
-                                    onPicked = { place ->
-                                        reportVm.applyPickedPlace(place)
-                                        pickingMap = false
-                                    },
-                                    onDismiss = { pickingMap = false },
-                                )
-                            }
                         }
                     }
 
@@ -426,8 +555,11 @@ fun CampusTrackrApp(
                                 onOpenReport = { openReport() },
                                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
-                                onHome = ::goHome,
+                                onHome = ::openHome,
                                 onToast = ::toast,
+                                showResponses = activityShowResponses,
+                                onShowedResponses = { activityShowResponses = false },
+                                visible = onTabsScreen && currentTab == 3,
                             )
                         }
                     }
@@ -438,10 +570,12 @@ fun CampusTrackrApp(
                                 container = container,
                                 onOpenThread = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
                                 onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
-                                onOpenDashboard = { goToTab(3) },
+                                onOpenDashboard = ::openResponses,
                                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
-                                onHome = ::goHome,
+                                onHome = ::openHome,
+                                onToast = ::toast,
+                                visible = onTabsScreen && currentTab == 4,
                             )
                         }
                     }
@@ -505,13 +639,14 @@ fun CampusTrackrApp(
                             onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
                             onOpenReport = { lost, name -> openReport(lost = lost, name = name) },
                             onOpenAuth = { next -> nav.navigate(AppRoute.Auth(next = next)) },
-                            onOpenDashboard = { goToTab(3) },
+                            onOpenDashboard = ::openResponses,
                             onOpenChat = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
                             onBackToBrowse = ::goHome,
                             onToast = ::toast,
                             claimSheetContent = { item, onDismiss ->
                                 ClaimSheet(
                                     item = item,
+                                    claims = container.claims,
                                     onDismiss = onDismiss,
                                     onToast = ::toast,
                                 )
@@ -528,7 +663,10 @@ fun CampusTrackrApp(
                             }
                         } else {
                             ThreadScreen(
+                                claims = container.claims,
                                 id = args.id,
+                                source = container.chat,
+                                changes = container.changes,
                                 canPop = nav.previousBackStackEntry != null,
                                 onPop = { nav.popBackStack() },
                                 onBackToChats = { goToTab(4) },
@@ -560,16 +698,25 @@ fun CampusTrackrApp(
                     }
                     composable<AppRoute.Home> {
                         HomeScreen(
-                            settings = container.settings,
                             canPop = nav.previousBackStackEntry != null,
                             onPop = { nav.popBackStack() },
-                            onLost = ::goHome,
-                            onFound = { openReport(lost = false) },
+                            onLost = {
+                                markHomeSeen()
+                                browseShowFound = true
+                                showTab(0)
+                            },
+                            onFound = {
+                                // A guest has only left Home once past sign-in.
+                                if (signedIn) markHomeSeen()
+                                openReport(lost = false)
+                            },
                         )
                     }
                     composable<AppRoute.Account> {
                         if (!signedIn) {
                             LaunchedEffect(Unit) {
+                                // Signing out or deleting leaves for Browse first; don't pull the student to sign in.
+                                if (nav.currentDestination?.hasRoute<AppRoute.Account>() != true) return@LaunchedEffect
                                 nav.navigate(AppRoute.Auth(next = "/account")) {
                                     popUpTo<AppRoute.Account> { inclusive = true }
                                 }
@@ -580,10 +727,42 @@ fun CampusTrackrApp(
                                 canPop = nav.previousBackStackEntry != null,
                                 onPop = { nav.popBackStack() },
                                 onHome = ::goHome,
-                                onOpenHomeScreen = { nav.navigate(AppRoute.Home) },
+                                onOpenHomeScreen = ::openHome,
                                 onOpenDesk = { nav.navigate(AppRoute.Desk) },
                                 onSignedOut = ::goHome,
+                                onDeleted = {
+                                    goHome()
+                                    // The app's scope: the Account screen's one ends as soon as it is left.
+                                    scope.launch {
+                                        if (container.auth.signedIn.value) container.auth.signOut()
+                                        toast("Your account is deleted.")
+                                    }
+                                },
                                 onToast = ::toast,
+                            )
+                        }
+                    }
+                    composable<AppRoute.Report> { entry ->
+                        if (!signedIn) {
+                            LaunchedEffect(Unit) {
+                                nav.navigate(AppRoute.Auth(next = "/report")) {
+                                    popUpTo<AppRoute.Report> { inclusive = true }
+                                }
+                            }
+                        } else {
+                            ReportForm(
+                                active = true,
+                                onFiled = { itemId ->
+                                    nav.navigate(AppRoute.ItemDetail(itemId)) {
+                                        popUpTo<AppRoute.Report> { inclusive = true }
+                                    }
+                                },
+                                onLeave = {
+                                    reportVm.abandon()
+                                    nav.popBackStack()
+                                },
+                                // A shortcut with a type opens on step 2, so that is where it was entered.
+                                entryStep = if (entry.toRoute<AppRoute.Report>().type != null) 2 else 1,
                             )
                         }
                     }
@@ -614,6 +793,16 @@ fun CampusTrackrApp(
                         )
                     }
                 }
+
+                // Last, so nothing covers it: speaks status changes that arrive on their own, on any screen.
+                // shortcut: the last news stays reachable by swiping; clear it after a delay if testers trip on it
+                val news by container.notifications.announcement.collectAsState()
+                Box(
+                    Modifier.size(1.dp).semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        if (news.isNotEmpty()) contentDescription = news
+                    },
+                )
             }
         }
     }

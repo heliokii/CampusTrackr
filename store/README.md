@@ -13,7 +13,7 @@ Steps for the store releases (A11). The app's side is ready: application ID `io.
 
 1. Fill the `[BRACKETS]` in `privacy-policy.md` with the campus (controller, contact, DPO, retention, Supabase region) and publish it at a public URL, for example GitHub Pages on the repository.
 2. Give students a way to ask for deletion without the app ([ACCOUNT DELETION URL]): a page with the contact email is enough.
-3. Set up Supabase (CLAUDE.md section 11): migrations `0001` to `0008`, the email templates with the 6-digit code, the `notify-email` function, and `supabase functions deploy delete-account`.
+3. Set up Supabase (CLAUDE.md section 11): migrations `0001` to `0011`, the email templates with the 6-digit code, the `notify-email` function, and `supabase functions deploy delete-account`.
 4. Set `versionCode` and `versionName` in `android/app/build.gradle.kts` (`versionCode` goes up by one for every upload).
 
 ## Google Play

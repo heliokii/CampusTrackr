@@ -59,13 +59,19 @@ import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.NotificationBell
 import io.github.heliokii.campustrackr.ui.common.PillChip
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReloadOnChange
+import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.form.SearchField
 import io.github.heliokii.campustrackr.ui.signature.FloorPicker
 import io.github.heliokii.campustrackr.ui.signature.OfflineBanner
 import io.github.heliokii.campustrackr.ui.signature.Segmented
 import io.github.heliokii.campustrackr.ui.signature.Ticket
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+
+private const val BROWSE_POLL_MILLIS = 30_000L
 
 /** `/` and `/browse`: find my item fast. Search and filters run on the device over open reports. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -81,6 +87,9 @@ fun BrowseScreen(
     onOpenDashboard: () -> Unit,
     onHome: () -> Unit,
     prefillNonce: Int = 0,
+    visible: Boolean = true,
+    showFound: Boolean = false,
+    onShowedFound: () -> Unit = {},
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -107,28 +116,33 @@ fun BrowseScreen(
 
     suspend fun load(refresh: Boolean) {
         if (!refresh && items == null) loading = true
-        loadError = false
         runCatching { container.items.listItems(refresh = refresh) }
             .onSuccess { list ->
                 items = list
                 loading = false
+                loadError = false
                 refreshing = false
                 if (container.semantic.ready) {
                     scope.launch { container.semantic.index(list) }
                 }
             }
             .onFailure {
+                currentCoroutineContext().ensureActive() // left mid-load: nothing failed
                 loading = false
                 refreshing = false
                 if (items == null) loadError = true
             }
     }
 
+    // shortcut: polls because items stay off Realtime (0012: it could send reporter_id); lengthen the interval if
+    // the pilot's data use calls for it
+    ReloadOnChange(container.changes, visible, pollMillis = BROWSE_POLL_MILLIS) { load(refresh = true) }
+
     LaunchedEffect(Unit) {
-        load(refresh = false)
         // Load the embedding model after the first frame (never on the start-up path).
+        // On the container's scope: a re-created activity must not cancel it for the rest of the process.
         withFrameNanos { }
-        container.semantic.warmUpAsync(scope)
+        container.semantic.warmUpAsync(container.scope)
     }
 
     LaunchedEffect(offline) {
@@ -142,6 +156,14 @@ fun BrowseScreen(
         val f = initialFloor?.toIntOrNull()
         buildingId = b.id
         floor = if (f != null && f in 1..b.levels) f else null
+    }
+
+    // Home's "I lost something": a one-time request, so the student's own pick isn't overridden later.
+    LaunchedEffect(showFound) {
+        if (showFound) {
+            kind = 1
+            onShowedFound()
+        }
     }
 
     LaunchedEffect(query, semanticState) {
@@ -250,7 +272,11 @@ fun BrowseScreen(
                                 action = {
                                     PrimaryButton(
                                         label = "Try again",
-                                        onPressed = { scope.launch { load(refresh = true) } },
+                                        onPressed = {
+                                            loading = true
+                                            loadError = false
+                                            scope.launch { load(refresh = true) }
+                                        },
                                     )
                                 },
                             )
@@ -261,13 +287,26 @@ fun BrowseScreen(
                     item(key = "empty") {
                         Box(modifier = Modifier.padding(horizontal = Gutter)) {
                             val hasFilters = filtered || floor != null
+                            // Only Lost or Found picked: the list itself is empty, nothing was searched.
+                            val narrowed = category != null || buildingId != null || floor != null
+                            val report = if (lostFilter == true) {
+                                "report it found so the owner can find it."
+                            } else {
+                                "report it lost so the finder can find you."
+                            }
                             Note(
                                 dashed = true,
-                                title = if (hasFilters) "Nothing matches yet." else "No open reports yet.",
+                                title = when {
+                                    !hasFilters -> "No open reports yet."
+                                    query.isNotBlank() || narrowed -> "Nothing matches yet."
+                                    lostFilter == true -> "No lost reports yet."
+                                    else -> "No found reports yet."
+                                },
                                 body = when {
                                     !hasFilters -> "New reports come in all day."
-                                    lostFilter == true -> "Try other words, or report it found so the owner can find it."
-                                    else -> "Try other words, or report it lost so the finder can find you."
+                                    query.isNotBlank() -> "Try other words, or $report"
+                                    narrowed -> "Try other filters, or $report"
+                                    else -> "Check back later, or $report"
                                 },
                                 action = {
                                     PrimaryButton(
@@ -367,6 +406,12 @@ fun BrowseScreen(
                         Text("Clear filters")
                     }
                 }
+            }
+        }
+        // Looking for something lost: the way to report it stays next to the results (the empty state has its own).
+        if (kind == 1 && hits.isNotEmpty()) {
+            SecondaryButton(onPressed = { onOpenReport(true, query) }) {
+                Text("Report it lost")
             }
         }
     }

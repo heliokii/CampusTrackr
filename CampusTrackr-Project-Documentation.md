@@ -416,14 +416,14 @@ Each screen has one `h1` (Page Title) and at most one primary ink button. A tick
 - **Purpose:** explain the app in ten seconds and send people to the right action.
 - **Layout:** the proposal cover. Mono top rule (`BATSTATEU ALANGILAN · CAMPUSTRACKR`), the wordmark Campus**Trackr**, the pitch with the highlighter mark, two actions: **I lost something** (primary) and **I found something** (secondary). Isometric campus figure beside the pitch on desktop, below it on mobile. Then the three steps with the dashed line, the search example, and the four pillars.
 - **Live numbers:** show real counts only (items returned this term). Hide the line when the count is zero. Never show placeholder statistics.
-- **In the app *(proposed)*:** the welcome screen on first launch, and again from Account (**About CampusTrackr**). Top rule `BATSTATEU ALANGILAN · CAMPUSTRACKR`, the wordmark, the pitch with the highlighter mark, **I lost something** (goes to Browse: search first, and an empty search offers Report it lost) and **I found something** (the report form, signing in first), then the three steps on a dashed line. Either action marks the welcome as seen on this phone. The isometric figure, dot field, search demo, pillars and live numbers are left for later; the public can't count returned items yet, so the live line stays hidden.
+- **In the app *(proposed)*:** the welcome screen at launch until the student has left it by one of its two actions, then from the header wordmark on the tabs and from Account (**About CampusTrackr**). Top rule `BATSTATEU ALANGILAN · CAMPUSTRACKR`, the wordmark, the pitch with the highlighter mark, **I lost something** (Browse filtered to Found: search first, with **Report it lost** on hand) and **I found something** (a found report on step 2, signing in first), then the three steps on a dashed line. **I lost something** marks the welcome as seen on this phone; **I found something** does once the student is signed in, so someone who stops at sign-in sees it again next launch. The isometric figure, dot field, search demo, pillars and live numbers are left for later; the public can't count returned items yet, so the live line stays hidden.
 
 ### 4.2 Browse · `/` and `/browse`
 
 - **Purpose:** find my item, fast, even offline.
 - **Layout:** ticket `BROWSE · {n} ITEMS`, the search field (full width, 16px radius, ink edge), then filter chips: Lost / Found, category, building, floor. Results as item cards in a 1 / 2 / 3-column grid, each with a status tag, building and floor in mono, relative time, and a match reason chip when a search is active. Pagination shows `01 / 12` in tabular mono.
 - **States:** skeleton cards while loading; an empty state with a next step; an offline banner when searching saved items.
-- **In the app *(proposed)*:** results are one scrolling list instead of pages, each report a compact row (thumbnail, tag, name, place, time). Pull down to reload. Floor slabs appear once a building with more than one floor is picked. An empty search offers **Report it lost** (or **Report it found** while the Lost filter is on), carrying the search words into the report.
+- **In the app *(proposed)*:** results are one scrolling list instead of pages, each report a compact row (thumbnail, tag, name, place, time). Pull down to reload. Floor slabs appear once a building with more than one floor is picked. While the Found filter is on, **Report it lost** also sits above the results. An empty search offers **Report it lost** (or **Report it found** while the Lost filter is on), carrying the search words into the report.
 - **Offline (A9):** every load keeps a copy of the open reports on the phone. With no answer from the server (airplane mode, a dead zone, Wi-Fi without internet; after 10 s), Browse shows that copy under the offline banner ("Searching items saved on this phone, last updated 9:42 AM."), and search, filters and meaning work on it. A report tapped offline opens from the copy. Photos aren't saved, so offline cards show the category placeholder. When the network returns, the fresh reports replace the copy and the banner leaves.
 
 ### 4.3 Item details · `/item/:id`
@@ -445,7 +445,7 @@ Four steps, one per screen on mobile, with the ticket counting `REPORT · 01 / 0
 
 After submit: a toast, the new item's page, and a **Possible matches** panel when the keyword or semantic engine finds candidates. Entered values persist when going back (WCAG 3.3.7) and as an offline draft.
 
-*In the app (proposed):* Report is a tab, so a half-filled report survives a look at Browse. Up to 3 photos, compressed to WebP on the phone, with their location data removed. Guests who tap Report sign in first and come back to the form. **Report it lost** on an empty search, and **Report it found** on a lost report, open the form at step 2 with the words already in the name (only when the form is untouched).
+*In the app (proposed):* Report is a tab, so a half-filled report survives a look at Browse. Up to 3 photos, compressed to WebP on the phone, with their location data removed. Guests who tap Report sign in first and come back to the form. **Report it lost** (on an empty search or a found report) and **Report it found** (on a lost report) always open the form at step 2 with the words already in the name. A form opened by one of these opens over the screen it was tapped on, so Back from step 2 returns there (a search keeps its words); leaving it with nothing added puts the Report tab back on step 1. If that would overwrite an unfinished report, a sheet asks first: **Replace** or **Keep**. The map's **Report here** asks the same way. A shortcut tapped while a report is still sending waits: once it is sent, the form shows step 2 with the new words instead of opening the filed report; if sending fails, the unsent report stays and the shortcut is dropped. After submit, Back from the new report returns to where the report was started: the tab the student came from (Browse by default), or the item screen or Home. Over an item screen or Home the form opens on top of it, and Back at the step it opened on returns there. The Report tab then shows step 1 again.
 
 *Offline (A9):* a report that gets no answer from the server (after 15 s) waits on the phone with its photos, and the form starts fresh with the toast "Saved on this phone. It sends when you're back online." It goes out when the connection returns, at the next start, or when its account signs in again, with a toast ("Your saved report was sent."). While offline the form shows the banner "Your report saves on this phone and sends when you're back online.", and step 1 shows how many reports wait *(proposed)*. The phone picks each report's id, so a report whose answer was lost and is sent again is filed once *(proposed)*. A half-filled form isn't kept across a restart; only submitted reports wait.
 
@@ -462,14 +462,16 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - **Tabs:** segmented control with a sliding pill: **Responses received**, **My claims**, **My reports**, each with a tabular count.
 - **Claim rows:** index `01`, item thumbnail and name, proof text and proof photo, status chip, then **Approve claim** (primary) or **Reject** (secondary; asks for an optional reason that goes in the email).
 - **My reports:** each row shows its Return Path in compact form and a **Mark as returned** action once a chat exists.
+- **In the app:** the bottom bar calls this tab **Activity**, since it holds reports as well as claims. On first open it shows **Responses** if a claim waits for your decision, otherwise **My claims** if you have any, otherwise **Responses**; with neither, it picks again once there is something. After that it keeps your pick while the app runs, except that tapping a claim on your report (and **View claims** on your own item) goes to **Responses**.
+- **In the app:** approved claim cards under **Responses** and **My claims**, and the item screen, show **Mark as returned** to the finder and the owner, then the waiting text with **Undo**. **My reports** has no return action of its own.
 
 ### 4.7 Chat · `/chat` (protected)
 
 - **Layout:** conversation list (item name, small status tag, last message, time) and the thread. On mobile, list and thread are separate screens that slide side by side.
-- **Thread header:** item name, compact Return Path, **Mark as returned** (finder only).
+- **Thread header:** item name, compact Return Path, **Mark as returned** (both sides; the report closes when both have confirmed).
 - **Handover helpers** *(proposed)*: suggested meeting points as chips (Library guard desk, CICS lobby, Student Service Center).
 - **Bubbles:** own in ink, other in tint; timestamps in muted mono. New messages are announced through a polite `role="log"` region.
-- **In the app *(proposed)*:** the Chat tab lists one chat per approved claim (item, Approved or Returned, the last message); the thread at `/chat/:id` covers the bottom bar, and its id is the claim's. The two people are "the finder" and "the owner" to each other, never names. The thread header shows `STEP 03 / 04 · APPROVED` instead of the full Return Path, with **View report**, and **Mark as returned** for the finder (a confirm sheet, then "Returned. This report is now closed."). A meeting-point chip writes "Can we meet at the CICS lobby?" into the message without sending it. Claim rows on the Claims tab and the item screen offer **Open chat** once a claim is approved. The chat stays open after the return; there are no read receipts or message notifications yet.
+- **In the app *(proposed)*:** the Chat tab lists one chat per approved claim (item, Approved or Returned, the last message); the thread at `/chat/:id` covers the bottom bar, and its id is the claim's. The two people are "the finder" and "the owner" to each other, never names. The thread header shows `STEP 03 / 04 · APPROVED` instead of the full Return Path, with **View report**, and **Mark as returned** for both (a confirm sheet). After the first confirmation the stamp reads `STEP 04 / 05 · OWNER TO CONFIRM` (or `FINDER`; `YOU TO CONFIRM` for the person still to confirm), and the person who confirmed sees "Waiting for the owner to confirm" (or "the finder") with an **Undo** button under it. Each side that has confirmed also has a line among the messages, at its time: "You marked this returned · Nov 26, 2:14 PM" or "The owner marked this returned · …"; **Undo** removes the line, on both phones. The second one closes the report: "Returned. This report is now closed." A meeting-point chip writes "Can we meet at the CICS lobby?" into the message without sending it. Claim rows on the Activity tab and the item screen offer **Open chat** once a claim is approved, with the same **Mark as returned** and **Undo** as the thread. The owner's confirm sheet lists their own open lost reports, all unticked; ticked ones close when both have confirmed. The chat stays open after the return; there are no read receipts or message notifications yet. Swiping a chat row left or right hides that chat from this student's list only, with the toast "Chat hidden." and **Undo**; screen readers get a "Hide chat" action instead of the gesture. It comes back when a message newer than the hide time arrives. The other person's list, the messages and the handover record don't change.
 
 ### 4.8 Sign in and register · `/auth`
 
@@ -479,9 +481,9 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 ### 4.9 Account · `/account` (protected)
 
 - Profile card with avatar upload (photo outline applies), activity stats in tabular numbers (reports filed, items returned, claims made), and a theme setting *(proposed: System / Light / Dark)*.
-- **In the app *(proposed)*:** the header's account icon opens it (Sign out moved here). The profile card shows the photo or initials, the name and the email, marked "Only you see this"; tapping the photo takes or picks a new one (512px WebP, private `avatars` bucket). "Items returned" counts both ways home: your reports marked returned and the items you got back. The theme choice is kept on the phone and works without the network. The name can't be edited yet.
+- **In the app *(proposed)*:** the header's account icon opens it (Sign out moved here). The profile card shows the photo or initials, the name and the email, marked "Only you see this"; tapping the photo takes or picks a new one (512px WebP, private `avatars` bucket). "Items returned" counts both ways home: your found reports marked returned and the items you got back. A lost report closed with a return isn't counted a second time. The theme choice is kept on the phone and works without the network. The name can't be edited yet.
 
-- **Delete account (A11, *proposed*: required by Google Play and RA 10173):** a text button under **Sign out** opens a sheet ("Delete your account?": profile, reports, claims, chats and photos are deleted, waiting claims are withdrawn, it can't be undone) with **Delete my account**. The `delete-account` Edge Function removes the files, then the auth user; the app clears the reports waiting on the phone, signs out and goes to Browse. Desk and admin accounts are told the campus security office closes them. Desk staff also get **Open the security desk** here.
+- **Delete account (A11, *proposed*: required by Google Play and RA 10173):** a text button under **Sign out** opens a sheet ("Delete your account?": profile, reports, claims, chats and photos are deleted, waiting claims are withdrawn, it can't be undone) with **Delete my account**. The `delete-account` Edge Function removes the files, then the auth user; the app clears the reports waiting on the phone, signs out and goes to Browse with the toast "Your account is deleted.", with nothing left to go Back to. Desk and admin accounts are told the campus security office closes them. Desk staff also get **Open the security desk** here.
 
 ### 4.10 Forgot and reset password · `/forgot-password`, `/reset-password`
 
@@ -492,19 +494,19 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - The proposal's H.2 map as a full screen. A panel (left on desktop, bottom sheet on mobile) lists buildings with floor pips; picking one shows its name, floors and the floor picker, then **View items here** and **Report here**.
 - Picking floor N hides the floors above it. Building color tints by active reports (hotspot), and the panel states the count in words.
 - Keyboard and screen-reader users use the building list; the map canvas is a supplement, not the only path.
-- **In the app *(proposed)*:** Map is the second tab. The 3D campus fills the screen (inline style with a background only, so no tile server and no network); the panel is a bottom sheet with the 17 buildings (floor pips, open reports as a two-digit count), and a picked building shows its kicker, name, floors and **FloorPicker** with counts. Tapping a slab on the map picks that building and floor. **View items here** opens Browse filtered to the building and floor (`/browse?building=&floor=`); **Report here** opens the report form with the place filled in. The report wizard's step 3 has **Pick on the map**, the same screen as a picker with **Use this place**. There are no text labels on the map (a glyph server would need the network); the panel names everything. The OpenStreetMap credit sits on the map and under the building. In dark mode the ground, site and roads take the dark page, tint and line colors; the building pastels stay.
+- **In the app *(proposed)*:** Map is the second tab, under the same header as the other tabs (wordmark, bell, account). The 3D campus fills the rest of the screen (inline style with a background only, so no tile server and no network); the panel is a bottom sheet with the 17 buildings (floor pips, open reports as a two-digit count), and a picked building shows its kicker, name, floors and **FloorPicker** with counts. Tapping a slab on the map picks that building and floor. **View items here** opens Browse filtered to the building and floor (`/browse?building=&floor=`); **Report here** opens the report form with the place filled in. The report wizard's step 3 has **Pick on the map**, the same screen as a picker (no header) with **Use this place** pinned under the panel, so it never scrolls out of view. There are no text labels on the map (a glyph server would need the network); the panel names everything. The OpenStreetMap credit sits on the map, where the panel can never cover it, and under the building. Switching tabs closes the keyboard. In dark mode the ground, site and roads take the dark page, tint and line colors; the building pastels stay.
 
 ### 4.12 Security desk queue · `/desk` *(proposed, desk role)*
 
 - **Intake:** a short form for surrendered items (photo, category, building, floor, shelf or box number).
 - **Queue:** a table with mono headers (`ITEM`, `WHERE`, `SHELF`, `CLAIMS`, `STATUS`), filters by status, and a release step that shows the proof and records who released the item.
-- **In the app (A10):** staff open it from Account. A ticket counts the items on the shelves. **Log a surrendered item** opens a one-page intake (name, category, description, photos, where it was found, shelf or box), which files a found report from the desk account and records the shelf; trying again after a failure files it once. The queue has three tabs, On shelf / To release / Released, and each item is a stacked row (the table under 680px): the shelf, the status in words (`ON SHELF`, `CLAIM TO CHECK`, `TO RELEASE`, `RELEASED`), the item and place, then the proof with **Approve claim** / **Reject**, or **Release to owner**, which asks the desk to check a detail from the proof before the handover and records who released it. Anyone else who opens `/desk` reads "This page is for the security desk."; the database gives them nothing either. Claims on desk items also reach the logging account's Claims tab, and approving one opens the usual handover chat with that account.
+- **In the app (A10):** staff open it from Account. A ticket counts the items on the shelves. **Log a surrendered item** opens a one-page intake (name, category, description, photos, where it was found, shelf or box), which files a found report from the desk account and records the shelf; trying again after a failure files it once. The queue has three tabs, On shelf / To release / Released, and each item is a stacked row (the table under 680px): the shelf, the status in words (`ON SHELF`, `CLAIM TO CHECK`, `TO RELEASE`, `RELEASED`), the item and place, then the proof with **Approve claim** / **Reject**, or **Release to owner**, which asks the desk to check a detail from the proof before the handover and records who released it. Anyone else who opens `/desk` reads "This page is for the security desk."; the database gives them nothing either. Claims on desk items also reach the logging account's Activity tab, and approving one opens the usual handover chat with that account.
 
 ### 4.13 Header and notifications
 
-- Header: small wordmark, nav, bell with an orange unread badge (tabular count, hidden at zero), account menu. Under 680px, a bottom bar with Browse, Map, Report, Claims, Chat (44px targets, labels under icons).
+- Header: small wordmark, nav, bell with an orange unread badge (tabular count, hidden at zero), account menu. Under 680px, a bottom bar with Browse, Map, Report, Activity, Chat (44px targets, labels under icons).
 - Bell dropdown: newest first, unread rows marked with a 3px orange left bar and the word "New".
-- **In the app:** the bell sits in the header of Browse and Claims for signed-in people and opens a bottom sheet; opening it marks everything read. A claim on your report opens the Claims tab; a reply to your claim opens the item. New notifications arrive through Realtime.
+- **In the app:** the bell sits in the header of Browse and Activity for signed-in people and opens a bottom sheet; opening it marks everything read. A claim on your report opens the Activity tab on **Responses**; a reply to your claim opens the item. New notifications arrive through Realtime.
 
 ## 5. Flows and States
 
@@ -539,7 +541,11 @@ stateDiagram-v2
 | `1` Reported | The report exists | `items.status = active` |
 | `2` Claimed | A claim is waiting | `claims.status = pending` |
 | `3` Approved | Proof accepted, chat open | `claims.status = approved` |
-| `4` Returned | Handover confirmed (orange) | `items.status = resolved` |
+| `4` Returned | Both sides confirmed (orange) | `items.status = resolved` |
+
+While only one side has confirmed, step 3 stays current and its label changes from Approved to "Owner to confirm" or "Finder to confirm", whoever still has to, or "You to confirm" for that person (`conversations.finder_confirmed_at` / `owner_confirmed_at`, one of them set). The status row then reads "Waiting for the owner (or finder) to confirm", or "Waiting for you to confirm": nobody is told to wait for their own role. The count stays at 4 steps throughout.
+
+The item screen's status row reads the same step, from the report's status and the claim this person can see: "Waiting for its owner" or "Still missing" (1), "Claim pending" (2), "Claim approved" (3), "Returned" (4). An archived report reads "Archived". Students who can't see the claim stay on step 2 until the item is returned. Cards say the same words: the chips on My claims and Responses (a rejection stays "Not approved") and on My reports. Item cards show no chip while a report is open and unclaimed; Browse and Possible matches don't read claims, so they say "Claim pending" until the item is returned.
 
 ### 5.4 Report wizard
 
@@ -597,13 +603,31 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 | Moment | Copy |
 | :--- | :--- |
 | Primary actions | **I lost something** · **I found something** · **Claim this item** · **Approve claim** · **Reject** · **Mark as returned** · **View items here** · **Report here** |
+| Bottom bar tab for claims and reports | **Activity** |
 | Search placeholder | "Describe it: color, brand, place" (one line at 360dp) |
-| Empty search | "Nothing matches yet. Try other words, or report it lost so the finder can find you." |
+| Empty search | "Nothing matches yet. Try other words, or report it lost so the finder can find you." (filters but no words: "Try other filters, or …") |
+| Empty Found or Lost list, nothing searched | "No found reports yet." / "No lost reports yet." with "Check back later, or report it lost so the finder can find you." (Lost: "… report it found so the owner can find it.") |
 | Empty floor (map) | "Nothing found on the 3rd floor yet." |
+| Report filed | "Report filed." |
+| Account deleted | "Your account is deleted." |
+| Delete account failed | "Couldn't delete the account. Try again later." · with no connection: "Couldn't delete the account. Check your connection and try again." |
+| Account stats, screen reader | "1 report filed" · "2 reports filed" · "1 item returned" · "1 claim made" |
+| Return path, one side confirmed | "Step 03 / 04 · Owner to confirm" (or "Finder to confirm"; "You to confirm" for the person who still has to) |
 | Claim privacy note | "The finder sees your proof. Your contact details stay hidden." |
 | Claim sent | "Claim sent. We'll tell you when the finder replies." |
 | Approved | "Claim approved. A private chat is open to plan the handover." |
 | Returned | "Returned. This report is now closed." |
+| Confirm sheet | "Do this once you have it back. The report closes when the finder confirms too." (the finder reads "once the owner has it back … when the owner confirms too") |
+| Confirm sheet, owner's lost reports | "Close your lost reports too" · "Ticked reports close when the return is complete." · "Couldn't load your lost reports. You can still mark this as returned." |
+| One side confirmed | "Confirmed. Waiting for the owner to confirm." (toast) · "Waiting for the owner to confirm" with **Undo** · "Waiting for you to confirm" (to the other side) |
+| Chat line, return | "You marked this returned · {time}" · "The owner marked this returned · {time}" (or "The finder") |
+| Undo failed | "Couldn't undo that. Check your connection and try again." |
+| Bell, empty | "Nothing yet. You'll hear here when someone claims your report, the finder replies to your claim, or a return is confirmed." |
+| Bell, return | "The finder confirmed the return of {item}. Confirm it too." (or "The owner") · "Both sides confirmed the return of {item}." |
+| Chat hidden | "Chat hidden." (toast) with **Undo** · behind a swiped row: "Hide" · screen reader action: "Hide chat" |
+| Every chat hidden | "No chats in your list." · "A hidden chat comes back when a new message arrives." |
+| Hide failed | "Couldn't hide that chat. Check your connection and try again." |
+| Unfinished report | "Replace your unfinished report?" · "Replace starts a new one and clears what you typed. Keep goes back to it." · **Replace** · **Keep** |
 | Offline | "Offline. Searching items saved on this phone, last updated 9:42 AM." |
 | Field error | "Add a detail that isn't in the photo, like a mark or a sticker." |
 | Pricing | "Set after pilot" (never invent prices, counts or testimonials) |
@@ -680,8 +704,10 @@ sequenceDiagram
     Finder->>UI: Opens /chat to agree on a handover point
     Loser->>UI: Responds in /chat (real-time messaging)
     Note over Finder,Loser: Physical handover completed on campus
-    Finder->>UI: Marks item as "Returned"
-    UI->>DB: Updates item status to "resolved" (hidden from active Browse)
+    Finder->>UI: Taps "Mark as returned"
+    UI->>DB: confirm_return: one side, the owner is told
+    Loser->>UI: Taps "Mark as returned"
+    UI->>DB: confirm_return: both sides, status "resolved" (hidden from active Browse)
 ```
 
 ---
@@ -783,7 +809,7 @@ Screens are declared in `mobile/lib/app.dart` with `go_router`; paths keep the p
 | :--- | :--- | :--- | :--- |
 | `/` | `browse_screen.dart` | Public | Default screen; searchable directory of all active items (placeholder until A2). |
 | `/browse` | `browse_screen.dart` | Public | Item directory with search, filters and item cards. |
-| `/home` | `home_screen.dart` (A6) | Public | First-launch welcome explaining the report, match, claim and return flow *(proposed)*. |
+| `/home` | `home_screen.dart` (A6) | Public | Welcome explaining the report, match, claim and return flow; shown at launch until used, then opened from the header wordmark *(proposed)*. |
 | `/item/:id` | `item_screen.dart` (A2) | Public (claiming requires sign-in) | Item photos, description, location, Return Path and the claim sheet. |
 | `/auth` | `auth_screen.dart` | Public | Sign in, or create an account with consent and confirm it with a 6-digit email code. |
 | `/forgot-password` | `forgot_password_screen.dart` | Public | Email, then the 6-digit code and a new password on one screen *(proposed: replaces the web's emailed link and `/reset-password`)*. |
@@ -889,6 +915,10 @@ erDiagram
         uuid item_id FK
         uuid finder_id FK
         uuid owner_id FK
+        timestamptz finder_confirmed_at "0010"
+        timestamptz owner_confirmed_at "0010"
+        timestamptz finder_hidden_at "0014"
+        timestamptz owner_hidden_at "0014"
         timestamptz created_at
     }
 
@@ -922,9 +952,19 @@ erDiagram
 
 **Claims and notifications (`0004_claims.sql`):** `claims` (item, claimant, proof, proof photo path, status `pending` / `approved` / `rejected`, optional rejection reason, decided time) with one pending claim per item; `notifications` (recipient, kind `claim_received` / `claim_approved` / `claim_rejected`, item, claim, read time) with no text. Triggers hold the item (`pending_claim`) when a claim arrives, reopen it on rejection, and write the notifications. A guard trigger lets the finder or desk decide once and the claimant attach one proof photo. Proof photos live in the private `proofs` bucket at `<claim id>/0.webp`, readable by the claimant, the reporter and desk staff through signed links. `my_items()` lists the caller's own reports. Notifications are published to Realtime.
 
-**Handover chat (`0005_chat.sql`):** a trigger opens one `conversations` row when a claim goes from pending to approved, keyed by that claim (`claim_id` is the primary key, so the chat needs no id of its own), with the item, the finder (the item's reporter) and the owner (the claimant). Only those two read the chat and its `messages` (`in_conversation()`), and they can only write as themselves; the API roles may insert just `conversation_id` and `body`, and nobody edits or deletes a message. A new item policy lets the owner keep reading the item after it is returned. The finder marks it returned through the existing reporter update (`items.status = resolved`). Messages are published to Realtime. *(Proposed changes to the planned model: no `last_message_at`, since the list sorts by its last message, and no `is_read`, since there are no read receipts yet.)* The two can see each other's user ids, which link to nothing: profiles are read-own and `items.reporter_id` stays hidden.
+**Handover chat (`0005_chat.sql`):** a trigger opens one `conversations` row when a claim goes from pending to approved, keyed by that claim (`claim_id` is the primary key, so the chat needs no id of its own), with the item, the finder (the item's reporter) and the owner (the claimant). Only those two read the chat and its `messages` (`in_conversation()`), and they can only write as themselves; the API roles may insert just `conversation_id` and `body`, and nobody edits or deletes a message. A new item policy lets the owner keep reading the item after it is returned. Marking it returned is `0010`, below. Messages are published to Realtime. *(Proposed changes to the planned model: no `last_message_at`, since the list sorts by its last message, and no `is_read`, since there are no read receipts yet.)* The two can see each other's user ids, which link to nothing: profiles are read-own and `items.reporter_id` stays hidden.
+
+**Two-sided returns (`0010_return_confirmation.sql`):** `conversations` gains `finder_confirmed_at` and `owner_confirmed_at` (nullable; the API roles can't write them). Two security-definer functions, for the chat's two people only, on an approved claim whose report isn't resolved: `confirm_return(claim_id)` sets the caller's time (a second call changes nothing) and returns true when that closed the report; `withdraw_return(claim_id)` clears it. The first confirmation writes a `return_confirmed` notification to the other side and the report stays `pending_claim`; the second sets it `resolved` and writes `returned` to both. Notifications hold the kind and item (and claim) only, no text. A trigger on `items` refuses a student's direct update to `resolved` while the report has an approved claim *(proposed: otherwise the finder could still close it alone)*; the desk's `release_item()` is unchanged.
+
+**Closing lost reports with a return (`0011_return_closes_lost.sql`):** `confirm_return(claim_id, lost_item_ids)` also takes an optional list of the caller's own active lost reports; anything else in it is ignored. They wait in `return_closes` (claim, item; no access for the API roles, so the other side never learns what was ticked) and are set `resolved` when the return resolves. `withdraw_return` drops the caller's ticks. A report the desk releases with `release_item()` closes no ticked lost reports.
+
+**No stale return notifications (`0013_return_notifications.sql`):** `withdraw_return` removes the `return_confirmed` notification that the caller's confirmation sent to the other side, and the `confirm_return` that resolves a report removes the claim's `return_confirmed` notification. No other notification is touched.
+
+**Hiding a chat (`0014_chat_hide.sql`):** `conversations` gains `finder_hidden_at` and `owner_hidden_at` (nullable; the API roles can't write them). Two security-definer functions, for the chat's two people only: `hide_chat(claim_id)` sets the caller's own time and `unhide_chat(claim_id)` clears it. The app leaves a chat off that person's list while no message is newer than their time. Nothing is deleted. The other person's list is unaffected, though the row policy lets them read both times *(the app never shows the other side's)*.
 
 **Deleting an account (`0008_deletion.sql`, A11):** the `delete-account` Edge Function checks the caller's session, refuses desk and admin accounts, removes the student's report photos, proof photos (theirs and those on claims to their reports) and profile photo, then deletes the auth user; profiles, reports, claims, notifications and chats go by cascade. A trigger reopens an item (`active`) when a pending or approved claim on it is deleted this way. The desk keeps its release time, with the releaser and the claim emptied.
+
+**Live updates (`0012_realtime.sql`):** `claims` and `conversations` are published to Realtime (row policies still apply); `messages` has been since `0005`. `items` is deliberately not: Realtime may not apply column grants, so a report row could carry `reporter_id`. Reports reach the app by asking instead. The app has one change signal: it fires after the student's own report, claim, decision, return or account deletion, and on Realtime changes to their notifications, claims, conversations and messages. Browse, the item screen, Activity, Chats, the bell and the chat header reload when it fires and when they come back into view; Browse also asks every 30 seconds, which is how new and returned reports show up while it is open.
 
 **Security desk (`0007_desk.sql`):** `desk_items` (the item, its shelf or box, who logged it and when, who released it, when, and the approved claim it went to), readable only by staff (`is_staff()`: the `desk` and `admin` roles, set in the SQL editor). Staff may insert only the item and the shelf, as themselves, and only for found reports; nobody updates or deletes a row. `release_item(item)` (security definer) needs staff, an approved claim and an unreleased row, records the release and closes the report (`resolved`). Desk items are ordinary found reports filed from the desk account, so claims, notifications and the handover chat work as for any report.
 
@@ -1013,7 +1053,7 @@ CampusTrackr/
 │   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
 ├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
 ├── supabase/
-│   ├── migrations/               # 0001_core.sql to 0008_deletion.sql (one file per milestone)
+│   ├── migrations/               # 0001_core.sql to 0014_chat_hide.sql (never edit an applied one)
 │   ├── functions/                # notify-email (claim emails), delete-account (A11)
 │   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
 ├── CLAUDE.md · DESIGN.md · README.md
@@ -1064,9 +1104,9 @@ Flutter 3.50 stable, Android Studio with the Android SDK (licences accepted), an
 
 The app never sends email: it has no other student's address and holds no EmailJS key. A database webhook calls an Edge Function for each new notification; the function reads the recipient's address from Supabase Auth and sends through EmailJS.
 
-1. EmailJS: create a service, and one template per kind (claim received, approved, rejected) that uses `{{to_email}}` as the recipient and `{{message}}`, `{{item_name}}` and `{{reason}}` in the body. Under Account, Security, allow the API for non-browser applications.
+1. EmailJS: create a service, and one template per kind (claim received, approved, rejected; return confirmed, returned) that uses `{{to_email}}` as the recipient and `{{message}}`, `{{item_name}}` and `{{reason}}` in the body. Under Account, Security, allow the API for non-browser applications.
 2. `supabase functions deploy notify-email --no-verify-jwt` (the webhook authenticates with its own header instead).
-3. `supabase secrets set WEBHOOK_SECRET=... EMAILJS_SERVICE_ID=... EMAILJS_PUBLIC_KEY=... EMAILJS_PRIVATE_KEY=... EMAILJS_TEMPLATE_CLAIM_RECEIVED=... EMAILJS_TEMPLATE_CLAIM_APPROVED=... EMAILJS_TEMPLATE_CLAIM_REJECTED=...` (a missing template means that kind sends no email).
+3. `supabase secrets set WEBHOOK_SECRET=... EMAILJS_SERVICE_ID=... EMAILJS_PUBLIC_KEY=... EMAILJS_PRIVATE_KEY=... EMAILJS_TEMPLATE_CLAIM_RECEIVED=... EMAILJS_TEMPLATE_CLAIM_APPROVED=... EMAILJS_TEMPLATE_CLAIM_REJECTED=... EMAILJS_TEMPLATE_RETURN_CONFIRMED=... EMAILJS_TEMPLATE_RETURNED=...` (a missing template means that kind sends no email).
 4. Dashboard, Database, Webhooks: on `public.notifications` INSERT, call the `notify-email` function with the header `x-webhook-secret` set to the same secret.
 
 ---
@@ -1089,7 +1129,9 @@ Widget tests run on a 360dp phone in light and dark:
 - **`campus_map_test.dart`**: the campus from the bundled GeoJSON (outline, roads, 17 buildings, bounds, centers), one slab per floor with its gap, the picked floor in orange with the floors above it hidden, hotspot tint short of the selection color, open-report counts; the map panel without its map (list, building, floors, View items here, Report here, the picker), the guidelines and 200% text.
 - **`account_test.dart`**: the theme and the welcome survive a restart, initials, the returned count, Account (profile, counts, theme switch, failed load, deleting the account after a confirm, a desk account sent to the security office, the desk link for staff) and Home (both actions), with the guidelines (the delete sheet too) and 200% text.
 - **`report_screen_test.dart`**: the four steps with their checks, values kept going back, links that fill the form, a report kept on the phone when sending gets no answer, and the guidelines on every step.
-- **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned for the finder only, empty and error states, the guidelines, 200% text).
+- **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned, empty and error states, the guidelines, 200% text).
+- **`ReturnTest.kt`** *(Android)*: both sides confirm and undo in the chat, the second confirmation closes the report, the waiting step and its words, and the two return notifications.
+- **`ReturnAnywhereTest.kt`** *(Android)*: confirm and undo from the item screen and both claim cards, the owner's lost-report checkboxes, and no controls once returned or outside the handover.
 - **`desk_test.dart`**: where an item stands at the desk (on shelf, claim to check, to release, released; a rejected claim puts it back), reading a desk row, the shelf check, and the desk on stand-in data (the tabs, a claim to check, a release and its record, the page for anyone but staff, a failed load, an intake that fails and is tried again with the same report id), with the guidelines and 200% text.
 - **`offline_test.dart`**: a load keeps a copy of the open reports; with no answer (no network, a timeout) the copy comes back with its time and the app is marked offline, while a refusal from the server stays an error; waiting reports go only as their account, a refused one stays while the rest go on, no answer stops the run; report ids are UUID v4; the banner's words. **`browse_test.dart`** and **`report_screen_test.dart`** add the banner (search still works, the guidelines, 200% text) and a report kept on the phone when sending gets no answer (toast, fresh form, waiting note).
 - **From A3**, the full journey (sign in, report an item with a photo, see it in the catalog) runs against a test Supabase project.

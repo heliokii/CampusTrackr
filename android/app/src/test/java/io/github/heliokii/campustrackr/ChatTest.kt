@@ -6,6 +6,7 @@ import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.ConversationRow
 import io.github.heliokii.campustrackr.data.MessageRow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -50,5 +51,31 @@ class ChatTest {
         assertTrue(conv.finder)
         assertEquals("The owner", conv.other)
         assertEquals("m-1", conv.last?.id)
+    }
+
+    /** [me] is the finder ("user-a") or the owner; the last message is at 00:05. */
+    private fun hiddenFor(me: String, finderHiddenAt: String? = null, ownerHiddenAt: String? = null) = Conversation.fromRow(
+        ConversationRow(
+            claimId = "c-1",
+            finderId = "user-a",
+            createdAt = "2026-11-25T00:00:00Z",
+            finderHiddenAt = finderHiddenAt,
+            ownerHiddenAt = ownerHiddenAt,
+            messages = listOf(MessageRow("m-1", "Hi", "user-b", "2026-11-25T00:05:00Z")),
+        ),
+        me = me,
+    ).hidden
+
+    @Test
+    fun aChatIsHiddenOnlyFromTheSideThatHidIt() {
+        assertTrue(hiddenFor("user-a", finderHiddenAt = "2026-11-25T00:10:00Z"))
+        assertFalse(hiddenFor("user-b", finderHiddenAt = "2026-11-25T00:10:00Z"))
+        assertTrue(hiddenFor("user-b", ownerHiddenAt = "2026-11-25T00:10:00Z"))
+        assertFalse(hiddenFor("user-a", ownerHiddenAt = "2026-11-25T00:10:00Z"))
+    }
+
+    @Test
+    fun aMessageAfterTheHideTimeBringsTheChatBack() {
+        assertFalse(hiddenFor("user-a", finderHiddenAt = "2026-11-25T00:01:00Z"))
     }
 }

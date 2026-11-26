@@ -11,6 +11,9 @@ object Format {
     private val months = arrayOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
     private val manilaOffset: ZoneOffset = ZoneOffset.ofHours(8)
 
+    /** [text] ending in one full stop, or in its own punctuation: for labels a screen reader reads. */
+    fun sentence(text: String): String = if (text.lastOrNull() in listOf('.', '?', '!', '…')) text else "$text."
+
     private val steps = listOf(
         60.0 to "second",
         60.0 to "minute",

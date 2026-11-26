@@ -149,7 +149,6 @@ class UiScreensTest {
         val container = AppContainer(context)
         setHost(theme = ThemeSetting.LIGHT, fontScale = 2.0f) {
             HomeScreen(
-                settings = container.settings,
                 canPop = true,
                 onPop = {},
                 onLost = {},

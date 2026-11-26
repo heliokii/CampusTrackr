@@ -221,6 +221,7 @@ fun DeskScreen(
         DecisionSheet(
             claim = claim,
             approve = approve,
+            claims = container.claims,
             onDismiss = { decided ->
                 decisionTarget = null
                 if (decided) scope.launch { refresh(pull = false) }

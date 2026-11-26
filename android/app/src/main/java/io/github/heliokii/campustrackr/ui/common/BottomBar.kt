@@ -18,12 +18,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -32,6 +34,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as LucideR
@@ -44,7 +47,7 @@ val BOTTOM_TABS = listOf(
     NavTab(LucideR.drawable.lucide_ic_search, "Browse"),
     NavTab(LucideR.drawable.lucide_ic_map, "Map"),
     NavTab(LucideR.drawable.lucide_ic_square_pen, "Report"),
-    NavTab(LucideR.drawable.lucide_ic_inbox, "Claims"),
+    NavTab(LucideR.drawable.lucide_ic_inbox, "Activity"),
     NavTab(LucideR.drawable.lucide_ic_messages_square, "Chat"),
 )
 
@@ -57,6 +60,10 @@ fun BottomBar(
 ) {
     val c = LocalAppColors.current
     val haptic = LocalHapticFeedback.current
+    // shortcut: five labels share 360dp, so their text stops growing at 130% instead of breaking mid-word; raise it
+    // if a tab goes or a label gets shorter
+    val density = LocalDensity.current
+    val labelDensity = Density(density.density, density.fontScale.coerceAtMost(1.3f))
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -104,12 +111,18 @@ fun BottomBar(
                         .size(24.dp)
                         .clearAndSetSemantics { },
                 )
-                Text(
-                    text = tab.label,
-                    textAlign = TextAlign.Center,
-                    style = (if (current) AppType.bodyUiStrong else AppType.bodyUi).copy(fontSize = 13.sp, color = color),
-                    modifier = Modifier.clearAndSetSemantics { },
-                )
+                // Silenced from a wrapper: the column already speaks the label.
+                Box(modifier = Modifier.clearAndSetSemantics { }) {
+                    CompositionLocalProvider(LocalDensity provides labelDensity) {
+                        Text(
+                            text = tab.label,
+                            textAlign = TextAlign.Center,
+                            style = (if (current) AppType.bodyUiStrong else AppType.bodyUi).copy(fontSize = 13.sp, color = color),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(4.dp))
             }
         }

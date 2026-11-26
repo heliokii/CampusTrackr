@@ -41,7 +41,12 @@ data class Claim(
     val createdAt: Instant,
     val decidedAt: Instant? = null,
     val item: Item? = null,
+    val handover: Handover? = null,
 ) {
+    /** Who still has to confirm the return of a report in [itemStatus], as this claim's two people see it. */
+    fun waitingOn(itemStatus: ItemStatus, viewerIsFinder: Boolean): String? =
+        handover?.let { ItemsRepository.waitingOn(itemStatus, it.finderConfirmed, it.ownerConfirmed, viewerIsFinder) }
+
     companion object {
         fun fromRow(r: ClaimRow, photoUrl: ((String) -> String)? = null): Claim = Claim(
             id = r.id,
@@ -61,6 +66,9 @@ data class Claim(
     }
 }
 
+/** The confirmations on an approved claim's return. Only the finder and the owner get one. */
+data class Handover(val finderConfirmed: Boolean = false, val ownerConfirmed: Boolean = false)
+
 data class Viewer(val mine: Boolean, val claim: Claim?)
 data class Dashboard(val received: List<Claim>, val mine: List<Claim>, val reports: List<Item>)
 data class SubmitClaimResult(val id: String, val photoFailed: Boolean)
@@ -68,9 +76,25 @@ data class SubmitClaimResult(val id: String, val photoFailed: Boolean)
 @Serializable
 private data class IdOnlyRow(val id: String)
 
+@Serializable
+private data class ReturnRow(
+    @SerialName("claim_id") val claimId: String,
+    @SerialName("finder_confirmed_at") val finderConfirmedAt: String? = null,
+    @SerialName("owner_confirmed_at") val ownerConfirmedAt: String? = null,
+)
+
 private const val CLAIM_COLUMNS = "id, item_id, proof, proof_path, status, reject_reason, created_at, decided_at, items($ITEM_COLUMNS)"
 
-object ClaimsRepository {
+/** The claim calls the screens make; tests swap in a fake through the app container. */
+interface ClaimsSource {
+    suspend fun submitClaim(itemId: String, proof: String, photo: ByteArray?): SubmitClaimResult
+    suspend fun viewerOf(itemId: String): Viewer
+    suspend fun loadDashboard(): Dashboard
+    suspend fun myReports(): List<Item>
+    suspend fun decideClaim(id: String, approve: Boolean, reason: String = "")
+}
+
+object ClaimsRepository : ClaimsSource {
     fun validateProof(proof: String): String? {
         val text = proof.trim()
         if (text.length < 10) return "Add a detail that isn't in the photo, like a mark or a sticker."
@@ -81,7 +105,7 @@ object ClaimsRepository {
     fun claimTaken(error: Throwable): Boolean =
         error is PostgrestRestException && (error.code == "42501" || error.code == "23505")
 
-    suspend fun submitClaim(itemId: String, proof: String, photo: ByteArray?): SubmitClaimResult {
+    override suspend fun submitClaim(itemId: String, proof: String, photo: ByteArray?): SubmitClaimResult {
         val row = Backend.client.postgrest.from("claims").insert(
             buildJsonObject {
                 put("item_id", itemId)
@@ -109,7 +133,7 @@ object ClaimsRepository {
         }
     }
 
-    suspend fun viewerOf(itemId: String): Viewer = coroutineScope {
+    override suspend fun viewerOf(itemId: String): Viewer = coroutineScope {
         val mineDeferred = async {
             Backend.client.postgrest.rpc("owns_item", buildJsonObject { put("item", itemId) }).decodeAs<Boolean>()
         }
@@ -121,16 +145,31 @@ object ClaimsRepository {
             }.decodeSingleOrNull<ClaimRow>()
         }
         val mine = mineDeferred.await()
-        val row = claimDeferred.await()
-        Viewer(mine = mine, claim = row?.let { Claim.fromRow(it) })
+        val claim = claimDeferred.await()?.let { Claim.fromRow(it) }
+        Viewer(mine = mine, claim = claim?.let { withHandovers(listOf(it)).single() })
     }
 
-    suspend fun loadDashboard(): Dashboard = coroutineScope {
-        val me = Backend.client.auth.currentUserOrNull()!!.id
-        val reportRows = Backend.client.postgrest.rpc("my_items") {
+    // only the chat's two people can read these rows, so nobody else gets a handover
+    private suspend fun withHandovers(claims: List<Claim>): List<Claim> {
+        val approved = claims.filter { it.status == ClaimStatus.APPROVED }.map { it.id }
+        if (approved.isEmpty()) return claims
+        val rows = Backend.client.postgrest.from("conversations")
+            .select(Columns.list("claim_id", "finder_confirmed_at", "owner_confirmed_at")) {
+                filter { isIn("claim_id", approved) }
+            }.decodeList<ReturnRow>().associateBy { it.claimId }
+        return claims.map { claim ->
+            claim.copy(handover = rows[claim.id]?.let { Handover(it.finderConfirmedAt != null, it.ownerConfirmedAt != null) })
+        }
+    }
+
+    override suspend fun myReports(): List<Item> =
+        Backend.client.postgrest.rpc("my_items") {
             select(Columns.raw(ITEM_COLUMNS))
-        }.decodeList<ItemRow>()
-        val reports = reportRows.map { Item.fromRow(it) }
+        }.decodeList<ItemRow>().map { Item.fromRow(it) }
+
+    override suspend fun loadDashboard(): Dashboard = coroutineScope {
+        val me = Backend.client.auth.currentUserOrNull()!!.id
+        val reports = myReports()
         val ids = reports.map { it.id }
 
         val receivedDeferred = async {
@@ -151,13 +190,13 @@ object ClaimsRepository {
         }
 
         Dashboard(
-            received = receivedDeferred.await().map { Claim.fromRow(it) },
-            mine = mineDeferred.await().map { Claim.fromRow(it) },
+            received = withHandovers(receivedDeferred.await().map { Claim.fromRow(it) }),
+            mine = withHandovers(mineDeferred.await().map { Claim.fromRow(it) }),
             reports = reports,
         )
     }
 
-    suspend fun decideClaim(id: String, approve: Boolean, reason: String = "") {
+    override suspend fun decideClaim(id: String, approve: Boolean, reason: String) {
         val changed = Backend.client.postgrest.from("claims").update(
             buildJsonObject {
                 put("status", if (approve) "approved" else "rejected")

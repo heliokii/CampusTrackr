@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
@@ -28,7 +30,6 @@ import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,8 +61,10 @@ import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.data.ReportDraft
 import io.github.heliokii.campustrackr.data.ReportRepository
 import io.github.heliokii.campustrackr.data.isOfflineError
+import io.github.heliokii.campustrackr.navigation.AppRoute
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
+import io.github.heliokii.campustrackr.theme.Gutter
 import io.github.heliokii.campustrackr.theme.LocalAppColors
 import io.github.heliokii.campustrackr.ui.common.AccountButton
 import io.github.heliokii.campustrackr.ui.common.AppScaffold
@@ -71,6 +74,7 @@ import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.PillChip
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
+import io.github.heliokii.campustrackr.ui.common.SheetFrame
 import io.github.heliokii.campustrackr.ui.common.pressScale
 import io.github.heliokii.campustrackr.ui.form.Field
 import io.github.heliokii.campustrackr.ui.form.FormError
@@ -98,29 +102,48 @@ class ReportWizardViewModel : ViewModel() {
     var errors by mutableStateOf<FieldErrors>(emptyMap())
     var formError by mutableStateOf<String?>(null)
     var busy by mutableStateOf(false)
-    private var lastPrefillKey: String? = null
 
-    fun prefillIfUntouched(type: String?, name: String?, building: String?, floor: String?) {
-        val key = "$type|$name|$building|$floor"
-        if (key == lastPrefillKey) return
-        lastPrefillKey = key
-        if (!draft.pristine) return
+    /** A shortcut tapped while sending; [sent] applies it. */
+    private var waiting: AppRoute.Report? = null
 
-        val b = Places.buildingById(building)
-        if (b != null) {
-            val parsedFloor = floor?.toIntOrNull()
-            draft = draft.copy(
-                buildingId = b.id,
-                floor = if (parsedFloor != null && parsedFloor in 1..b.levels) parsedFloor else null,
-            )
+    /** The draft the last shortcut put on the form, as it came. */
+    private var fromShortcut: ReportDraft? = null
+
+    /**
+     * The one way a shortcut opens the form. Returns false, changing nothing, when it would overwrite
+     * an unfinished report: ask the student, then call again with [replace].
+     */
+    fun start(report: AppRoute.Report, replace: Boolean = false): Boolean {
+        // The draft belongs to the send in flight until it ends.
+        if (busy) {
+            waiting = report
+            return true
         }
-        val lost = when (type) {
+
+        val lost = when (report.type) {
             "lost" -> true
             "found" -> false
             else -> null
-        } ?: return
-        draft = draft.copy(lost = lost, name = name?.trim() ?: "")
-        step = 2
+        }
+        val name = report.name?.trim().orEmpty()
+        val b = Places.buildingById(report.building)
+        val floor = report.floor?.toIntOrNull()?.takeIf { b != null && it in 1..b.levels }
+
+        // A draft that already holds everything the shortcut carries is kept, with what was typed since.
+        val holdsIt = (lost == null || draft.lost == lost) &&
+            (name.isEmpty() || draft.name.trim() == name) &&
+            (b == null || draft.buildingId == b.id) &&
+            (floor == null || draft.floor == floor)
+        if (!holdsIt || replace) {
+            if (!draft.pristine && !replace) return false
+            draft = ReportDraft(lost = lost, name = name, buildingId = b?.id, floor = floor)
+            fromShortcut = draft
+            step = 1
+        }
+        errors = emptyMap()
+        formError = null
+        if (lost != null) step = 2
+        return true
     }
 
     fun applyPickedPlace(place: PickedPlace) {
@@ -128,13 +151,34 @@ class ReportWizardViewModel : ViewModel() {
         errors = errors - "building" - "floor"
     }
 
+    /** The student left a shortcut's form: if nothing was added, the Report tab starts over. */
+    fun abandon() {
+        if (draft == fromShortcut) reset()
+    }
+
     fun reset() {
+        fromShortcut = null
         draft = ReportDraft()
         step = 1
         errors = emptyMap()
         formError = null
         busy = false
-        lastPrefillKey = null
+        waiting = null
+    }
+
+    /** The send went through: a fresh form, then the shortcut tapped meanwhile. True if there was one. */
+    fun sent(): Boolean {
+        val next = waiting
+        reset()
+        next?.let { start(it) }
+        return next != null
+    }
+
+    /** The send failed: the draft stays, so the shortcut is dropped rather than overwrite it later. */
+    fun failed(message: String) {
+        busy = false
+        waiting = null
+        formError = message
     }
 }
 
@@ -144,16 +188,17 @@ class ReportWizardViewModel : ViewModel() {
 fun ReportScreen(
     vm: ReportWizardViewModel,
     container: AppContainer,
-    initialType: String?,
-    initialName: String?,
-    initialBuilding: String?,
-    initialFloor: String?,
     onOpenItem: (String) -> Unit,
     onOpenAuth: () -> Unit,
     onOpenAccount: () -> Unit,
     onPickOnMap: () -> Unit,
     onHome: () -> Unit,
     onToast: (String) -> Unit,
+    /** False while the form is composed but out of sight, so it leaves system Back alone. */
+    active: Boolean = true,
+    /** Set when the form is open over another screen: Back at [entryStep] returns there. */
+    onLeave: (() -> Unit)? = null,
+    entryStep: Int = 1,
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -166,18 +211,19 @@ fun ReportScreen(
     var pickingDay by remember { mutableStateOf(false) }
     var pickingTime by remember { mutableStateOf(false) }
 
-    LaunchedEffect(initialType, initialName, initialBuilding, initialFloor) {
-        vm.prefillIfUntouched(initialType, initialName, initialBuilding, initialFloor)
-    }
-
     fun back() {
         vm.step--
         vm.errors = emptyMap()
         vm.formError = null
     }
 
-    BackHandler(enabled = vm.step > 1 && !vm.busy) {
-        back()
+    // Over another screen Back is held while sending: leaving would cancel the send.
+    BackHandler(enabled = active && (onLeave != null || (vm.step > 1 && !vm.busy))) {
+        when {
+            vm.busy -> Unit
+            vm.step > entryStep -> back()
+            else -> onLeave?.invoke()
+        }
     }
 
     fun pickType(lost: Boolean) {
@@ -218,27 +264,27 @@ fun ReportScreen(
                 val filed = container.report.sendReport(row, photos)
                 launch { runCatching { container.items.listItems(refresh = true) } }
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                vm.reset()
+                val shortcut = vm.sent()
                 val n = filed.failedPhotos
                 onToast(
                     if (n == 0) "Report filed."
                     else "Report filed. $n ${if (n == 1) "photo didn't" else "photos didn't"} upload."
                 )
-                onOpenItem(filed.id)
+                // A shortcut tapped meanwhile is on the form now; don't cover it with the filed report.
+                if (!shortcut) onOpenItem(filed.id)
             } catch (e: Throwable) {
                 if (isOfflineError(e)) {
                     val kept = runCatching { container.report.queueReport(row, photos) }.isSuccess
                     if (kept) {
                         container.connectivity.setOffline(true)
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        vm.reset()
+                        vm.sent()
                         onToast("Saved on this phone. It sends when you're back online.")
                         return@launch
                     }
                 }
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                vm.busy = false
-                vm.formError = "Couldn't send your report. Check your connection and try again."
+                vm.failed("Couldn't send your report. Check your connection and try again.")
             }
         }
     }
@@ -254,9 +300,13 @@ fun ReportScreen(
 
     AppScaffold(
         title = title,
-        root = vm.step == 1,
-        onBack = if (vm.step > 1 && !vm.busy) ::back else null,
-        onHome = onHome,
+        root = onLeave == null && vm.step == 1,
+        onBack = when {
+            vm.busy -> null
+            vm.step > entryStep -> ::back
+            else -> onLeave
+        },
+        onHome = { if (onLeave == null || !vm.busy) onHome() },
         kicker = {
             Ticket(
                 mark = {
@@ -590,6 +640,33 @@ fun ReportScreen(
                     ) { Text("OK") }
                 }
             }
+        }
+    }
+}
+
+/** Shown when a shortcut would overwrite an unfinished report. */
+@Composable
+fun ReplaceReportSheet(onReplace: () -> Unit, onKeep: () -> Unit, onDismiss: () -> Unit) {
+    val c = LocalAppColors.current
+    SheetFrame(onDismiss = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = Gutter, end = Gutter, top = 4.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Text(
+                text = "Replace your unfinished report?",
+                style = AppType.title.copy(color = c.ink),
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = "Replace starts a new one and clears what you typed. Keep goes back to it.",
+                style = AppType.bodyUi.copy(color = c.text),
+            )
+            PrimaryButton(label = "Replace", onPressed = onReplace)
+            SecondaryButton(onPressed = onKeep) { Text("Keep") }
         }
     }
 }

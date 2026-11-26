@@ -362,7 +362,7 @@ The `-dark` keys replace their light twins when `data-theme="dark"` is set on `<
 
 - **Container:** 1200px max, centered, side gutter `clamp(16px, 4vw, 48px)`. Holds from 320px to 1920px with no horizontal scroll.
 - **Reading pages (Home, long docs):** sections spaced `clamp(72px, 10vw, 128px)` apart and divided by a 2px dashed Hairline rule. Headings carry a ticket above them.
-- **App screens (proposed):** a 64px header with the wordmark at small size, nav and the notification bell; content starts with a ticket kicker and the page title. Under 680px, primary navigation moves to a bottom bar of five targets (Browse, Map, Report, Claims, Chat), each at least 44×44px with a label under its icon.
+- **App screens (proposed):** a 64px header with the wordmark at small size, nav and the notification bell; content starts with a ticket kicker and the page title. Under 680px, primary navigation moves to a bottom bar of five targets (Browse, Map, Report, Activity, Chat), each at least 44×44px with a label under its icon.
 - **Grids:** 2, 3 and 4 columns with a 16px gap. 4 → 2 and 3 → 2 at 1000px; everything → 1 at 680px. Two-column splits (`5fr / 7fr`, `7fr / 5fr`) collapse to one column at 1000px.
 - **Rhythm:** 18px between stacked paragraphs, 22px card padding, 44 to 56px between a heading block and its content.
 - **Measure:** body at most 64ch, lead at most 56ch, headlines at most 19ch.
@@ -423,7 +423,7 @@ Plain and firm, like a counter bell.
 - **Contents pills:** pill links with an ink number disc; hover darkens the edge to ink and fills Paper Tint.
 - **List rows:** the map's building list. Hover fills Paper Tint; the current row gets Paper Tint plus a 3px orange inset bar on the left and `aria-current="true"`.
 - **Tabs (proposed):** a segmented control on a Paper Tint track (12px radius, 3px padding) with a Paper pill (9px) that slides to the selected tab. Counts sit in tabular mono beside labels.
-- **Bottom bar (proposed, under 680px):** five labeled icons, active item ink with an orange 3px top bar, others muted. In the app the bar is 48px wide, centered over the icon, and the targets are at least 64dp tall.
+- **Bottom bar (proposed, under 680px):** five labeled icons, active item ink with an orange 3px top bar, others muted. In the app the bar is 48px wide, centered over the icon, and the targets are at least 64dp tall. Labels stay on one line, so their text stops growing at 130%; the app header's wordmark shrinks instead of clipping.
 
 ### Ticket (signature)
 The section and page kicker. A letter, step number or 20px icon in the orange block; label and counter (`02 / 09`, `Report · 03 / 04`, `Found · CICS · 3F`) in the ink strip, the counter in Inverse Muted. One ticket per page or section, above the heading, and only when it carries information the heading doesn't (a count, a step, a status, a place). Never a label that repeats the heading.
@@ -435,15 +435,17 @@ The item's identity card: a definition list (Category, Where, When, Status) on a
 Skewed slab buttons, top floor first in the DOM order the eye expects (highest at top), plus an "All floors" dashed button. Pressed floor fills orange and carries `aria-pressed="true"`. 26px tall in the dense desktop map panel; 44px tall on touch and in the report form.
 
 ### Return Path (signature, proposed)
-Four circles on a dashed line: Reported, Claimed, Approved, Returned. Done steps are ink-outlined with a solid line behind them; the current step has an ink fill; Returned fills orange when reached. Each step carries text, so the state never depends on color. Vertical under 680px.
+Four circles on a dashed line: Reported, Claimed, Approved, Returned. Done steps are ink-outlined with a solid line behind them; the current step has an ink fill; Returned fills orange when reached. While only one side of a return has confirmed, step 3 stays current and reads "Owner to confirm" or "Finder to confirm" ("You to confirm" for the person who still has to) instead of Approved. Each step carries text, so the state never depends on color. Vertical under 680px.
 
 ### Tables
 Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline rules between rows, first column in ink weight 700. Under 680px each row becomes a stacked block.
 
 ### App extensions (proposed)
 - **Modal:** Paper, 22px radius, 1.5px ink edge, 24px padding, max 560px. Opens with a 0.96 → 1 scale and fade over 250ms, closes over 150ms. Focus is trapped; Escape and a visible "Close" button release it to the trigger.
-- **Toast:** Inverse fill, 14px radius, bottom center (above the bottom bar on mobile). Rises 400ms, leaves 350ms. Announced through a polite live region.
+- **Toast:** Inverse fill, 14px radius, bottom center (above the bottom bar on mobile). Rises 400ms, leaves 350ms. Announced through a polite live region. It may carry one button (**Undo**): 48dp, a 1.5px `inverse-text` edge, since an ink edge doesn't show on the inverse fill.
+- **Swipe to hide:** a chat row swipes left or right. Behind it, while it moves, a Deep Tint block with an eye-off icon and the word "Hide". Screen readers get a "Hide chat" action on the row instead.
 - **Bell badge:** orange pill with an ink tabular count, 18px tall, top right of the bell. Hidden at zero.
+- **Waiting for a return (proposed):** the waiting text in Body Small with an **Undo** secondary button 8px under it, one unit; full width on cards and the item screen, hugging its label in the chat header. In the thread, each confirmation is a centered muted Body Small line among the messages.
 - **Chat bubbles:** own messages in Harbor Ink with Paper text, others in Paper Tint; 14px radius with the corner nearest the sender cut to 5px. Timestamps in muted mono.
 - **Photo dropzone:** dashed 1.5px ink edge (dashed because nothing is attached yet), Paper Tint fill, 14px radius; turns solid with thumbnails once photos are added.
 - **Offline banner:** full-width ink strip under the header with a mono stamp `OFFLINE` and plain text ("Searching items saved on this phone, last updated 9:42 AM").

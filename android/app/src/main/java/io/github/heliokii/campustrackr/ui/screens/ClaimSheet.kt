@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.heliokii.campustrackr.data.ClaimsRepository
+import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Item
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
@@ -41,6 +42,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ClaimSheet(
     item: Item,
+    claims: ClaimsSource,
     onDismiss: (claimed: Boolean) -> Unit,
     onToast: (String) -> Unit,
 ) {
@@ -66,7 +68,7 @@ fun ClaimSheet(
         formError = null
         scope.launch {
             try {
-                val sent = ClaimsRepository.submitClaim(item.id, proof, photos.firstOrNull())
+                val sent = claims.submitClaim(item.id, proof, photos.firstOrNull())
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onDismiss(true)
                 onToast(
