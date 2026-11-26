@@ -541,6 +541,8 @@ stateDiagram-v2
 | `3` Approved | Proof accepted, chat open | `claims.status = approved` |
 | `4` Returned | Handover confirmed (orange) | `items.status = resolved` |
 
+The item screen's status row reads the same step, from the report's status and the claim this person can see: "Waiting for its owner" or "Still missing" (1), "Claim pending" (2), "Claim approved" (3), "Returned" (4). An archived report reads "Archived". Students who can't see the claim stay on step 2 until the item is returned.
+
 ### 5.4 Report wizard
 
 ```mermaid

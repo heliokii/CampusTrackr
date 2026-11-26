@@ -235,11 +235,12 @@ fun ItemScreen(
 
                 FoundTag(
                     lost = activeItem.lost,
-                    rows = listOf(
+                    rows = listOfNotNull(
                         "Category" to Places.categoryLabel(activeItem.categoryId),
                         "Where" to Format.placeLong(b, activeItem.floor),
                         "When" to Format.formatWhen(activeItem.happenedAt),
-                        "Status" to ItemsRepository.statusText(activeItem),
+                        // Held back until this person's claim is known, so an approved claimant never reads "Claim pending".
+                        if (viewerLoading) null else "Status" to ItemsRepository.statusText(activeItem, viewer?.claim?.status),
                     ),
                 )
 

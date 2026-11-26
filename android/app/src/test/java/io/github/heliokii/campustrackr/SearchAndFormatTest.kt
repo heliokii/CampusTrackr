@@ -77,6 +77,26 @@ class SearchAndFormatTest {
     }
 
     @Test
+    fun statusWordAgreesWithTheReturnPath() {
+        val found = DemoItems.items.first { it.id == "sample-01" }
+        fun check(status: ItemStatus, claim: ClaimStatus?, step: Int, word: String) {
+            assertEquals("$status/$claim", step, ItemsRepository.returnStep(status, claim))
+            assertEquals("$status/$claim", word, ItemsRepository.statusText(found.copy(status = status), claim))
+        }
+        check(ItemStatus.ACTIVE, null, 1, "Waiting for its owner")
+        check(ItemStatus.PENDING_CLAIM, ClaimStatus.PENDING, 2, "Claim pending") // claimant and finder
+        check(ItemStatus.PENDING_CLAIM, null, 2, "Claim pending") // third student, who can't read the claim
+        check(ItemStatus.PENDING_CLAIM, ClaimStatus.APPROVED, 3, "Claim approved")
+        check(ItemStatus.ACTIVE, ClaimStatus.REJECTED, 1, "Waiting for its owner")
+        check(ItemStatus.PENDING_CLAIM, ClaimStatus.REJECTED, 2, "Claim pending") // someone else claimed after a rejection
+        check(ItemStatus.RESOLVED, ClaimStatus.APPROVED, 4, "Returned")
+        check(ItemStatus.RESOLVED, null, 4, "Returned")
+
+        assertEquals("Still missing", ItemsRepository.statusText(found.copy(lost = true, status = ItemStatus.ACTIVE)))
+        assertEquals("Archived", ItemsRepository.statusText(found.copy(status = ItemStatus.ARCHIVED)))
+    }
+
+    @Test
     fun itemHelpersReturnExpectedStepsAndShareText() {
         assertEquals(1, ItemsRepository.returnStep(ItemStatus.ACTIVE))
         assertEquals(2, ItemsRepository.returnStep(ItemStatus.PENDING_CLAIM))
