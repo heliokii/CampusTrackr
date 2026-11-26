@@ -88,7 +88,8 @@ class AnnouncementsTest {
 
     @Test
     fun messageLabelsDoNotDoublePunctuation() {
-        val at = Instant.now()
+        // 3 hours back: "now" vs "1 second ago" flips with CI speed, "3 hours ago" doesn't.
+        val at = Instant.now().minusSeconds(3 * 3600)
         app.chat.conversations = listOf(
             Conversation(
                 "sample-claim",
