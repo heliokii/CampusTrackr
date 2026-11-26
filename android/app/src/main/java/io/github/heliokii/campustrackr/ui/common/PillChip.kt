@@ -71,7 +71,8 @@ fun PillChip(
             style = AppType.button.copy(color = fg),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            // The weight keeps the chevron in. A scrolling row has no width to share, so a weighted label gets none.
+            modifier = if (menu) Modifier.weight(1f, fill = false) else Modifier,
         )
         if (menu) {
             Icon(

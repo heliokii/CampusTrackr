@@ -2,14 +2,21 @@ package io.github.heliokii.campustrackr
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import io.github.heliokii.campustrackr.data.ChatRepository
+import io.github.heliokii.campustrackr.data.Conversation
+import io.github.heliokii.campustrackr.data.DemoItems
+import io.github.heliokii.campustrackr.data.ItemStatus
 import io.github.heliokii.campustrackr.navigation.AppRoute
 import io.github.heliokii.campustrackr.theme.ThemeSetting
 import io.github.heliokii.campustrackr.ui.common.BOTTOM_TABS
@@ -21,6 +28,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
 
 /** The shared chrome at 360dp with 200% text (the harness's font scale): nothing clipped or broken mid-word. */
 @RunWith(RobolectricTestRunner::class)
@@ -67,6 +75,22 @@ class LargeTextTest {
         app.launch(ThemeSetting.DARK, guest = true)
 
         assertChromeWhole()
+    }
+
+    @Test
+    fun handoverChipsShowTheirPlaceAndFillTheMessage() {
+        val item = DemoItems.items.first().copy(status = ItemStatus.PENDING_CLAIM)
+        app.chat.conversations = listOf(Conversation("sample-claim", finder = false, createdAt = Instant.now(), item = item))
+        app.launch(start = AppRoute.ChatThread("sample-claim"))
+
+        ChatRepository.meetingPoints.forEach { place ->
+            app.ui.onNodeWithText(place).performScrollTo()
+            assertWhole(place)
+        }
+
+        val last = ChatRepository.meetingPoints.last()
+        app.ui.onNodeWithText(last).performClick()
+        app.ui.onNodeWithText(ChatRepository.meetingText(last)).assertIsDisplayed()
     }
 
     @Test
