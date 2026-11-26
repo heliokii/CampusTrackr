@@ -94,7 +94,7 @@ class HomeTest {
     fun theWordmarkOpensHomeFromBrowseReportActivityAndChat() {
         app.launch()
 
-        listOf("Browse", "Report", "Activity", "Chat").forEach { tab ->
+        listOf("Browse", "Map", "Report", "Activity", "Chat").forEach { tab ->
             ui.onNodeWithContentDescription(tab).performClick()
             ui.waitForIdle()
             // The tabs behind are kept composed but not placed, so only the one on screen is displayed.
