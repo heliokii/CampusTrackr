@@ -30,7 +30,7 @@ class AppContainer(context: Context) {
     val report = ReportRepository(storeProvider = { offlineStore }, connectivity = connectivity)
     val account = AccountRepository(storeProvider = { offlineStore })
     val auth = AuthController()
-    val notifications = NotificationsController(auth)
+    val notifications = NotificationsController(auth.userId)
     val semantic = SemanticSearch(
         embedderFactory = { OnnxEmbedder.load(appContext) },
         storeFactory = { SqliteVectorStore(appContext) },
