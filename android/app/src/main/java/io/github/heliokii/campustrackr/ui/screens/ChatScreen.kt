@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.AppContainer
-import io.github.heliokii.campustrackr.data.ChatRepository
 import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.Format
 import io.github.heliokii.campustrackr.data.ItemStatus
@@ -64,7 +63,6 @@ fun ChatScreen(
     onOpenAuth: () -> Unit,
     onOpenAccount: () -> Unit,
     onHome: () -> Unit,
-    load: suspend () -> List<Conversation> = { ChatRepository.loadConversations() },
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -78,7 +76,7 @@ fun ChatScreen(
 
     suspend fun refresh(pull: Boolean) {
         if (!pull && chats == null) loading = true
-        runCatching { load() }
+        runCatching { container.chat.loadConversations() }
             .onSuccess {
                 chats = it
                 loading = false

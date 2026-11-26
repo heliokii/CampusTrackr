@@ -78,7 +78,16 @@ data class Conversation(
 private const val CONVERSATION_COLUMNS = "claim_id, finder_id, created_at, items($ITEM_COLUMNS), messages(id, body, sender_id, created_at)"
 private const val MESSAGE_COLUMNS = "id, body, sender_id, created_at"
 
-object ChatRepository {
+/** The chat calls the screens make; tests swap in a fake through the app container. */
+interface ChatSource {
+    suspend fun loadConversations(): List<Conversation>
+    suspend fun loadThread(claimId: String): Conversation?
+    suspend fun sendMessage(claimId: String, body: String): ChatMessage
+    fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit
+    suspend fun markItemReturned(itemId: String)
+}
+
+object ChatRepository : ChatSource {
     val meetingPoints = listOf("Library guard desk", "CICS lobby", "Student Service Center")
 
     fun meetingText(place: String): String = "Can we meet at the $place?"
@@ -93,7 +102,7 @@ object ChatRepository {
     fun mergeMessage(thread: List<ChatMessage>, m: ChatMessage): List<ChatMessage> =
         if (thread.any { it.id == m.id }) thread else (listOf(m) + thread).sortedByDescending { it.createdAt }
 
-    suspend fun loadConversations(): List<Conversation> {
+    override suspend fun loadConversations(): List<Conversation> {
         val me = Backend.client.auth.currentUserOrNull()!!.id
         val rows = Backend.client.postgrest.from("conversations").select(Columns.raw(CONVERSATION_COLUMNS)) {
             order("created_at", Order.DESCENDING, referencedTable = "messages")
@@ -102,7 +111,7 @@ object ChatRepository {
         return rows.map { Conversation.fromRow(it, me) }.sortedByDescending { it.lastActive }
     }
 
-    suspend fun loadThread(claimId: String): Conversation? {
+    override suspend fun loadThread(claimId: String): Conversation? {
         val me = Backend.client.auth.currentUserOrNull()!!.id
         return try {
             val row = Backend.client.postgrest.from("conversations").select(Columns.raw(CONVERSATION_COLUMNS)) {
@@ -117,7 +126,7 @@ object ChatRepository {
         }
     }
 
-    suspend fun sendMessage(claimId: String, body: String): ChatMessage {
+    override suspend fun sendMessage(claimId: String, body: String): ChatMessage {
         val me = Backend.client.auth.currentUserOrNull()!!.id
         val row = Backend.client.postgrest.from("messages").insert(
             buildJsonObject {
@@ -130,7 +139,7 @@ object ChatRepository {
         return ChatMessage.fromRow(row, me)
     }
 
-    fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit {
+    override fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit {
         val me = Backend.client.auth.currentUserOrNull()!!.id
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val channel = Backend.client.channel("messages:$claimId")
@@ -153,7 +162,7 @@ object ChatRepository {
         }
     }
 
-    suspend fun markItemReturned(itemId: String) {
+    override suspend fun markItemReturned(itemId: String) {
         @Serializable
         data class IdOnly(val id: String)
 

@@ -46,7 +46,7 @@ import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.AppContainer
 import io.github.heliokii.campustrackr.data.Claim
 import io.github.heliokii.campustrackr.data.ClaimStatus
-import io.github.heliokii.campustrackr.data.ClaimsRepository
+import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Dashboard
 import io.github.heliokii.campustrackr.data.Format
 import io.github.heliokii.campustrackr.data.Places
@@ -91,7 +91,6 @@ fun DashboardScreen(
     onOpenAccount: () -> Unit,
     onHome: () -> Unit,
     onToast: (String) -> Unit,
-    load: suspend () -> Dashboard = { ClaimsRepository.loadDashboard() },
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -107,7 +106,7 @@ fun DashboardScreen(
 
     suspend fun refresh(pull: Boolean) {
         if (!pull && data == null) loading = true
-        runCatching { load() }
+        runCatching { container.claims.loadDashboard() }
             .onSuccess {
                 data = it
                 loading = false
@@ -264,6 +263,7 @@ fun DashboardScreen(
         DecisionSheet(
             claim = claim,
             approve = approve,
+            claims = container.claims,
             onDismiss = { decided ->
                 decisionTarget = null
                 if (decided) scope.launch { refresh(pull = false) }
@@ -412,6 +412,7 @@ private fun MyClaimCard(
 fun DecisionSheet(
     claim: Claim,
     approve: Boolean,
+    claims: ClaimsSource,
     onDismiss: (decided: Boolean) -> Unit,
     onToast: (String) -> Unit,
 ) {
@@ -436,7 +437,7 @@ fun DecisionSheet(
         formError = null
         scope.launch {
             try {
-                ClaimsRepository.decideClaim(claim.id, approve = approve, reason = reason)
+                claims.decideClaim(claim.id, approve = approve, reason = reason)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onDismiss(true)
                 onToast(

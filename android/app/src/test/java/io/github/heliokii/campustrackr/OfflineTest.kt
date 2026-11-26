@@ -27,6 +27,7 @@ import java.io.IOException
 import java.time.Instant
 
 private class FakeCatalogStore : OfflineStore {
+    @Volatile
     var catalog: SavedCatalog? = null
     val reports = mutableListOf<QueuedReport>()
 
@@ -107,6 +108,8 @@ class OfflineTest {
         assertFalse(connectivity.offline.value)
         assertNotNull(repo.itemsLoadedAt)
 
+        // The live load saves in the background; let that land before replacing what it saved.
+        while (store.catalog == null) Thread.sleep(1)
         val cachedAt = Instant.parse("2026-11-20T01:42:00Z")
         store.catalog = SavedCatalog(cachedAt, Json.encodeToString(listOf(sampleRow("cached-a"), sampleRow("cached-b"))))
 

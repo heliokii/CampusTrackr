@@ -513,6 +513,7 @@ fun CampusTrackrApp(
                             claimSheetContent = { item, onDismiss ->
                                 ClaimSheet(
                                     item = item,
+                                    claims = container.claims,
                                     onDismiss = onDismiss,
                                     onToast = ::toast,
                                 )
@@ -530,6 +531,7 @@ fun CampusTrackrApp(
                         } else {
                             ThreadScreen(
                                 id = args.id,
+                                source = container.chat,
                                 canPop = nav.previousBackStackEntry != null,
                                 onPop = { nav.popBackStack() },
                                 onBackToChats = { goToTab(4) },

@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.data.ChatMessage
 import io.github.heliokii.campustrackr.data.ChatRepository
+import io.github.heliokii.campustrackr.data.ChatSource
 import io.github.heliokii.campustrackr.data.ClaimStatus
 import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.Format
@@ -100,10 +101,7 @@ fun ThreadScreen(
     onHome: () -> Unit,
     onOpenItem: (String) -> Unit,
     onToast: (String) -> Unit,
-    load: suspend (String) -> Conversation? = { ChatRepository.loadThread(it) },
-    send: suspend (String, String) -> ChatMessage = { cid, body -> ChatRepository.sendMessage(cid, body) },
-    listen: (String, (ChatMessage) -> Unit) -> () -> Unit = { cid, cb -> ChatRepository.listenToThread(cid, cb) },
-    markReturned: suspend (String) -> Unit = { ChatRepository.markItemReturned(it) },
+    source: ChatSource,
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -126,7 +124,7 @@ fun ThreadScreen(
     }
 
     suspend fun openThread() {
-        runCatching { load(id) }
+        runCatching { source.loadThread(id) }
             .onSuccess { loaded ->
                 chat = loaded
                 messages = messages.fold(loaded?.messages ?: emptyList()) { acc, m ->
@@ -146,7 +144,7 @@ fun ThreadScreen(
     }
 
     DisposableEffect(id) {
-        val stop = listen(id) { m ->
+        val stop = source.listenToThread(id) { m ->
             val before = messages
             val next = ChatRepository.mergeMessage(before, m)
             messages = next
@@ -169,7 +167,7 @@ fun ThreadScreen(
         val body = draft
         scope.launch {
             try {
-                val m = send(id, body)
+                val m = source.sendMessage(id, body)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 draft = ""
                 sending = false
@@ -327,7 +325,7 @@ fun ThreadScreen(
     confirmReturnItem?.let { item ->
         ReturnSheet(
             itemId = item.id,
-            markReturned = markReturned,
+            markReturned = source::markItemReturned,
             onDismiss = { didReturn ->
                 confirmReturnItem = null
                 if (didReturn) scope.launch { openThread() }

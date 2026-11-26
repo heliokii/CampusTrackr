@@ -92,13 +92,14 @@ object AuthValidation {
         if (next != null && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")) next else fallback
 }
 
-class AuthController {
+/** [demoUserId] signs a made-up student in for tests; a real backend's session replaces it. */
+class AuthController(demoUserId: String? = null) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    private val _signedIn = MutableStateFlow(false)
+    private val _signedIn = MutableStateFlow(demoUserId != null)
     val signedIn: StateFlow<Boolean> = _signedIn.asStateFlow()
 
-    private val _userId = MutableStateFlow<String?>(null)
+    private val _userId = MutableStateFlow(demoUserId)
     val userId: StateFlow<String?> = _userId.asStateFlow()
 
     private var codeAcceptedFor: String? = null

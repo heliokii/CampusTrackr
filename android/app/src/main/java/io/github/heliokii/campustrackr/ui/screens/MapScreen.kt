@@ -52,6 +52,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -224,7 +225,8 @@ fun MapScreen(
         )
 
         val activeCampus = campus
-        if (activeCampus != null) {
+        // MapLibre is native: previews and JVM tests (inspection mode) get everything but the map itself.
+        if (activeCampus != null && !LocalInspectionMode.current) {
             val mapBgArgb = mapBg.toArgb()
             val mapView = remember {
                 MapLibre.getInstance(context)
