@@ -6,12 +6,8 @@ import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
-import io.github.jan.supabase.realtime.channel
-import io.github.jan.supabase.realtime.postgresChangeFlow
-import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,15 +17,13 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.time.Instant
-import java.util.UUID
 
 enum class NotificationKind { CLAIM_RECEIVED, CLAIM_APPROVED, CLAIM_REJECTED, RETURN_CONFIRMED, RETURNED }
 
@@ -105,19 +99,12 @@ class SupabaseNotificationSource(private val client: () -> SupabaseClient = { Ba
             .map { AppNotification.fromRow(it) }
 
     override fun inserts(userId: String): Flow<Unit> = flow {
-        // A name of its own: the client lives as long as the process, which outlives the activity (Back, rotation,
-        // theme change), and an already joined channel handed back by name refuses new listeners.
-        val channel = client().channel("notifications:$userId:${UUID.randomUUID()}")
-        val changes = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
-            table = "notifications"
-            filter("user_id", FilterOperator.EQ, userId)
-        }
-        try {
-            channel.subscribe()
-            emitAll(changes.map { })
-        } finally {
-            withContext(NonCancellable) { runCatching { client().realtime.removeChannel(channel) } }
-        }
+        emitAll(
+            client().rowChanges<PostgresAction.Insert> {
+                table = "notifications"
+                filter("user_id", FilterOperator.EQ, userId)
+            },
+        )
     }
 
     override suspend fun markAllRead() {
@@ -133,6 +120,7 @@ class SupabaseNotificationSource(private val client: () -> SupabaseClient = { Ba
 class NotificationsController(
     userId: StateFlow<String?>,
     private val source: NotificationSource = SupabaseNotificationSource(),
+    changes: ChangeSignal = ChangeSignal(),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -145,8 +133,11 @@ class NotificationsController(
             userId.collectLatest { uid ->
                 _items.value = emptyList()
                 if (uid != null) {
-                    load()
-                    source.inserts(uid).catch { }.collect { load() }
+                    coroutineScope {
+                        // loads now, then on every change; a new notification is one for the whole app
+                        launch { changes.version.collect { load() } }
+                        source.inserts(uid).catch { }.collect { changes.fire() }
+                    }
                 }
             }
         }

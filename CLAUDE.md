@@ -203,6 +203,7 @@ android/
 - [ ] Owners of the Google Play Console and Apple Developer accounts (A11); the upload keystore and `key.properties` (`store/README.md`), kept where two team members can reach them
 - [ ] Publish the privacy policy (`store/privacy-policy.md`) at a public URL and a page for deletion requests without the app; fill its `[BRACKETS]` (controller, contact, DPO, Supabase region, retention) with the campus
 - [ ] Supabase: run `0008_deletion.sql`, then `supabase functions deploy delete-account`
+- [ ] Supabase: run `0011_realtime.sql` (until then only notifications arrive live; Browse polls every 30 s and other screens reload when opened). Then check the report → claim → approve → return loop on two phones with no pull to refresh
 - [ ] Feature graphic for Google Play (1024 × 500) and the store screenshots (`store/listing.md`)
 - [ ] Prices for Campus, Multi-campus and Venue plans (after the pilot)
 - [ ] Emails: deploy `supabase/functions/notify-email`, set its secrets, add the database webhook and the EmailJS templates (documentation section 17.3); the template for rejected claims still needs its wording

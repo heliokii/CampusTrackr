@@ -705,3 +705,10 @@ end $$;
 
 reset role;
 \echo 'RLS checks passed'
+
+-- 0011: the tables the app listens to are published to Realtime
+do $$ begin
+  assert (select count(*) from pg_publication_tables
+          where pubname = 'supabase_realtime' and tablename in ('items', 'claims', 'conversations')) = 3,
+    'items, claims and conversations reach Realtime';
+end $$;

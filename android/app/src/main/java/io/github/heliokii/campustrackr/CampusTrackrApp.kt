@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
@@ -202,6 +203,12 @@ fun CampusTrackrApp(
         }
 
         val onTabsScreen = destination?.hasRoute<AppRoute.Tabs>() == true
+
+        // The bell sits in the tab headers: look again whenever one comes into view.
+        LifecycleResumeEffect(onTabsScreen, currentTab) {
+            if (signedIn && onTabsScreen) scope.launch { container.notifications.load() }
+            onPauseOrDispose { }
+        }
 
         fun showTab(index: Int) {
             visitedTabs = visitedTabs + index
@@ -380,6 +387,7 @@ fun CampusTrackrApp(
                             onHome = ::openHome,
                             showFound = browseShowFound,
                             onShowedFound = { browseShowFound = false },
+                            visible = onTabsScreen && currentTab == 0,
                         )
                     }
 
@@ -444,6 +452,7 @@ fun CampusTrackrApp(
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
                                 onHome = ::openHome,
                                 onToast = ::toast,
+                                visible = onTabsScreen && currentTab == 3,
                             )
                         }
                     }
@@ -458,6 +467,7 @@ fun CampusTrackrApp(
                                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
                                 onHome = ::openHome,
+                                visible = onTabsScreen && currentTab == 4,
                             )
                         }
                     }
@@ -548,6 +558,7 @@ fun CampusTrackrApp(
                                 claims = container.claims,
                                 id = args.id,
                                 source = container.chat,
+                                changes = container.changes,
                                 canPop = nav.previousBackStackEntry != null,
                                 onPop = { nav.popBackStack() },
                                 onBackToChats = { goToTab(4) },
