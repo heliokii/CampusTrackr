@@ -52,9 +52,10 @@ fun interface RemoteChanges {
 
 class SupabaseRemoteChanges(private val client: () -> SupabaseClient = { Backend.client }) : RemoteChanges {
     override fun changes(userId: String?): Flow<Unit> {
-        if (Backend.isDemo) return emptyFlow()
-        // Guests hear about reports only; claims and handovers are for signed-in people (RLS narrows them).
-        val tables = if (userId == null) listOf("items") else listOf("items", "claims", "conversations")
+        // Claims and handovers are for signed-in people (RLS narrows them). Never items: Realtime may not apply
+        // column grants, so a report row could carry reporter_id. Browse polls for reports instead.
+        if (Backend.isDemo || userId == null) return emptyFlow()
+        val tables = listOf("claims", "conversations")
         // A channel each: a table the project hasn't published fails alone.
         return tables.map { name -> client().rowChanges<PostgresAction> { table = name }.catch { } }.merge()
     }
@@ -83,6 +84,17 @@ fun ChatSource.signalling(changes: ChangeSignal): ChatSource {
 
         override suspend fun withdrawReturn(claimId: String) {
             source.withdrawReturn(claimId)
+            changes.fire()
+        }
+    }
+}
+
+/** Deleting the account takes this student's reports and claims with it. */
+fun AccountSource.signalling(changes: ChangeSignal): AccountSource {
+    val source = this
+    return object : AccountSource by source {
+        override suspend fun deleteAccount() {
+            source.deleteAccount()
             changes.fire()
         }
     }

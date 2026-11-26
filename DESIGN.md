@@ -423,7 +423,7 @@ Plain and firm, like a counter bell.
 - **Contents pills:** pill links with an ink number disc; hover darkens the edge to ink and fills Paper Tint.
 - **List rows:** the map's building list. Hover fills Paper Tint; the current row gets Paper Tint plus a 3px orange inset bar on the left and `aria-current="true"`.
 - **Tabs (proposed):** a segmented control on a Paper Tint track (12px radius, 3px padding) with a Paper pill (9px) that slides to the selected tab. Counts sit in tabular mono beside labels.
-- **Bottom bar (proposed, under 680px):** five labeled icons, active item ink with an orange 3px top bar, others muted. In the app the bar is 48px wide, centered over the icon, and the targets are at least 64dp tall.
+- **Bottom bar (proposed, under 680px):** five labeled icons, active item ink with an orange 3px top bar, others muted. In the app the bar is 48px wide, centered over the icon, and the targets are at least 64dp tall. Labels stay on one line, so their text stops growing at 130%; the app header's wordmark shrinks instead of clipping.
 
 ### Ticket (signature)
 The section and page kicker. A letter, step number or 20px icon in the orange block; label and counter (`02 / 09`, `Report · 03 / 04`, `Found · CICS · 3F`) in the ink strip, the counter in Inverse Muted. One ticket per page or section, above the heading, and only when it carries information the heading doesn't (a count, a step, a status, a place). Never a label that repeats the heading.

@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +93,9 @@ fun DashboardScreen(
     onOpenAccount: () -> Unit,
     onHome: () -> Unit,
     onToast: (String) -> Unit,
+    /** Set when a notification about a claim on my report brought the student here. */
+    showResponses: Boolean = false,
+    onShowedResponses: () -> Unit = {},
     visible: Boolean = true,
 ) {
     val c = LocalAppColors.current
@@ -110,7 +114,8 @@ fun DashboardScreen(
             .onSuccess {
                 data = it
                 // First open: a claim waiting for a decision, else my claims, else the empty Responses.
-                if (tab == null) {
+                // With neither, nothing is picked yet, so a later load can still choose.
+                if (tab == null && (it.received.isNotEmpty() || it.mine.isNotEmpty())) {
                     val toDecide = it.received.any { c -> c.status == ClaimStatus.PENDING }
                     tab = if (!toDecide && it.mine.isNotEmpty()) 1 else 0
                 }
@@ -124,6 +129,13 @@ fun DashboardScreen(
     }
 
     ReloadOnChange(container.changes, visible) { refresh(pull = false) }
+
+    LaunchedEffect(showResponses) {
+        if (showResponses) {
+            tab = 0
+            onShowedResponses()
+        }
+    }
 
     val waiting = data?.received?.count { it.status == ClaimStatus.PENDING } ?: 0
 
@@ -163,7 +175,10 @@ fun DashboardScreen(
         actions = {
             NotificationBell(
                 controller = container.notifications,
-                onOpenDashboard = { scope.launch { refresh(pull = false) } },
+                onOpenDashboard = {
+                    tab = 0
+                    scope.launch { refresh(pull = false) }
+                },
                 onOpenItem = onOpenItem,
             )
             AccountButton(

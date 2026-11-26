@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.navigation.AppRoute
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -91,6 +94,29 @@ class LandingSpotsTest {
         ui.onNodeWithText("Lost or found?").performScrollTo().assertIsDisplayed()
     }
 
+    @Test
+    fun aShortcutTappedWhileSendingIsOnTheFormOnceSent() {
+        val sending = CompletableDeferred<Unit>()
+        app.whileSending = { sending.await() }
+        app.launch()
+        tab("Report").performClick()
+        ui.onNodeWithContentDescription("I found something.", substring = true).performScrollTo().performClick()
+        fillAndSubmit()
+
+        tab("Browse").performClick()
+        val card = hasContentDescription("Scientific calculator", substring = true)
+        ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(card)
+        ui.onNode(card).performClick()
+        ui.onNodeWithText("Report it found").performScrollTo().performClick()
+        ui.runOnUiThread { sending.complete(Unit) }
+        ui.waitForIdle()
+
+        ui.onNodeWithText("Report filed.").assertIsDisplayed()
+        // The Report tab behind holds the same form, so ask for the one on screen.
+        assertTrue(onScreen(hasText("What did you find?")))
+        assertTrue(onScreen(hasText("Scientific calculator", substring = true)))
+    }
+
     /** A form left half-filled on the Report tab must not take Back away from the screens opened over it. */
     @Test
     fun backStillLandsOnAccountAfterTheReportTabWasUsed() {
@@ -133,6 +159,11 @@ class LandingSpotsTest {
 
         app.back()
         assertTrue(ui.activity.isFinishing)
+    }
+
+    private fun onScreen(matcher: SemanticsMatcher): Boolean {
+        val all = ui.onAllNodes(matcher)
+        return List(all.fetchSemanticsNodes().size) { all[it] }.any { it.isDisplayed() }
     }
 
     private fun openHomeFromAccount() {

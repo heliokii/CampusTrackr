@@ -134,8 +134,8 @@ fun BrowseScreen(
             }
     }
 
-    // shortcut: polls even where Realtime on items works, since a returned report is no longer readable by others and
-    // its change never reaches them; lengthen the interval if the pilot's data use calls for it
+    // shortcut: polls because items stay off Realtime (0012: it could send reporter_id); lengthen the interval if
+    // the pilot's data use calls for it
     ReloadOnChange(container.changes, visible, pollMillis = BROWSE_POLL_MILLIS) { load(refresh = true) }
 
     LaunchedEffect(Unit) {

@@ -199,6 +199,9 @@ class ItemsRepository(
             else -> "finder"
         }
 
+        /** [other] is "owner" or "finder". */
+        fun waitingText(other: String): String = "Waiting for the $other to confirm"
+
         /** The current step in returnSteps(waitingOn): waiting adds one between Approved and Returned. */
         fun returnStep(status: ItemStatus, claim: ClaimStatus? = null, waitingOn: String? = null): Int = when {
             status == ItemStatus.RESOLVED || waitingOn != null -> 4
@@ -210,7 +213,7 @@ class ItemsRepository(
         /** The status in words, from the same step as the Return Path. [claim] is the claim this person can see. */
         fun statusText(item: Item, claim: ClaimStatus? = null, waitingOn: String? = null): String {
             if (item.status == ItemStatus.ARCHIVED) return "Archived"
-            if (waitingOn != null) return "Waiting for the $waitingOn to confirm"
+            if (waitingOn != null) return waitingText(waitingOn)
             return when (returnStep(item.status, claim)) {
                 4 -> "Returned"
                 3 -> "Claim approved"

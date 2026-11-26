@@ -1,10 +1,12 @@
 package io.github.heliokii.campustrackr
 
 import io.github.heliokii.campustrackr.data.AppNotification
+import io.github.heliokii.campustrackr.data.Backend
 import io.github.heliokii.campustrackr.data.NotificationKind
 import io.github.heliokii.campustrackr.data.NotificationSource
 import io.github.heliokii.campustrackr.data.NotificationsController
 import io.github.heliokii.campustrackr.data.SupabaseNotificationSource
+import io.github.heliokii.campustrackr.data.SupabaseRemoteChanges
 import io.github.jan.supabase.annotations.SupabaseInternal
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.realtime.Realtime
@@ -38,6 +40,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -108,6 +111,31 @@ class NotificationsTest {
         assertEquals(listOf("n-1", "n-4"), bell())
     }
 
+    /** Realtime may ignore column grants, so a report row could carry its reporter to anyone listening. */
+    @OptIn(SupabaseInternal::class)
+    @Test
+    fun reportsAreNeverListenedTo() = runBlocking {
+        Backend.setDemoForTesting(false)
+        val server = FakeRealtimeServer()
+        val client = createSupabaseClient("https://sample.supabase.co", "sample-key") {
+            httpEngine = OkHttp.create()
+            install(Realtime) { websocketFactory = server }
+        }
+        val remote = SupabaseRemoteChanges { client }
+        try {
+            val guest = launch(Dispatchers.Default) { remote.changes(null).collect { } }
+            val student = launch(Dispatchers.Default) { remote.changes("sample-student").collect { } }
+            server.awaitJoins(client.realtime, 2)
+            delay(200) // any further channel has joined by now
+            assertEquals(setOf("claims", "conversations"), server.tables.toSet())
+            guest.cancel()
+            student.cancel()
+        } finally {
+            client.close()
+            Backend.setDemoForTesting(null)
+        }
+    }
+
     /** Back closes the activity but not the process: the next one shares the client and its channels. */
     @OptIn(SupabaseInternal::class)
     @Test
@@ -142,6 +170,7 @@ class NotificationsTest {
 private class FakeRealtimeServer : RealtimeWebsocketFactory, RealtimeWebsocket {
     private val frames = Channel<Frame>(Channel.UNLIMITED)
     private val joined = ConcurrentHashMap<String, String>() // topic -> join ref
+    val tables: MutableSet<String> = ConcurrentHashMap.newKeySet() // every table a join asked for
     private var ref = 0
 
     override suspend fun create(url: String): RealtimeWebsocket = this
@@ -157,6 +186,7 @@ private class FakeRealtimeServer : RealtimeWebsocketFactory, RealtimeWebsocket {
         if (message.event != "phx_join") return
         joined[message.topic] = message.joinRef!!
         val asked = message.payload["config"]!!.jsonObject["postgres_changes"]!!.jsonArray
+        asked.forEach { tables += it.jsonObject["table"]!!.jsonPrimitive.content }
         reply(message.topic, "phx_reply", buildJsonObject {
             put("status", "ok")
             putJsonObject("response") {
