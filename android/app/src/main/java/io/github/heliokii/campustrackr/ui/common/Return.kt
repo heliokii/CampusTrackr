@@ -28,6 +28,7 @@ import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Format
 import io.github.heliokii.campustrackr.data.Item
 import io.github.heliokii.campustrackr.data.ItemStatus
+import io.github.heliokii.campustrackr.data.ItemsRepository
 import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
@@ -59,7 +60,7 @@ fun ReturnControls(
     if (iConfirmed) {
         Column {
             Text(
-                text = "Waiting for the ${if (finder) "owner" else "finder"} to confirm",
+                text = ItemsRepository.waitingText(if (finder) "owner" else "finder"),
                 style = AppType.bodySm.copy(color = c.text),
             )
             UndoReturnButton(claim.id, chat, onToast, onChanged)
@@ -158,7 +159,7 @@ fun ReturnSheet(
                 val closed = chat.confirmReturn(claimId, ticked.toList())
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onDismiss(true)
-                onToast(if (closed) "Returned. This report is now closed." else "Confirmed. Waiting for the $other to confirm.")
+                onToast(if (closed) "Returned. This report is now closed." else "Confirmed. ${ItemsRepository.waitingText(other)}.")
             } catch (_: Throwable) {
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 busy = false

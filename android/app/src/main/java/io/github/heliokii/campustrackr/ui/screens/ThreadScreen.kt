@@ -381,7 +381,7 @@ private fun ThreadHeader(
         }
         if (!returned && chat.iConfirmed) {
             Text(
-                text = "Waiting for the ${if (chat.finder) "owner" else "finder"} to confirm",
+                text = ItemsRepository.waitingText(if (chat.finder) "owner" else "finder"),
                 style = AppType.bodySm.copy(color = c.text),
             )
         }
