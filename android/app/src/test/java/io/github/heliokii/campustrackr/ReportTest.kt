@@ -11,6 +11,8 @@ import io.github.heliokii.campustrackr.data.ReportDraft
 import io.github.heliokii.campustrackr.data.ReportRepository
 import io.github.heliokii.campustrackr.data.SavedCatalog
 import io.github.heliokii.campustrackr.data.SendReportResult
+import io.github.heliokii.campustrackr.navigation.AppRoute
+import io.github.heliokii.campustrackr.ui.screens.ReportWizardViewModel
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -89,6 +91,95 @@ class ReportTest {
 
         val futureDraft = oneFloor.copy(happenedAt = now.plusSeconds(120))
         assertTrue("when" in ReportRepository.validateStep(futureDraft, 3, now))
+    }
+
+    private val foundUmbrella = AppRoute.Report(type = "found", name = "Black umbrella")
+
+    @Test
+    fun shortcutAlwaysOpensStepTwoWithTheNameEvenAfterBackingOut() {
+        val vm = ReportWizardViewModel()
+
+        assertTrue(vm.start(foundUmbrella))
+        assertEquals(2, vm.step)
+        assertEquals(false, vm.draft.lost)
+        assertEquals("Black umbrella", vm.draft.name)
+
+        vm.step = 1
+        assertTrue(vm.start(foundUmbrella))
+        assertEquals(2, vm.step)
+        assertEquals("Black umbrella", vm.draft.name)
+    }
+
+    @Test
+    fun aTouchedDraftThatDiffersIsOnlyOverwrittenWithTheReplaceChoice() {
+        val vm = ReportWizardViewModel()
+        vm.draft = vm.draft.copy(lost = true, name = "Silver bottle", description = "Dented lid")
+        vm.step = 3
+
+        assertFalse(vm.start(foundUmbrella))
+        assertEquals(3, vm.step)
+        assertEquals("Silver bottle", vm.draft.name)
+        assertEquals("Dented lid", vm.draft.description)
+
+        assertTrue(vm.start(foundUmbrella, replace = true))
+        assertEquals(2, vm.step)
+        assertEquals(false, vm.draft.lost)
+        assertEquals("Black umbrella", vm.draft.name)
+        assertEquals("", vm.draft.description)
+    }
+
+    @Test
+    fun theSameShortcutKeepsWhatWasTypedSinceAndStillOpensStepTwo() {
+        val vm = ReportWizardViewModel()
+        vm.start(foundUmbrella)
+        vm.draft = vm.draft.copy(categoryId = "accessories", description = "Wooden handle")
+        vm.step = 1
+
+        assertTrue(vm.start(foundUmbrella))
+        assertEquals(2, vm.step)
+        assertEquals("Wooden handle", vm.draft.description)
+    }
+
+    @Test
+    fun aPlaceOnlyShortcutFillsAnEmptyFormAndAsksBeforeChangingATouchedOne() {
+        val vm = ReportWizardViewModel()
+        val cicsSecondFloor = AppRoute.Report(building = "cics", floor = "2")
+
+        assertTrue(vm.start(cicsSecondFloor))
+        assertEquals(1, vm.step)
+        assertEquals("cics", vm.draft.buildingId)
+        assertEquals(2, vm.draft.floor)
+
+        assertFalse(vm.start(AppRoute.Report(building = "kiosk")))
+        assertEquals("cics", vm.draft.buildingId)
+        // The plain Report button carries nothing, so there is nothing to ask about.
+        assertTrue(vm.start(AppRoute.Report()))
+        assertEquals("cics", vm.draft.buildingId)
+    }
+
+    @Test
+    fun resetReturnsTheFormToStepOne() {
+        val vm = ReportWizardViewModel()
+        vm.start(foundUmbrella)
+
+        vm.reset()
+        assertEquals(1, vm.step)
+        assertTrue(vm.draft.pristine)
+
+        assertTrue(vm.start(foundUmbrella))
+        assertEquals(2, vm.step)
+    }
+
+    @Test
+    fun aShortcutLeavesAReportThatIsBeingSentAlone() {
+        val vm = ReportWizardViewModel()
+        vm.draft = vm.draft.copy(lost = true, name = "Silver bottle")
+        vm.step = 4
+        vm.busy = true
+
+        assertTrue(vm.start(foundUmbrella))
+        assertEquals(4, vm.step)
+        assertEquals("Silver bottle", vm.draft.name)
     }
 
     @Test
