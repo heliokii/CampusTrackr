@@ -38,6 +38,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -63,7 +64,10 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.CampusTrackrTheme
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.ui.common.AccountButton
+import io.github.heliokii.campustrackr.ui.common.AppHeader
 import io.github.heliokii.campustrackr.ui.common.BottomBar
+import io.github.heliokii.campustrackr.ui.common.NotificationBell
 import io.github.heliokii.campustrackr.ui.screens.AccountScreen
 import io.github.heliokii.campustrackr.ui.screens.AuthScreen
 import io.github.heliokii.campustrackr.ui.screens.BrowseScreen
@@ -201,6 +205,10 @@ fun CampusTrackrApp(
         }
 
         val onTabsScreen = destination?.hasRoute<AppRoute.Tabs>() == true
+
+        // Leaving a tab (or covering the tabs) closes its keyboard; hidden tabs stay composed and would keep focus.
+        val focus = LocalFocusManager.current
+        LaunchedEffect(currentTab, onTabsScreen) { focus.clearFocus() }
 
         fun showTab(index: Int) {
             visitedTabs = visitedTabs + index
@@ -378,6 +386,22 @@ fun CampusTrackrApp(
                             MapScreen(
                                 container = container,
                                 active = currentTab == 1,
+                                header = {
+                                    AppHeader(onHome = ::goHome, underBar = true) {
+                                        if (signedIn) {
+                                            NotificationBell(
+                                                controller = container.notifications,
+                                                onOpenDashboard = { goToTab(3) },
+                                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                            )
+                                        }
+                                        AccountButton(
+                                            signedIn = signedIn,
+                                            onSignIn = { nav.navigate(AppRoute.Auth()) },
+                                            onAccount = { nav.navigate(AppRoute.Account) },
+                                        )
+                                    }
+                                },
                                 onViewItems = { buildingId, floor ->
                                     browseBuilding = buildingId
                                     browseFloor = floor?.toString()
