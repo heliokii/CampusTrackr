@@ -20,6 +20,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +60,7 @@ import io.github.heliokii.campustrackr.ui.signature.Stamp
 import io.github.heliokii.campustrackr.ui.signature.Ticket
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 
 /** `/item/:id`: decide "is this mine?" and act. Never names who reported it. */
 @Composable
@@ -79,6 +81,7 @@ fun ItemScreen(
 ) {
     val c = LocalAppColors.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val signedIn by container.auth.signedIn.collectAsState()
 
     var reloadKey by remember { mutableIntStateOf(0) }
