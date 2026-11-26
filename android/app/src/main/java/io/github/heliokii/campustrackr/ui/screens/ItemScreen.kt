@@ -248,7 +248,7 @@ fun ItemScreen(
                     signedIn = signedIn,
                     viewer = viewer,
                     loading = viewerLoading,
-                    onOpenReport = { onOpenReport(false, activeItem.name) },
+                    onOpenReport = { onOpenReport(!activeItem.lost, activeItem.name) },
                     onOpenAuth = { onOpenAuth("/item/${activeItem.id}") },
                     onOpenDashboard = onOpenDashboard,
                     onOpenChat = onOpenChat,
@@ -426,6 +426,7 @@ private fun ItemActions(
                 "The finder is checking their proof. If it's yours too, check back soon.",
             )
             Text(privacyCopy, style = AppType.bodySm.copy(color = c.muted))
+            SecondaryButton(onPressed = onOpenReport) { Text("Report it lost") }
         }
         return
     }
@@ -452,5 +453,6 @@ private fun ItemActions(
             )
         }
         Text(privacyCopy, style = AppType.bodySm.copy(color = c.muted))
+        SecondaryButton(onPressed = onOpenReport) { Text("Report it lost") }
     }
 }

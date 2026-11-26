@@ -77,6 +77,7 @@ import io.github.heliokii.campustrackr.ui.screens.ItemScreen
 import io.github.heliokii.campustrackr.ui.screens.MapPickerDialog
 import io.github.heliokii.campustrackr.ui.screens.MapScreen
 import io.github.heliokii.campustrackr.ui.screens.NotFoundScreen
+import io.github.heliokii.campustrackr.ui.screens.ReplaceReportSheet
 import io.github.heliokii.campustrackr.ui.screens.ReportScreen
 import io.github.heliokii.campustrackr.ui.screens.ReportWizardViewModel
 import io.github.heliokii.campustrackr.ui.screens.ThreadScreen
@@ -178,10 +179,8 @@ fun CampusTrackrApp(
         var browseFloor by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Browse)?.floor) }
         var browsePrefillNonce by rememberSaveable { mutableIntStateOf(0) }
 
-        var reportType by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.type) }
-        var reportName by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.name) }
-        var reportBuilding by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.building) }
-        var reportFloor by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.floor) }
+        // A report shortcut waiting for Replace or Keep.
+        var replaceAsk by remember { mutableStateOf<AppRoute.Report?>(null) }
 
         // Parse campus GeoJSON off main thread, then attach hidden MapView after first frame so Map tab opens instantaneously.
         LaunchedEffect(Unit) {
@@ -234,12 +233,13 @@ fun CampusTrackrApp(
                 nav.navigate(AppRoute.Auth(next = target))
                 return
             }
-            reportType = lost?.let { if (it) "lost" else "found" }
-            reportName = name.trim().ifEmpty { null }
-            reportBuilding = building
-            reportFloor = floor?.toString()
-            reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
-            showTab(2)
+            val report = AppRoute.Report(
+                type = lost?.let { if (it) "lost" else "found" },
+                name = name,
+                building = building,
+                floor = floor?.toString(),
+            )
+            if (reportVm.start(report)) showTab(2) else replaceAsk = report
         }
 
         fun openRoute(route: AppRoute, clearStack: Boolean = false) {
@@ -251,13 +251,7 @@ fun CampusTrackrApp(
                         browseFloor = route.floor
                         browsePrefillNonce++
                     }
-                    is AppRoute.Report -> {
-                        reportType = route.type
-                        reportName = route.name
-                        reportBuilding = route.building
-                        reportFloor = route.floor
-                        reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
-                    }
+                    is AppRoute.Report -> reportVm.start(route)
                     else -> Unit
                 }
                 showTab(tabIdx)
@@ -281,11 +275,7 @@ fun CampusTrackrApp(
                         browseFloor = target.floor
                         browsePrefillNonce++
                     } else if (target is AppRoute.Report) {
-                        reportType = target.type
-                        reportName = target.name
-                        reportBuilding = target.building
-                        reportFloor = target.floor
-                        reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
+                        reportVm.start(target)
                     }
                     visitedTabs = visitedTabs + tabIdx
                     currentTab = tabIdx
@@ -305,6 +295,21 @@ fun CampusTrackrApp(
         }
 
         val startDest: AppRoute = if (tabIndexOf(initialRoute) >= 0) AppRoute.Tabs else initialRoute
+
+        replaceAsk?.let { report ->
+            ReplaceReportSheet(
+                onReplace = {
+                    replaceAsk = null
+                    reportVm.start(report, replace = true)
+                    showTab(2)
+                },
+                onKeep = {
+                    replaceAsk = null
+                    showTab(2)
+                },
+                onDismiss = { replaceAsk = null },
+            )
+        }
 
         Scaffold(
             containerColor = c.page,
@@ -392,10 +397,6 @@ fun CampusTrackrApp(
                             ReportScreen(
                                 vm = reportVm,
                                 container = container,
-                                initialType = reportType,
-                                initialName = reportName,
-                                initialBuilding = reportBuilding,
-                                initialFloor = reportFloor,
                                 onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
                                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
