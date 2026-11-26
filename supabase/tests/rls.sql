@@ -706,9 +706,12 @@ end $$;
 reset role;
 \echo 'RLS checks passed'
 
--- 0012: the tables the app listens to are published to Realtime
+-- 0012: the tables the app listens to are published to Realtime, and reports never are
 do $$ begin
   assert (select count(*) from pg_publication_tables
-          where pubname = 'supabase_realtime' and tablename in ('items', 'claims', 'conversations')) = 3,
-    'items, claims and conversations reach Realtime';
+          where pubname = 'supabase_realtime' and tablename in ('claims', 'conversations')) = 2,
+    'claims and conversations reach Realtime';
+  assert not exists (select 1 from pg_publication_tables
+                     where pubname = 'supabase_realtime' and tablename = 'items'),
+    'items stay off Realtime, which could send reporter_id';
 end $$;
