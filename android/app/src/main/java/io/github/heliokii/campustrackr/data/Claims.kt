@@ -41,6 +41,7 @@ data class Claim(
     val createdAt: Instant,
     val decidedAt: Instant? = null,
     val item: Item? = null,
+    val handover: Handover? = null,
 ) {
     companion object {
         fun fromRow(r: ClaimRow, photoUrl: ((String) -> String)? = null): Claim = Claim(
@@ -61,12 +62,10 @@ data class Claim(
     }
 }
 
-data class Viewer(
-    val mine: Boolean,
-    val claim: Claim?,
-    val finderConfirmed: Boolean = false,
-    val ownerConfirmed: Boolean = false,
-)
+/** The confirmations on an approved claim's return. Only the finder and the owner get one. */
+data class Handover(val finderConfirmed: Boolean = false, val ownerConfirmed: Boolean = false)
+
+data class Viewer(val mine: Boolean, val claim: Claim?)
 data class Dashboard(val received: List<Claim>, val mine: List<Claim>, val reports: List<Item>)
 data class SubmitClaimResult(val id: String, val photoFailed: Boolean)
 
@@ -75,6 +74,7 @@ private data class IdOnlyRow(val id: String)
 
 @Serializable
 private data class ReturnRow(
+    @SerialName("claim_id") val claimId: String,
     @SerialName("finder_confirmed_at") val finderConfirmedAt: String? = null,
     @SerialName("owner_confirmed_at") val ownerConfirmedAt: String? = null,
 )
@@ -86,6 +86,7 @@ interface ClaimsSource {
     suspend fun submitClaim(itemId: String, proof: String, photo: ByteArray?): SubmitClaimResult
     suspend fun viewerOf(itemId: String): Viewer
     suspend fun loadDashboard(): Dashboard
+    suspend fun myReports(): List<Item>
     suspend fun decideClaim(id: String, approve: Boolean, reason: String = "")
 }
 
@@ -140,29 +141,31 @@ object ClaimsRepository : ClaimsSource {
             }.decodeSingleOrNull<ClaimRow>()
         }
         val mine = mineDeferred.await()
-        val row = claimDeferred.await()
-        val claim = row?.let { Claim.fromRow(it) }
-        // only the chat's two people can read this row
-        val handover = claim?.takeIf { it.status == ClaimStatus.APPROVED }?.let {
-            Backend.client.postgrest.from("conversations")
-                .select(Columns.list("finder_confirmed_at", "owner_confirmed_at")) {
-                    filter { eq("claim_id", it.id) }
-                }.decodeSingleOrNull<ReturnRow>()
-        }
-        Viewer(
-            mine = mine,
-            claim = claim,
-            finderConfirmed = handover?.finderConfirmedAt != null,
-            ownerConfirmed = handover?.ownerConfirmedAt != null,
-        )
+        val claim = claimDeferred.await()?.let { Claim.fromRow(it) }
+        Viewer(mine = mine, claim = claim?.let { withHandovers(listOf(it)).single() })
     }
+
+    // only the chat's two people can read these rows, so nobody else gets a handover
+    private suspend fun withHandovers(claims: List<Claim>): List<Claim> {
+        val approved = claims.filter { it.status == ClaimStatus.APPROVED }.map { it.id }
+        if (approved.isEmpty()) return claims
+        val rows = Backend.client.postgrest.from("conversations")
+            .select(Columns.list("claim_id", "finder_confirmed_at", "owner_confirmed_at")) {
+                filter { isIn("claim_id", approved) }
+            }.decodeList<ReturnRow>().associateBy { it.claimId }
+        return claims.map { claim ->
+            claim.copy(handover = rows[claim.id]?.let { Handover(it.finderConfirmedAt != null, it.ownerConfirmedAt != null) })
+        }
+    }
+
+    override suspend fun myReports(): List<Item> =
+        Backend.client.postgrest.rpc("my_items") {
+            select(Columns.raw(ITEM_COLUMNS))
+        }.decodeList<ItemRow>().map { Item.fromRow(it) }
 
     override suspend fun loadDashboard(): Dashboard = coroutineScope {
         val me = Backend.client.auth.currentUserOrNull()!!.id
-        val reportRows = Backend.client.postgrest.rpc("my_items") {
-            select(Columns.raw(ITEM_COLUMNS))
-        }.decodeList<ItemRow>()
-        val reports = reportRows.map { Item.fromRow(it) }
+        val reports = myReports()
         val ids = reports.map { it.id }
 
         val receivedDeferred = async {
@@ -183,8 +186,8 @@ object ClaimsRepository : ClaimsSource {
         }
 
         Dashboard(
-            received = receivedDeferred.await().map { Claim.fromRow(it) },
-            mine = mineDeferred.await().map { Claim.fromRow(it) },
+            received = withHandovers(receivedDeferred.await().map { Claim.fromRow(it) }),
+            mine = withHandovers(mineDeferred.await().map { Claim.fromRow(it) }),
             reports = reports,
         )
     }
