@@ -63,12 +63,21 @@ data class Conversation(
     val createdAt: Instant,
     val item: Item? = null,
     val messages: List<ChatMessage> = emptyList(),
-    val finderConfirmed: Boolean = false,
-    val ownerConfirmed: Boolean = false,
+    val finderConfirmedAt: Instant? = null,
+    val ownerConfirmedAt: Instant? = null,
 ) {
+    val finderConfirmed: Boolean get() = finderConfirmedAt != null
+    val ownerConfirmed: Boolean get() = ownerConfirmedAt != null
     val iConfirmed: Boolean get() = if (finder) finderConfirmed else ownerConfirmed
     val waitingOn: String?
-        get() = ItemsRepository.waitingOn(item?.status ?: ItemStatus.PENDING_CLAIM, finderConfirmed, ownerConfirmed)
+        get() = ItemsRepository.waitingOn(item?.status ?: ItemStatus.PENDING_CLAIM, finderConfirmed, ownerConfirmed, finder)
+
+    /** The thread's line for each side that has confirmed. Taking a confirmation back removes its line. */
+    val returnMarks: List<ReturnMark>
+        get() = listOfNotNull(
+            finderConfirmedAt?.let { ReturnMark.of(it, mine = finder, other) },
+            ownerConfirmedAt?.let { ReturnMark.of(it, mine = !finder, other) },
+        )
     val last: ChatMessage? get() = messages.firstOrNull()
     val lastActive: Instant get() = last?.createdAt ?: createdAt
     val other: String get() = if (finder) "The owner" else "The finder"
@@ -80,9 +89,16 @@ data class Conversation(
             createdAt = Format.parseInstant(r.createdAt),
             item = r.items?.let { Item.fromRow(it) },
             messages = r.messages.map { ChatMessage.fromRow(it, me) }.sortedByDescending { it.createdAt },
-            finderConfirmed = r.finderConfirmedAt != null,
-            ownerConfirmed = r.ownerConfirmedAt != null,
+            finderConfirmedAt = r.finderConfirmedAt?.let(Format::parseInstant),
+            ownerConfirmedAt = r.ownerConfirmedAt?.let(Format::parseInstant),
         )
+    }
+}
+
+data class ReturnMark(val mine: Boolean, val at: Instant, val text: String) {
+    companion object {
+        fun of(at: Instant, mine: Boolean, other: String) =
+            ReturnMark(mine, at, "${if (mine) "You" else other} marked this returned · ${Format.formatWhen(at)}")
     }
 }
 

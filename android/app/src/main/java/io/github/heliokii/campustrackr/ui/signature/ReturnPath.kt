@@ -29,7 +29,7 @@ import io.github.heliokii.campustrackr.theme.LocalAppColors
 
 val RETURN_STEPS = listOf("Reported", "Claimed", "Approved", "Returned")
 
-/** The four steps, plus who still has to confirm while only one side of a return has. */
+/** The four steps, plus who still has to confirm ("you", "owner", "finder") while only one side of a return has. */
 fun returnSteps(waitingOn: String? = null): List<String> =
     if (waitingOn == null) {
         RETURN_STEPS

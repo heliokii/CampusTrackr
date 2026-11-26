@@ -53,18 +53,11 @@ fun ReturnControls(
 ) {
     val handover = claim.handover ?: return
     if (status == ItemStatus.RESOLVED) return
-    val c = LocalAppColors.current
     var confirming by remember(claim.id) { mutableStateOf(false) }
     val iConfirmed = if (finder) handover.finderConfirmed else handover.ownerConfirmed
 
     if (iConfirmed) {
-        Column {
-            Text(
-                text = ItemsRepository.waitingText(if (finder) "owner" else "finder"),
-                style = AppType.bodySm.copy(color = c.text),
-            )
-            UndoReturnButton(claim.id, chat, onToast, onChanged)
-        }
+        WaitingForReturn(claim.id, finder, chat, onToast, onChanged)
     } else {
         SecondaryButton(onPressed = { confirming = true }) {
             Text("Mark as returned")
@@ -87,38 +80,48 @@ fun ReturnControls(
     }
 }
 
-/** Takes this student's confirmation back. */
+/** After this student confirmed: who is still to confirm, and Undo to take it back, as one unit. */
 @Composable
-fun UndoReturnButton(
+fun WaitingForReturn(
     claimId: String,
+    finder: Boolean,
     chat: ChatSource,
     onToast: (String) -> Unit,
     onChanged: () -> Unit,
+    fillWidth: Boolean = true,
 ) {
+    val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
     val haptic = LocalHapticFeedback.current
     var undoing by remember(claimId) { mutableStateOf(false) }
 
-    InkTextButton(
-        onPressed = if (undoing) null else {
-            {
-                undoing = true
-                scope.launch {
-                    try {
-                        chat.withdrawReturn(claimId)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    } catch (_: Throwable) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onToast("Couldn't undo that. Check your connection and try again.")
-                    }
-                    // reload either way: a refused undo usually means the other side confirmed first
-                    onChanged()
-                    undoing = false
-                }
+    fun undo() {
+        undoing = true
+        scope.launch {
+            try {
+                chat.withdrawReturn(claimId)
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            } catch (_: Throwable) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onToast("Couldn't undo that. Check your connection and try again.")
             }
-        },
-    ) {
-        Text("Undo")
+            // reload either way: a refused undo usually means the other side confirmed first
+            onChanged()
+            undoing = false
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = ItemsRepository.waitingText(if (finder) "owner" else "finder"),
+            style = AppType.bodySm.copy(color = c.text),
+        )
+        SecondaryButton(
+            onPressed = if (undoing) null else ::undo,
+            fillWidth = fillWidth,
+        ) {
+            Text("Undo")
+        }
     }
 }
 

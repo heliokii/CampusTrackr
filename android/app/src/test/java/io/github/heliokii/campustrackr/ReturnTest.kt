@@ -25,6 +25,7 @@ import io.github.heliokii.campustrackr.data.Dashboard
 import io.github.heliokii.campustrackr.data.DemoItems
 import io.github.heliokii.campustrackr.data.ItemStatus
 import io.github.heliokii.campustrackr.data.ItemsRepository
+import io.github.heliokii.campustrackr.data.NotificationClaimRef
 import io.github.heliokii.campustrackr.data.NotificationKind
 import io.github.heliokii.campustrackr.data.NotificationRow
 import io.github.heliokii.campustrackr.data.Places
@@ -32,6 +33,7 @@ import io.github.heliokii.campustrackr.theme.CampusTrackrTheme
 import io.github.heliokii.campustrackr.theme.ThemeSetting
 import io.github.heliokii.campustrackr.ui.screens.ThreadScreen
 import io.github.heliokii.campustrackr.ui.signature.ReturnPath
+import io.github.heliokii.campustrackr.ui.signature.returnSteps
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -50,6 +52,7 @@ class ReturnTest {
     @get:Rule
     val rule = createComposeRule()
 
+    private val confirmedAt = Instant.parse("2026-11-26T06:14:00Z")
     private val toasts = mutableListOf<String>()
     private var ticked = emptyList<String>()
 
@@ -69,15 +72,16 @@ class ReturnTest {
         finder = finder,
         createdAt = Instant.parse("2026-11-26T00:00:00Z"),
         item = DemoItems.items.first { !it.lost }.copy(status = ItemStatus.PENDING_CLAIM),
-        finderConfirmed = finderConfirmed,
-        ownerConfirmed = ownerConfirmed,
+        finderConfirmedAt = confirmedAt.takeIf { finderConfirmed },
+        ownerConfirmedAt = confirmedAt.takeIf { ownerConfirmed },
     )
 
     /** The chat against a stand-in server that follows confirm_return and withdraw_return. */
     private fun openThread(start: Conversation, theme: ThemeSetting = ThemeSetting.LIGHT, fontScale: Float = 1f) {
         var server = start
         fun set(mine: Boolean) {
-            server = if (server.finder) server.copy(finderConfirmed = mine) else server.copy(ownerConfirmed = mine)
+            val at = confirmedAt.takeIf { mine }
+            server = if (server.finder) server.copy(finderConfirmedAt = at) else server.copy(ownerConfirmedAt = at)
         }
         rule.setContent {
             val base = LocalDensity.current
@@ -147,9 +151,11 @@ class ReturnTest {
     @Test
     fun secondConfirmationClosesTheReport() {
         openThread(chat(finder = false, finderConfirmed = true))
-        rule.onNodeWithContentDescription("Step 04 / 05 · Owner to confirm").assertExists()
+        rule.onNodeWithContentDescription("Step 04 / 05 · You to confirm").assertExists()
+        rule.onNodeWithText("The finder marked this returned · Nov 26, 2:14 PM").assertExists()
 
         confirmThroughSheet()
+        rule.onNodeWithText("You marked this returned · Nov 26, 2:14 PM").assertExists()
 
         rule.onNodeWithContentDescription("Step 04 / 04 · Returned").assertExists()
         rule.onAllNodesWithText("Mark as returned").assertCountEquals(0)
@@ -189,12 +195,29 @@ class ReturnTest {
         val at = "2026-11-26T01:00:00Z"
         assertNull(waitingOn(null, null))
         assertEquals("owner", waitingOn(at, null))
-        assertEquals("finder", waitingOn(null, at))
+        assertEquals("you", waitingOn(null, at))
         assertNull(waitingOn(at, at))
         // the desk can close a report that only one side confirmed
         assertNull(chat(finder = true, finderConfirmed = true).let {
             it.copy(item = it.item!!.copy(status = ItemStatus.RESOLVED))
         }.waitingOn)
+    }
+
+    @Test
+    fun nobodyIsToldToWaitForThemselves() {
+        fun text(viewerIsFinder: Boolean, finderConfirmed: Boolean) = ItemsRepository.waitingText(
+            ItemsRepository.waitingOn(
+                ItemStatus.PENDING_CLAIM,
+                finderConfirmed = finderConfirmed,
+                ownerConfirmed = !finderConfirmed,
+                viewerIsFinder = viewerIsFinder,
+            )!!,
+        )
+        assertEquals("Waiting for the owner to confirm", text(viewerIsFinder = true, finderConfirmed = true))
+        assertEquals("Waiting for you to confirm", text(viewerIsFinder = true, finderConfirmed = false))
+        assertEquals("Waiting for you to confirm", text(viewerIsFinder = false, finderConfirmed = true))
+        assertEquals("Waiting for the finder to confirm", text(viewerIsFinder = false, finderConfirmed = false))
+        assertEquals("You to confirm", returnSteps("you")[3])
     }
 
     @Test
@@ -204,10 +227,21 @@ class ReturnTest {
         )
         assertEquals(NotificationKind.RETURN_CONFIRMED, of("return_confirmed").kind)
         assertEquals(NotificationKind.RETURNED, of("returned").kind)
-        assertEquals(
-            "The other side confirmed the return of a report. Confirm it too.",
-            AppNotification.notificationText(of("return_confirmed")),
+        // the recipient is user_id: whoever isn't the claimant is the finder
+        fun confirmedTo(userId: String) = AppNotification.notificationText(
+            AppNotification.fromRow(
+                NotificationRow(
+                    id = "n",
+                    kind = "return_confirmed",
+                    itemId = "i",
+                    createdAt = "2026-11-26T00:00:00Z",
+                    userId = userId,
+                    claims = NotificationClaimRef(claimantId = "owner-id"),
+                ),
+            ),
         )
+        assertEquals("The finder confirmed the return of a report. Confirm it too.", confirmedTo("owner-id"))
+        assertEquals("The owner confirmed the return of a report. Confirm it too.", confirmedTo("finder-id"))
         assertEquals("Both sides confirmed the return of a report.", AppNotification.notificationText(of("returned")))
     }
 }
