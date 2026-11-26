@@ -61,7 +61,7 @@ class AppShellTest {
         ui.onNodeWithText("Claim approved.").performScrollTo().assertIsDisplayed()
         app.back()
 
-        ui.onNodeWithContentDescription("Claims").performClick()
+        ui.onNodeWithContentDescription("Activity").performClick()
         ui.onNodeWithText("My claims").performScrollTo().performClick()
         ui.onNodeWithText("Approved. A private chat is open to plan the handover.").performScrollTo().assertIsDisplayed()
 
