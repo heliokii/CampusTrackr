@@ -128,6 +128,12 @@ class AuthController(demoUserId: String? = null) {
         }
     }
 
+    /** Stands in for a finished sign-in in tests, where there is no backend to answer one. */
+    internal fun demoSignIn(userId: String) {
+        _userId.value = userId
+        _signedIn.value = true
+    }
+
     val currentEmail: String?
         get() = if (Backend.isDemo) null else Backend.client.auth.currentUserOrNull()?.email
 

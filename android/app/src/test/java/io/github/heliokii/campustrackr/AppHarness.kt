@@ -53,6 +53,8 @@ import java.time.Instant
  *   reaches a running app. Writes (claim, decide, send, mark returned) succeed and change nothing.
  * - Only those four are faked. Report submit, account and desk calls have no backend here and fail as if offline.
  * - [launch]: 360dp (from the class's `@Config`), 2.0 font scale, light unless told otherwise.
+ *   `guest = true` starts signed out; [signIn] then stands for finishing the sign-in screen.
+ * - [container]: the launched app's container, for what outlives the screen (settings).
  * - [ui]: the Compose test rule. Assert on what the student sees; stamps expose their sentence-case text as the
  *   content description.
  * - [back]: the system Back button.
@@ -64,7 +66,8 @@ class AppHarness : TestRule {
     val chat = FakeChat()
     val notifications = FakeNotifications()
     var items = DemoItems.items
-    private lateinit var container: AppContainer
+    lateinit var container: AppContainer
+        private set
 
     /** Fires the app's change signal, as a write or the other side would. */
     fun fire() {
@@ -86,11 +89,11 @@ class AppHarness : TestRule {
         }
     }
 
-    fun launch(theme: ThemeSetting = ThemeSetting.LIGHT, start: AppRoute = AppRoute.Browse()) {
+    fun launch(theme: ThemeSetting = ThemeSetting.LIGHT, start: AppRoute = AppRoute.Browse(), guest: Boolean = false) {
         Places.load(ApplicationProvider.getApplicationContext())
         container = AppContainer(
             context = ApplicationProvider.getApplicationContext(),
-            auth = AuthController(demoUserId = "sample-student"),
+            auth = AuthController(demoUserId = if (guest) null else "sample-student"),
             claims = claims,
             chat = chat,
             notificationSource = notifications,
@@ -106,6 +109,11 @@ class AppHarness : TestRule {
                 CampusTrackrApp(container = container, initialRoute = start)
             }
         }
+        ui.waitForIdle()
+    }
+
+    fun signIn() {
+        ui.runOnUiThread { container.auth.demoSignIn("sample-student") }
         ui.waitForIdle()
     }
 
