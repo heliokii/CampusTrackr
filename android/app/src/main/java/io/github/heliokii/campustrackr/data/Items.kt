@@ -198,11 +198,15 @@ class ItemsRepository(
             else -> 1
         }
 
-        fun statusText(item: Item): String = when (item.status) {
-            ItemStatus.ACTIVE -> if (item.lost) "Still missing" else "Waiting for its owner"
-            ItemStatus.PENDING_CLAIM -> "Claim pending"
-            ItemStatus.RESOLVED -> "Returned"
-            ItemStatus.ARCHIVED -> "Archived"
+        /** The status in words, from the same step as the Return Path. [claim] is the claim this person can see. */
+        fun statusText(item: Item, claim: ClaimStatus? = null): String {
+            if (item.status == ItemStatus.ARCHIVED) return "Archived"
+            return when (returnStep(item.status, claim)) {
+                4 -> "Returned"
+                3 -> "Claim approved"
+                2 -> "Claim pending"
+                else -> if (item.lost) "Still missing" else "Waiting for its owner"
+            }
         }
 
         fun shareText(item: Item): String {
