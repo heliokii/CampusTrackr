@@ -158,6 +158,21 @@ class ReportTest {
     }
 
     @Test
+    fun leavingAShortcutUntouchedDropsItButTypedWordsStay() {
+        val vm = ReportWizardViewModel()
+        vm.start(foundUmbrella)
+        vm.abandon()
+        assertEquals(1, vm.step)
+        assertTrue(vm.draft.pristine)
+
+        vm.start(foundUmbrella)
+        vm.draft = vm.draft.copy(description = "Sample detail")
+        vm.abandon()
+        assertEquals(2, vm.step)
+        assertEquals("Sample detail", vm.draft.description)
+    }
+
+    @Test
     fun resetReturnsTheFormToStepOne() {
         val vm = ReportWizardViewModel()
         vm.start(foundUmbrella)

@@ -106,6 +106,9 @@ class ReportWizardViewModel : ViewModel() {
     /** A shortcut tapped while sending; [sent] applies it. */
     private var waiting: AppRoute.Report? = null
 
+    /** The draft the last shortcut put on the form, as it came. */
+    private var fromShortcut: ReportDraft? = null
+
     /**
      * The one way a shortcut opens the form. Returns false, changing nothing, when it would overwrite
      * an unfinished report: ask the student, then call again with [replace].
@@ -134,6 +137,7 @@ class ReportWizardViewModel : ViewModel() {
         if (!holdsIt || replace) {
             if (!draft.pristine && !replace) return false
             draft = ReportDraft(lost = lost, name = name, buildingId = b?.id, floor = floor)
+            fromShortcut = draft
             step = 1
         }
         errors = emptyMap()
@@ -147,7 +151,13 @@ class ReportWizardViewModel : ViewModel() {
         errors = errors - "building" - "floor"
     }
 
+    /** The student left a shortcut's form: if nothing was added, the Report tab starts over. */
+    fun abandon() {
+        if (draft == fromShortcut) reset()
+    }
+
     fun reset() {
+        fromShortcut = null
         draft = ReportDraft()
         step = 1
         errors = emptyMap()

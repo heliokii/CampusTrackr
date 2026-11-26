@@ -103,8 +103,9 @@ class AccountRepository(private val storeProvider: () -> OfflineStore) : Account
                     if (cp.isPresent) String(Character.toChars(Character.toUpperCase(cp.asInt))) else null
                 }.joinToString("")
 
+        // A lost report only resolves with a return counted on its claim, so it isn't counted again.
         fun returnedCount(d: Dashboard): Int =
-            d.reports.count { it.status == ItemStatus.RESOLVED } +
+            d.reports.count { !it.lost && it.status == ItemStatus.RESOLVED } +
                 d.mine.count { it.status == ClaimStatus.APPROVED && it.item?.status == ItemStatus.RESOLVED }
 
         fun deskAccountRefused(error: Throwable): Boolean =

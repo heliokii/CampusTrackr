@@ -56,7 +56,7 @@ import java.time.Instant
  *   reaches a running app. Writes (claim, decide, send, mark returned) succeed and change nothing
  *   (for returns, set `chat.onConfirm` and `chat.onWithdraw` to follow them).
  * - Filing a report succeeds and "creates" [filedItemId], a sample item, so its screen can open.
- * - [account]: the made-up student's profile. Deleting it succeeds.
+ * - [account]: the made-up student's profile. Deleting it succeeds unless `onDelete` throws.
  * - Desk calls have no backend here and fail as if offline.
  * - [launch]: 360dp (from the class's `@Config`), 2.0 font scale, light unless told otherwise.
  *   `guest = true` starts signed out; [signIn] then stands for finishing the sign-in screen.
@@ -173,10 +173,13 @@ class FakeChat : ChatSource {
 }
 
 class FakeAccount : AccountSource {
-    override suspend fun loadAccount() = Account(name = "Sample student", email = "sample@example.com")
+    var profile = Account(name = "Sample student", email = "sample@example.com")
+    var onDelete: () -> Unit = {}
+
+    override suspend fun loadAccount() = profile
     override suspend fun uploadAvatar(webp: ByteArray) = "sample-avatar"
     override suspend fun avatarUrl(path: String) = path
-    override suspend fun deleteAccount() = Unit
+    override suspend fun deleteAccount() = onDelete()
 }
 
 class FakeNotifications : NotificationSource {

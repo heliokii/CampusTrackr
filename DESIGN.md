@@ -435,7 +435,7 @@ The item's identity card: a definition list (Category, Where, When, Status) on a
 Skewed slab buttons, top floor first in the DOM order the eye expects (highest at top), plus an "All floors" dashed button. Pressed floor fills orange and carries `aria-pressed="true"`. 26px tall in the dense desktop map panel; 44px tall on touch and in the report form.
 
 ### Return Path (signature, proposed)
-Four circles on a dashed line: Reported, Claimed, Approved, Returned. Done steps are ink-outlined with a solid line behind them; the current step has an ink fill; Returned fills orange when reached. While only one side of a return has confirmed, a fifth circle, "Owner to confirm" or "Finder to confirm", is the current step before Returned. Each step carries text, so the state never depends on color. Vertical under 680px.
+Four circles on a dashed line: Reported, Claimed, Approved, Returned. Done steps are ink-outlined with a solid line behind them; the current step has an ink fill; Returned fills orange when reached. While only one side of a return has confirmed, step 3 stays current and reads "Owner to confirm" or "Finder to confirm" instead of Approved. Each step carries text, so the state never depends on color. Vertical under 680px.
 
 ### Tables
 Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline rules between rows, first column in ink weight 700. Under 680px each row becomes a stacked block.

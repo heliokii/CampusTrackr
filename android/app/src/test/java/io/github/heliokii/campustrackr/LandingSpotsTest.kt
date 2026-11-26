@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.onFirst
@@ -25,6 +26,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.IOException
 
 /** Where a student ends up after filing a report or deleting their account, and where Back goes from there. */
 @RunWith(RobolectricTestRunner::class)
@@ -133,6 +135,44 @@ class LandingSpotsTest {
     }
 
     @Test
+    fun backFromASearchShortcutReturnsToTheSearch() {
+        app.launch()
+        search("violin")
+        ui.onNodeWithText("Report it lost").performScrollTo().performClick()
+        ui.onNodeWithText("What did you lose?").performScrollTo().assertIsDisplayed()
+
+        app.back()
+        ui.onNodeWithText("Lost and found").assertIsDisplayed()
+        ui.onNode(hasText("violin") and hasSetTextAction()).assertExists()
+    }
+
+    @Test
+    fun aGuestsSearchShortcutReturnsToTheSearchAfterSignIn() {
+        app.launch(guest = true)
+        search("violin")
+        ui.onNodeWithText("Report it lost").performScrollTo().performClick()
+        app.signIn()
+        ui.onNodeWithText("What did you lose?").performScrollTo().assertIsDisplayed()
+
+        app.back()
+        ui.onNode(hasText("violin") and hasSetTextAction()).assertExists()
+    }
+
+    @Test
+    fun anAbandonedShortcutLeavesTheReportTabOnStepOne() {
+        app.launch()
+        openHomeFromAccount()
+        ui.onNodeWithText("I found something").performScrollTo().performClick()
+        ui.onNodeWithText("What did you find?").performScrollTo().assertIsDisplayed()
+        app.back() // Home
+        app.back() // Account
+        app.back() // Browse
+
+        tab("Report").performClick()
+        ui.onNodeWithText("Lost or found?").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun filedFromAnotherTabBackGoesToThatTab() {
         app.launch()
         tab("Activity").performClick()
@@ -161,6 +201,42 @@ class LandingSpotsTest {
         assertTrue(ui.activity.isFinishing)
     }
 
+    @Test
+    fun aDeleteTheServerRefusesDoesNotBlameTheConnection() {
+        app.account.onDelete = { error("404 Not Found") }
+        deleteAccount()
+
+        ui.onNodeWithText("Couldn't delete the account. Try again later.").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun aDeleteWithNoConnectionSaysSo() {
+        app.account.onDelete = { throw IOException() }
+        deleteAccount()
+
+        ui.onNodeWithText("Couldn't delete the account. Check your connection and try again.")
+            .performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun theAccountStatsAreReadOutWithSingularAndPluralWords() {
+        app.account.profile = app.account.profile.copy(reports = 1, returned = 1, claims = 2)
+        app.launch()
+        ui.onNodeWithContentDescription("Account").performClick()
+
+        ui.onNodeWithContentDescription("1 report filed").assertExists()
+        ui.onNodeWithContentDescription("1 item returned").assertExists()
+        ui.onNodeWithContentDescription("2 claims made").assertExists()
+    }
+
+    private fun deleteAccount() {
+        app.launch()
+        ui.onNodeWithContentDescription("Account").performClick()
+        ui.onNodeWithText("Delete account").performScrollTo().performClick()
+        ui.onNodeWithText("Delete my account").performScrollTo().performClick()
+        ui.waitForIdle()
+    }
+
     private fun onScreen(matcher: SemanticsMatcher): Boolean {
         val all = ui.onAllNodes(matcher)
         return List(all.fetchSemanticsNodes().size) { all[it] }.any { it.isDisplayed() }
@@ -170,6 +246,13 @@ class LandingSpotsTest {
         // Browse's header comes first; the hidden Report tab has one too.
         ui.onAllNodes(hasContentDescription("Account")).onFirst().performClick()
         ui.onNodeWithText("About CampusTrackr").performScrollTo().performClick()
+    }
+
+    private fun search(words: String) {
+        ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasSetTextAction())
+        ui.onNode(hasSetTextAction()).performTextInput(words)
+        ui.waitForIdle()
+        ui.onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Report it lost"))
     }
 
     /** A bottom bar item; the open screen can carry the same label. */
