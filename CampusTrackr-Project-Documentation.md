@@ -445,7 +445,7 @@ Four steps, one per screen on mobile, with the ticket counting `REPORT · 01 / 0
 
 After submit: a toast, the new item's page, and a **Possible matches** panel when the keyword or semantic engine finds candidates. Entered values persist when going back (WCAG 3.3.7) and as an offline draft.
 
-*In the app (proposed):* Report is a tab, so a half-filled report survives a look at Browse. Up to 3 photos, compressed to WebP on the phone, with their location data removed. Guests who tap Report sign in first and come back to the form. **Report it lost** (on an empty search or a found report) and **Report it found** (on a lost report) always open the form at step 2 with the words already in the name. If that would overwrite an unfinished report, a sheet asks first: **Replace** or **Keep**. The map's **Report here** asks the same way.
+*In the app (proposed):* Report is a tab, so a half-filled report survives a look at Browse. Up to 3 photos, compressed to WebP on the phone, with their location data removed. Guests who tap Report sign in first and come back to the form. **Report it lost** (on an empty search or a found report) and **Report it found** (on a lost report) always open the form at step 2 with the words already in the name. If that would overwrite an unfinished report, a sheet asks first: **Replace** or **Keep**. The map's **Report here** asks the same way. After submit, Back from the new report returns to where the report was started: the tab the student came from (Browse by default), or the item screen or Home. Over an item screen or Home the form opens on top of it, and Back at the step it opened on returns there. The Report tab then shows step 1 again.
 
 *Offline (A9):* a report that gets no answer from the server (after 15 s) waits on the phone with its photos, and the form starts fresh with the toast "Saved on this phone. It sends when you're back online." It goes out when the connection returns, at the next start, or when its account signs in again, with a toast ("Your saved report was sent."). While offline the form shows the banner "Your report saves on this phone and sends when you're back online.", and step 1 shows how many reports wait *(proposed)*. The phone picks each report's id, so a report whose answer was lost and is sent again is filed once *(proposed)*. A half-filled form isn't kept across a restart; only submitted reports wait.
 
@@ -483,7 +483,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - Profile card with avatar upload (photo outline applies), activity stats in tabular numbers (reports filed, items returned, claims made), and a theme setting *(proposed: System / Light / Dark)*.
 - **In the app *(proposed)*:** the header's account icon opens it (Sign out moved here). The profile card shows the photo or initials, the name and the email, marked "Only you see this"; tapping the photo takes or picks a new one (512px WebP, private `avatars` bucket). "Items returned" counts both ways home: your reports marked returned and the items you got back. The theme choice is kept on the phone and works without the network. The name can't be edited yet.
 
-- **Delete account (A11, *proposed*: required by Google Play and RA 10173):** a text button under **Sign out** opens a sheet ("Delete your account?": profile, reports, claims, chats and photos are deleted, waiting claims are withdrawn, it can't be undone) with **Delete my account**. The `delete-account` Edge Function removes the files, then the auth user; the app clears the reports waiting on the phone, signs out and goes to Browse. Desk and admin accounts are told the campus security office closes them. Desk staff also get **Open the security desk** here.
+- **Delete account (A11, *proposed*: required by Google Play and RA 10173):** a text button under **Sign out** opens a sheet ("Delete your account?": profile, reports, claims, chats and photos are deleted, waiting claims are withdrawn, it can't be undone) with **Delete my account**. The `delete-account` Edge Function removes the files, then the auth user; the app clears the reports waiting on the phone, signs out and goes to Browse with the toast "Your account is deleted.", with nothing left to go Back to. Desk and admin accounts are told the campus security office closes them. Desk staff also get **Open the security desk** here.
 
 ### 4.10 Forgot and reset password · `/forgot-password`, `/reset-password`
 
@@ -607,6 +607,8 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 | Search placeholder | "Describe it: color, brand, place" (one line at 360dp) |
 | Empty search | "Nothing matches yet. Try other words, or report it lost so the finder can find you." |
 | Empty floor (map) | "Nothing found on the 3rd floor yet." |
+| Report filed | "Report filed." |
+| Account deleted | "Your account is deleted." |
 | Claim privacy note | "The finder sees your proof. Your contact details stay hidden." |
 | Claim sent | "Claim sent. We'll tell you when the finder replies." |
 | Approved | "Claim approved. A private chat is open to plan the handover." |

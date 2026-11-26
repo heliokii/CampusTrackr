@@ -7,6 +7,8 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
+import io.github.heliokii.campustrackr.data.Account
+import io.github.heliokii.campustrackr.data.AccountSource
 import io.github.heliokii.campustrackr.data.AppNotification
 import io.github.heliokii.campustrackr.data.AuthController
 import io.github.heliokii.campustrackr.data.Backend
@@ -18,6 +20,7 @@ import io.github.heliokii.campustrackr.data.Dashboard
 import io.github.heliokii.campustrackr.data.DemoItems
 import io.github.heliokii.campustrackr.data.NotificationSource
 import io.github.heliokii.campustrackr.data.Places
+import io.github.heliokii.campustrackr.data.SendReportResult
 import io.github.heliokii.campustrackr.data.SubmitClaimResult
 import io.github.heliokii.campustrackr.data.Viewer
 import io.github.heliokii.campustrackr.navigation.AppRoute
@@ -52,7 +55,9 @@ import java.time.Instant
  *   on their next load. [fire] (the app's change signal) or [FakeNotifications.push] is how "something happened"
  *   reaches a running app. Writes (claim, decide, send, mark returned) succeed and change nothing
  *   (for returns, set `chat.onConfirm` and `chat.onWithdraw` to follow them).
- * - Only those four are faked. Report submit, account and desk calls have no backend here and fail as if offline.
+ * - Filing a report succeeds and "creates" [filedItemId], a sample item, so its screen can open.
+ * - [account]: the made-up student's profile. Deleting it succeeds.
+ * - Desk calls have no backend here and fail as if offline.
  * - [launch]: 360dp (from the class's `@Config`), 2.0 font scale, light unless told otherwise.
  *   `guest = true` starts signed out; [signIn] then stands for finishing the sign-in screen.
  * - [container]: the launched app's container, for what outlives the screen (settings).
@@ -70,6 +75,8 @@ class AppHarness : TestRule {
     lateinit var container: AppContainer
         private set
 
+    val account = FakeAccount()
+    var filedItemId = "sample-01"
     /** Fires the app's change signal, as a write or the other side would. */
     fun fire() {
         ui.runOnUiThread { container.changes.fire() }
@@ -99,6 +106,8 @@ class AppHarness : TestRule {
             chat = chat,
             notificationSource = notifications,
             demoItems = { items },
+            reportRemote = { _, _ -> SendReportResult(filedItemId, failedPhotos = 0) },
+            accountSource = account,
         )
         runBlocking { container.settings.setThemeMode(theme) }
         ui.setContent {
@@ -156,6 +165,13 @@ class FakeChat : ChatSource {
 
     override suspend fun confirmReturn(claimId: String, lostIds: List<String>) = onConfirm(lostIds)
     override suspend fun withdrawReturn(claimId: String) = onWithdraw()
+}
+
+class FakeAccount : AccountSource {
+    override suspend fun loadAccount() = Account(name = "Sample student", email = "sample@example.com")
+    override suspend fun uploadAvatar(webp: ByteArray) = "sample-avatar"
+    override suspend fun avatarUrl(path: String) = path
+    override suspend fun deleteAccount() = Unit
 }
 
 class FakeNotifications : NotificationSource {
