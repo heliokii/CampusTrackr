@@ -23,7 +23,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -41,7 +40,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
-import io.github.heliokii.campustrackr.data.SettingsStore
 import io.github.heliokii.campustrackr.theme.AppColors
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
@@ -50,7 +48,6 @@ import io.github.heliokii.campustrackr.ui.common.PrimaryButton
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.common.Wordmark
 import io.github.heliokii.campustrackr.ui.signature.Stamp
-import kotlinx.coroutines.launch
 
 private val HOME_STEPS = listOf(
     "Report" to "The finder or the owner files a report: photo, category, description, and the building and floor.",
@@ -58,17 +55,15 @@ private val HOME_STEPS = listOf(
     "Claim and return" to "The owner proves the item is theirs. Once the finder approves, a private chat opens to set a safe handover spot on campus.",
 )
 
-/** `/home`: the welcome on first launch (proposed), also opened from Account. */
+/** `/home`: the welcome until the student leaves it by a button (proposed), then from the header and Account. */
 @Composable
 fun HomeScreen(
-    settings: SettingsStore,
     canPop: Boolean,
     onPop: () -> Unit,
     onLost: () -> Unit,
     onFound: () -> Unit,
 ) {
     val c = LocalAppColors.current
-    val scope = rememberCoroutineScope()
 
     Scaffold(
         containerColor = c.page,
@@ -154,20 +149,12 @@ fun HomeScreen(
 
             PrimaryButton(
                 label = "I lost something",
-                onPressed = {
-                    scope.launch { settings.markHomeSeen() }
-                    onLost()
-                },
+                onPressed = onLost,
             )
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            SecondaryButton(
-                onPressed = {
-                    scope.launch { settings.markHomeSeen() }
-                    onFound()
-                },
-            ) {
+            SecondaryButton(onPressed = onFound) {
                 Text("I found something")
             }
 

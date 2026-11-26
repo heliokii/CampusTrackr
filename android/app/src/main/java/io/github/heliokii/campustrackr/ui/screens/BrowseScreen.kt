@@ -59,6 +59,7 @@ import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.NotificationBell
 import io.github.heliokii.campustrackr.ui.common.PillChip
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.form.SearchField
 import io.github.heliokii.campustrackr.ui.signature.FloorPicker
 import io.github.heliokii.campustrackr.ui.signature.OfflineBanner
@@ -81,6 +82,8 @@ fun BrowseScreen(
     onOpenDashboard: () -> Unit,
     onHome: () -> Unit,
     prefillNonce: Int = 0,
+    showFound: Boolean = false,
+    onShowedFound: () -> Unit = {},
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -142,6 +145,14 @@ fun BrowseScreen(
         val f = initialFloor?.toIntOrNull()
         buildingId = b.id
         floor = if (f != null && f in 1..b.levels) f else null
+    }
+
+    // Home's "I lost something": a one-time request, so the student's own pick isn't overridden later.
+    LaunchedEffect(showFound) {
+        if (showFound) {
+            kind = 1
+            onShowedFound()
+        }
     }
 
     LaunchedEffect(query, semanticState) {
@@ -367,6 +378,12 @@ fun BrowseScreen(
                         Text("Clear filters")
                     }
                 }
+            }
+        }
+        // Looking for something lost: the way to report it stays next to the results (the empty state has its own).
+        if (kind == 1 && hits.isNotEmpty()) {
+            SecondaryButton(onPressed = { onOpenReport(true, query) }) {
+                Text("Report it lost")
             }
         }
     }
