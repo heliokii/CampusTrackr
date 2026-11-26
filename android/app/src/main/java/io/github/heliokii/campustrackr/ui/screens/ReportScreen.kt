@@ -162,6 +162,7 @@ fun ReportScreen(
     onPickOnMap: () -> Unit,
     onHome: () -> Unit,
     onToast: (String) -> Unit,
+    active: Boolean = true,
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -180,7 +181,8 @@ fun ReportScreen(
         vm.formError = null
     }
 
-    BackHandler(enabled = vm.step > 1 && !vm.busy) {
+    // The tab stays composed while hidden or covered (Home, an item), where Back is not its to take.
+    BackHandler(enabled = active && vm.step > 1 && !vm.busy) {
         back()
     }
 
