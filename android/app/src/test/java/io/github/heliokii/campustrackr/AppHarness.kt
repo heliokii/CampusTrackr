@@ -137,7 +137,8 @@ class FakeChat : ChatSource {
         ChatMessage(id = "sample-message-${body.hashCode()}", body = body, mine = true, createdAt = Instant.now())
 
     override fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit = {}
-    override suspend fun markItemReturned(itemId: String) = Unit
+    override suspend fun confirmReturn(claimId: String) = false
+    override suspend fun withdrawReturn(claimId: String) = Unit
 }
 
 class FakeNotifications : NotificationSource {

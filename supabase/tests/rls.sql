@@ -327,11 +327,19 @@ select set_config('request.jwt.claim.sub', '11111111-1111-1111-1111-111111111111
 insert into public.messages (conversation_id, body) values (current_setting('test.chat')::uuid, 'Sure, see you at 3 PM.');
 do $$ begin
   assert (select count(*) from public.messages) = 2, 'Ana sees both messages';
+end $$;
+-- 0010: the finder can't close the handover alone, not even with a direct update
+do $$ begin
   update public.items set status = 'resolved' where item_name = 'Vacuum tumbler, black';
-  assert (select status from public.items where item_name = 'Vacuum tumbler, black') = 'resolved', 'Ana marked it returned';
+  raise exception 'the finder resolved the report alone';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  assert not public.confirm_return(current_setting('test.chat')::uuid), 'one side is not enough';
 end $$;
 select set_config('request.jwt.claim.sub', '22222222-2222-2222-2222-222222222222', false);
 do $$ begin
+  assert public.confirm_return(current_setting('test.chat')::uuid), 'both sides close it';
   assert (select count(*) from public.items where item_name = 'Vacuum tumbler, black') = 1, 'Ben still sees the item he got back';
 end $$;
 select set_config('request.jwt.claim.sub', '33333333-3333-3333-3333-333333333333', false);
@@ -470,6 +478,141 @@ do $$ begin
     'their claims go';
   assert (select status from public.items where id = 'cccccccc-cccc-cccc-cccc-cccccccccccc') = 'active', 'the item opens to claims again';
   assert (select released_at is not null and claim_id is null from public.desk_items), 'the release time stays, the claim goes';
+end $$;
+
+-- 0010: a return closes only when both the finder (Fay) and the owner (Gil) confirm; Hana is a third student
+reset role;
+insert into auth.users (id, email) values
+  ('66666666-6666-6666-6666-666666666666', 'fay@example.edu'),
+  ('77777777-7777-7777-7777-777777777777', 'gil@example.edu'),
+  ('88888888-8888-8888-8888-888888888888', 'hana@example.edu');
+set role authenticated;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+insert into public.items (id, report_type, item_name, category_id, building_id, floor) values
+  ('f1f1f1f1-0000-0000-0000-000000000001', 'found', 'Sample item: wallet', 'accessories', 'cics', 1),
+  ('f1f1f1f1-0000-0000-0000-000000000002', 'found', 'Sample item: charger', 'electronics', 'cics', 1),
+  ('f1f1f1f1-0000-0000-0000-000000000003', 'found', 'Sample item: scarf', 'accessories', 'cics', 1);
+select set_config('request.jwt.claim.sub', '88888888-8888-8888-8888-888888888888', false);
+insert into public.claims (id, item_id, proof) values
+  ('c1c1c1c1-0000-0000-0000-000000000009', 'f1f1f1f1-0000-0000-0000-000000000003', 'A loose thread at one end');
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+update public.claims set status = 'rejected' where id = 'c1c1c1c1-0000-0000-0000-000000000009';
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+insert into public.claims (id, item_id, proof) values
+  ('c1c1c1c1-0000-0000-0000-000000000001', 'f1f1f1f1-0000-0000-0000-000000000001', 'A folded bus ticket inside'),
+  ('c1c1c1c1-0000-0000-0000-000000000002', 'f1f1f1f1-0000-0000-0000-000000000002', 'Blue tape around the cable'),
+  ('c1c1c1c1-0000-0000-0000-000000000003', 'f1f1f1f1-0000-0000-0000-000000000003', 'My initials sewn in a corner');
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+update public.claims set status = 'approved'
+where id in ('c1c1c1c1-0000-0000-0000-000000000001', 'c1c1c1c1-0000-0000-0000-000000000002');
+
+-- pending and rejected claims have nothing to confirm, for either person on them
+do $$
+declare
+  who text;
+  claim uuid;
+begin
+  for who, claim in values
+    ('66666666-6666-6666-6666-666666666666', 'c1c1c1c1-0000-0000-0000-000000000003'::uuid),
+    ('77777777-7777-7777-7777-777777777777', 'c1c1c1c1-0000-0000-0000-000000000003'),
+    ('66666666-6666-6666-6666-666666666666', 'c1c1c1c1-0000-0000-0000-000000000009'),
+    ('88888888-8888-8888-8888-888888888888', 'c1c1c1c1-0000-0000-0000-000000000009'),
+    -- and a third student has no part in an approved one
+    ('88888888-8888-8888-8888-888888888888', 'c1c1c1c1-0000-0000-0000-000000000001')
+  loop
+    perform set_config('request.jwt.claim.sub', who, false);
+    begin
+      perform public.confirm_return(claim);
+      raise exception 'confirmed by % on %', who, claim;
+    exception when insufficient_privilege then null;
+    end;
+    begin
+      perform public.withdraw_return(claim);
+      raise exception 'withdrawn by % on %', who, claim;
+    exception when insufficient_privilege then null;
+    end;
+  end loop;
+end $$;
+
+-- students can't write the columns, and visitors can't call the functions
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+do $$ begin
+  update public.conversations set owner_confirmed_at = now();
+  raise exception 'a confirmation column was written directly';
+exception when insufficient_privilege then null;
+end $$;
+set role anon;
+do $$ begin
+  perform public.confirm_return('c1c1c1c1-0000-0000-0000-000000000001');
+  raise exception 'a visitor confirmed';
+exception when insufficient_privilege then null;
+end $$;
+
+-- the finder confirms, twice: still open, one notification, to the owner
+set role authenticated;
+do $$ begin
+  assert not public.confirm_return('c1c1c1c1-0000-0000-0000-000000000001'), 'one side is not enough';
+end $$;
+select set_config('test.at', (select finder_confirmed_at::text from public.conversations
+                              where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001'), false);
+do $$ begin
+  assert not public.confirm_return('c1c1c1c1-0000-0000-0000-000000000001'), 'the same side twice is not enough';
+  assert (select finder_confirmed_at::text = current_setting('test.at') and owner_confirmed_at is null
+          from public.conversations where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001'), 'the second tap changes nothing';
+end $$;
+reset role;
+do $$ begin
+  assert (select status from public.items where id = 'f1f1f1f1-0000-0000-0000-000000000001') = 'pending_claim', 'still open';
+  assert (select count(*) from public.notifications
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001' and kind = 'return_confirmed') = 1, 'one notification';
+  assert (select user_id from public.notifications
+          where claim_id = 'c1c1c1c1-0000-0000-0000-000000000001' and kind = 'return_confirmed')
+         = '77777777-7777-7777-7777-777777777777', 'to the owner';
+end $$;
+
+-- the finder withdraws, so the owner's confirmation alone does not close it; then the finder confirms again
+set role authenticated;
+select public.withdraw_return('c1c1c1c1-0000-0000-0000-000000000001');
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+do $$ begin
+  assert not public.confirm_return('c1c1c1c1-0000-0000-0000-000000000001'), 'the withdrawn side does not count';
+  assert (select status from public.items where id = 'f1f1f1f1-0000-0000-0000-000000000001') = 'pending_claim', 'still open';
+end $$;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+do $$ begin
+  assert public.confirm_return('c1c1c1c1-0000-0000-0000-000000000001'), 'owner then finder closes it';
+end $$;
+
+-- the other order: owner, then finder
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+do $$ begin
+  assert not public.confirm_return('c1c1c1c1-0000-0000-0000-000000000002'), 'one side is not enough';
+end $$;
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+do $$ begin
+  assert public.confirm_return('c1c1c1c1-0000-0000-0000-000000000002'), 'both sides close it';
+end $$;
+
+-- once returned, nothing can be withdrawn or confirmed again
+do $$ begin
+  perform public.withdraw_return('c1c1c1c1-0000-0000-0000-000000000001');
+  raise exception 'withdrawn after the return';
+exception when check_violation then null;
+end $$;
+do $$ begin
+  perform public.confirm_return('c1c1c1c1-0000-0000-0000-000000000001');
+  raise exception 'confirmed after the return';
+exception when check_violation then null;
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.items where status = 'resolved'
+          and id in ('f1f1f1f1-0000-0000-0000-000000000001', 'f1f1f1f1-0000-0000-0000-000000000002')) = 2, 'both resolved';
+  assert (select count(*) from public.notifications n join public.conversations c using (claim_id)
+          where c.finder_id = '66666666-6666-6666-6666-666666666666' and n.kind = 'returned') = 4, 'two returns, two each';
+  assert (select count(distinct (claim_id, user_id)) from public.notifications
+          where kind = 'returned' and claim_id in ('c1c1c1c1-0000-0000-0000-000000000001', 'c1c1c1c1-0000-0000-0000-000000000002')) = 4,
+    'one returned per side per return';
 end $$;
 
 reset role;
