@@ -362,7 +362,7 @@ The `-dark` keys replace their light twins when `data-theme="dark"` is set on `<
 
 - **Container:** 1200px max, centered, side gutter `clamp(16px, 4vw, 48px)`. Holds from 320px to 1920px with no horizontal scroll.
 - **Reading pages (Home, long docs):** sections spaced `clamp(72px, 10vw, 128px)` apart and divided by a 2px dashed Hairline rule. Headings carry a ticket above them.
-- **App screens (proposed):** a 64px header with the wordmark at small size, nav and the notification bell; content starts with a ticket kicker and the page title. Under 680px, primary navigation moves to a bottom bar of five targets (Browse, Map, Report, Claims, Chat), each at least 44×44px with a label under its icon.
+- **App screens (proposed):** a 64px header with the wordmark at small size, nav and the notification bell; content starts with a ticket kicker and the page title. Under 680px, primary navigation moves to a bottom bar of five targets (Browse, Map, Report, Activity, Chat), each at least 44×44px with a label under its icon.
 - **Grids:** 2, 3 and 4 columns with a 16px gap. 4 → 2 and 3 → 2 at 1000px; everything → 1 at 680px. Two-column splits (`5fr / 7fr`, `7fr / 5fr`) collapse to one column at 1000px.
 - **Rhythm:** 18px between stacked paragraphs, 22px card padding, 44 to 56px between a heading block and its content.
 - **Measure:** body at most 64ch, lead at most 56ch, headlines at most 19ch.

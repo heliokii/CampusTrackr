@@ -41,7 +41,7 @@ import java.time.Instant
  *     @Test fun example() {
  *         app.claims.dashboard = ...   // set what the student has, before launch
  *         app.launch()
- *         app.ui.onNodeWithContentDescription("Claims").performClick()
+ *         app.ui.onNodeWithContentDescription("Activity").performClick()
  *         app.back()
  *     }
  * }

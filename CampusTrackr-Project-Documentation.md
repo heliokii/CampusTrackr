@@ -462,6 +462,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - **Tabs:** segmented control with a sliding pill: **Responses received**, **My claims**, **My reports**, each with a tabular count.
 - **Claim rows:** index `01`, item thumbnail and name, proof text and proof photo, status chip, then **Approve claim** (primary) or **Reject** (secondary; asks for an optional reason that goes in the email).
 - **My reports:** each row shows its Return Path in compact form and a **Mark as returned** action once a chat exists.
+- **In the app:** the bottom bar calls this tab **Activity**, since it holds reports as well as claims. On first open it shows **Responses** if a claim waits for your decision, otherwise **My claims** if you have any, otherwise **Responses**; after that it keeps your pick while the app runs.
 
 ### 4.7 Chat · `/chat` (protected)
 
@@ -469,7 +470,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - **Thread header:** item name, compact Return Path, **Mark as returned** (both sides; the report closes when both have confirmed).
 - **Handover helpers** *(proposed)*: suggested meeting points as chips (Library guard desk, CICS lobby, Student Service Center).
 - **Bubbles:** own in ink, other in tint; timestamps in muted mono. New messages are announced through a polite `role="log"` region.
-- **In the app *(proposed)*:** the Chat tab lists one chat per approved claim (item, Approved or Returned, the last message); the thread at `/chat/:id` covers the bottom bar, and its id is the claim's. The two people are "the finder" and "the owner" to each other, never names. The thread header shows `STEP 03 / 04 · APPROVED` instead of the full Return Path, with **View report**, and **Mark as returned** for both (a confirm sheet). After the first confirmation the stamp reads `STEP 04 / 05 · OWNER TO CONFIRM` (or `FINDER`), and the person who confirmed sees "Waiting for the owner to confirm" (or "the finder") with **Undo**. The second one closes the report: "Returned. This report is now closed." A meeting-point chip writes "Can we meet at the CICS lobby?" into the message without sending it. Claim rows on the Claims tab and the item screen offer **Open chat** once a claim is approved. The chat stays open after the return; there are no read receipts or message notifications yet.
+- **In the app *(proposed)*:** the Chat tab lists one chat per approved claim (item, Approved or Returned, the last message); the thread at `/chat/:id` covers the bottom bar, and its id is the claim's. The two people are "the finder" and "the owner" to each other, never names. The thread header shows `STEP 03 / 04 · APPROVED` instead of the full Return Path, with **View report**, and **Mark as returned** for both (a confirm sheet). After the first confirmation the stamp reads `STEP 04 / 05 · OWNER TO CONFIRM` (or `FINDER`), and the person who confirmed sees "Waiting for the owner to confirm" (or "the finder") with **Undo**. The second one closes the report: "Returned. This report is now closed." A meeting-point chip writes "Can we meet at the CICS lobby?" into the message without sending it. Claim rows on the Activity tab and the item screen offer **Open chat** once a claim is approved. The chat stays open after the return; there are no read receipts or message notifications yet.
 
 ### 4.8 Sign in and register · `/auth`
 
@@ -498,13 +499,13 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 
 - **Intake:** a short form for surrendered items (photo, category, building, floor, shelf or box number).
 - **Queue:** a table with mono headers (`ITEM`, `WHERE`, `SHELF`, `CLAIMS`, `STATUS`), filters by status, and a release step that shows the proof and records who released the item.
-- **In the app (A10):** staff open it from Account. A ticket counts the items on the shelves. **Log a surrendered item** opens a one-page intake (name, category, description, photos, where it was found, shelf or box), which files a found report from the desk account and records the shelf; trying again after a failure files it once. The queue has three tabs, On shelf / To release / Released, and each item is a stacked row (the table under 680px): the shelf, the status in words (`ON SHELF`, `CLAIM TO CHECK`, `TO RELEASE`, `RELEASED`), the item and place, then the proof with **Approve claim** / **Reject**, or **Release to owner**, which asks the desk to check a detail from the proof before the handover and records who released it. Anyone else who opens `/desk` reads "This page is for the security desk."; the database gives them nothing either. Claims on desk items also reach the logging account's Claims tab, and approving one opens the usual handover chat with that account.
+- **In the app (A10):** staff open it from Account. A ticket counts the items on the shelves. **Log a surrendered item** opens a one-page intake (name, category, description, photos, where it was found, shelf or box), which files a found report from the desk account and records the shelf; trying again after a failure files it once. The queue has three tabs, On shelf / To release / Released, and each item is a stacked row (the table under 680px): the shelf, the status in words (`ON SHELF`, `CLAIM TO CHECK`, `TO RELEASE`, `RELEASED`), the item and place, then the proof with **Approve claim** / **Reject**, or **Release to owner**, which asks the desk to check a detail from the proof before the handover and records who released it. Anyone else who opens `/desk` reads "This page is for the security desk."; the database gives them nothing either. Claims on desk items also reach the logging account's Activity tab, and approving one opens the usual handover chat with that account.
 
 ### 4.13 Header and notifications
 
-- Header: small wordmark, nav, bell with an orange unread badge (tabular count, hidden at zero), account menu. Under 680px, a bottom bar with Browse, Map, Report, Claims, Chat (44px targets, labels under icons).
+- Header: small wordmark, nav, bell with an orange unread badge (tabular count, hidden at zero), account menu. Under 680px, a bottom bar with Browse, Map, Report, Activity, Chat (44px targets, labels under icons).
 - Bell dropdown: newest first, unread rows marked with a 3px orange left bar and the word "New".
-- **In the app:** the bell sits in the header of Browse and Claims for signed-in people and opens a bottom sheet; opening it marks everything read. A claim on your report opens the Claims tab; a reply to your claim opens the item. New notifications arrive through Realtime.
+- **In the app:** the bell sits in the header of Browse and Activity for signed-in people and opens a bottom sheet; opening it marks everything read. A claim on your report opens the Activity tab; a reply to your claim opens the item. New notifications arrive through Realtime.
 
 ## 5. Flows and States
 
@@ -601,6 +602,7 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 | Moment | Copy |
 | :--- | :--- |
 | Primary actions | **I lost something** · **I found something** · **Claim this item** · **Approve claim** · **Reject** · **Mark as returned** · **View items here** · **Report here** |
+| Bottom bar tab for claims and reports | **Activity** |
 | Search placeholder | "Describe it: color, brand, place" (one line at 360dp) |
 | Empty search | "Nothing matches yet. Try other words, or report it lost so the finder can find you." |
 | Empty floor (map) | "Nothing found on the 3rd floor yet." |

@@ -73,7 +73,7 @@ node ../scripts/gen-seed.mjs                    # after changing the campus GeoJ
 | `/map` **(proposed)** | Campus map | Public | Pick building and floor; view or report there |
 | `/desk` **(proposed)** | Desk queue | Desk role | Intake and release surrendered items |
 
-The bottom bar (A3) holds Browse, Map, Report, Claims and Chat; the header holds the wordmark and the account action. Screen-by-screen layouts and states: documentation, Part II, section 4.
+The bottom bar (A3) holds Browse, Map, Report, Activity and Chat; the header holds the wordmark and the account action. Screen-by-screen layouts and states: documentation, Part II, section 4.
 
 ## 4. Data and privacy
 
