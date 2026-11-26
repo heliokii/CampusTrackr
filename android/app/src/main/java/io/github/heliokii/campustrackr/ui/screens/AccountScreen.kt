@@ -83,6 +83,7 @@ fun AccountScreen(
     onOpenHomeScreen: () -> Unit,
     onOpenDesk: () -> Unit,
     onSignedOut: () -> Unit,
+    onDeleted: () -> Unit,
     onToast: (String) -> Unit,
     load: suspend () -> Account = { container.account.loadAccount() },
     upload: suspend (ByteArray) -> String = { container.account.uploadAvatar(it) },
@@ -294,13 +295,7 @@ fun AccountScreen(
             delete = delete,
             onDismiss = { deleted ->
                 showDeleteSheet = false
-                if (deleted) {
-                    scope.launch {
-                        onSignedOut()
-                        if (container.auth.signedIn.value) container.auth.signOut()
-                        onToast("Your account and everything in it were deleted.")
-                    }
-                }
+                if (deleted) onDeleted()
             },
         )
     }

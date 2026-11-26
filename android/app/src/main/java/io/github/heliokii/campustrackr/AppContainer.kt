@@ -2,6 +2,7 @@ package io.github.heliokii.campustrackr
 
 import android.content.Context
 import io.github.heliokii.campustrackr.data.AccountRepository
+import io.github.heliokii.campustrackr.data.AccountSource
 import io.github.heliokii.campustrackr.data.AuthController
 import io.github.heliokii.campustrackr.data.ChangeSignal
 import io.github.heliokii.campustrackr.data.ChatRepository
@@ -18,7 +19,9 @@ import io.github.heliokii.campustrackr.data.OfflineStore
 import io.github.heliokii.campustrackr.data.OnnxEmbedder
 import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.data.RemoteChanges
+import io.github.heliokii.campustrackr.data.ReportInsertRow
 import io.github.heliokii.campustrackr.data.ReportRepository
+import io.github.heliokii.campustrackr.data.SendReportResult
 import io.github.heliokii.campustrackr.data.SemanticSearch
 import io.github.heliokii.campustrackr.data.SettingsStore
 import io.github.heliokii.campustrackr.data.SqliteOfflineStore
@@ -41,6 +44,8 @@ class AppContainer(
     notificationSource: NotificationSource = SupabaseNotificationSource(),
     remote: RemoteChanges = SupabaseRemoteChanges(),
     demoItems: () -> List<Item> = { DemoItems.items },
+    reportRemote: (suspend (ReportInsertRow, List<ByteArray>) -> SendReportResult)? = null,
+    accountSource: AccountSource? = null,
 ) {
     private val appContext = context.applicationContext
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -54,8 +59,9 @@ class AppContainer(
     val connectivity = ConnectivityMonitor(appContext)
     val offlineStore: OfflineStore by lazy { SqliteOfflineStore(appContext) }
     val items = ItemsRepository(storeProvider = { offlineStore }, connectivity = connectivity, demoItems = demoItems)
-    val report = ReportRepository(storeProvider = { offlineStore }, connectivity = connectivity, onSent = changes::fire)
-    val account = AccountRepository(storeProvider = { offlineStore }, onDeleted = changes::fire)
+    val report = ReportRepository(storeProvider = { offlineStore }, connectivity = connectivity, remote = reportRemote, onSent = changes::fire)
+    val account: AccountSource =
+        accountSource ?: AccountRepository(storeProvider = { offlineStore }, onDeleted = changes::fire)
     val notifications = NotificationsController(auth.userId, notificationSource, changes)
     val semantic = SemanticSearch(
         embedderFactory = { OnnxEmbedder.load(appContext) },

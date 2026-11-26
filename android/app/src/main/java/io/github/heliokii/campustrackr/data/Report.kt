@@ -55,6 +55,8 @@ data class SendReportResult(val id: String, val failedPhotos: Int)
 class ReportRepository(
     private val storeProvider: () -> OfflineStore,
     private val connectivity: ConnectivityMonitor,
+    /** Stands in for the backend in app tests. */
+    private val remote: (suspend (ReportInsertRow, List<ByteArray>) -> SendReportResult)? = null,
     private val onSent: () -> Unit = {},
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -70,6 +72,7 @@ class ReportRepository(
     }
 
     suspend fun sendReport(row: ReportInsertRow, photos: List<ByteArray>): SendReportResult {
+        remote?.let { send -> return send(row, photos).also { onSent() } }
         try {
             withTimeout(15_000L) {
                 Backend.client.postgrest.from("items").insert(row)

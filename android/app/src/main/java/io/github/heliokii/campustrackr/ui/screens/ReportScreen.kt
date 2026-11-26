@@ -162,7 +162,11 @@ fun ReportScreen(
     onPickOnMap: () -> Unit,
     onHome: () -> Unit,
     onToast: (String) -> Unit,
+    /** False while the form is composed but out of sight, so it leaves system Back alone. */
     active: Boolean = true,
+    /** Set when the form is open over another screen: Back at [entryStep] returns there. */
+    onLeave: (() -> Unit)? = null,
+    entryStep: Int = 1,
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -181,9 +185,13 @@ fun ReportScreen(
         vm.formError = null
     }
 
-    // The tab stays composed while hidden or covered (Home, an item), where Back is not its to take.
-    BackHandler(enabled = active && vm.step > 1 && !vm.busy) {
-        back()
+    // Over another screen Back is held while sending: leaving would cancel the send.
+    BackHandler(enabled = active && (onLeave != null || (vm.step > 1 && !vm.busy))) {
+        when {
+            vm.busy -> Unit
+            vm.step > entryStep -> back()
+            else -> onLeave?.invoke()
+        }
     }
 
     fun pickType(lost: Boolean) {
@@ -260,9 +268,13 @@ fun ReportScreen(
 
     AppScaffold(
         title = title,
-        root = vm.step == 1,
-        onBack = if (vm.step > 1 && !vm.busy) ::back else null,
-        onHome = onHome,
+        root = onLeave == null && vm.step == 1,
+        onBack = when {
+            vm.busy -> null
+            vm.step > entryStep -> ::back
+            else -> onLeave
+        },
+        onHome = { if (onLeave == null || !vm.busy) onHome() },
         kicker = {
             Ticket(
                 mark = {
