@@ -2,6 +2,8 @@ package io.github.heliokii.campustrackr
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -89,5 +91,48 @@ class ActivityTabTest {
         app.ui.onNodeWithContentDescription("Activity").performClick()
 
         subTab("My reports").assertIsSelected()
+    }
+
+    private fun tapClaimReceived() {
+        app.notifications.push(
+            AppNotification("sample-claimed", NotificationKind.CLAIM_RECEIVED, "sample-item", Instant.now(), "Sample item"),
+        )
+        app.ui.waitForIdle()
+        // Hidden tabs stay composed, so tap the bell that is on screen.
+        val bells = app.ui.onAllNodesWithContentDescription("Notifications, 1 new")
+        List(bells.fetchSemanticsNodes().size) { bells[it] }.first { it.isDisplayed() }.performClick()
+        app.ui.onNodeWithContentDescription("New. Someone claimed", substring = true).performClick()
+        app.ui.waitForIdle()
+    }
+
+    @Test
+    fun tappingAClaimOnMyReportLandsOnResponsesWhateverWasPicked() {
+        openActivity(mine = listOf(claim(ClaimStatus.PENDING)))
+        app.ui.onNodeWithContentDescription("Browse").performClick()
+
+        tapClaimReceived()
+
+        subTab("Responses").assertIsSelected()
+    }
+
+    @Test
+    fun theBellOnActivityItselfAlsoGoesToResponses() {
+        openActivity(mine = listOf(claim(ClaimStatus.PENDING)))
+
+        tapClaimReceived()
+
+        subTab("Responses").assertIsSelected()
+    }
+
+    @Test
+    fun anEmptyFirstLoadPicksAgainOnceThereIsSomething() {
+        openActivity()
+        app.ui.onNodeWithContentDescription("Browse").performClick()
+
+        app.claims.dashboard = Dashboard(received = emptyList(), mine = listOf(claim(ClaimStatus.PENDING)), reports = emptyList())
+        app.ui.onNodeWithContentDescription("Activity").performClick()
+        app.ui.waitForIdle()
+
+        subTab("My claims").assertIsSelected()
     }
 }

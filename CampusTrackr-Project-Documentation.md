@@ -462,7 +462,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 - **Tabs:** segmented control with a sliding pill: **Responses received**, **My claims**, **My reports**, each with a tabular count.
 - **Claim rows:** index `01`, item thumbnail and name, proof text and proof photo, status chip, then **Approve claim** (primary) or **Reject** (secondary; asks for an optional reason that goes in the email).
 - **My reports:** each row shows its Return Path in compact form and a **Mark as returned** action once a chat exists.
-- **In the app:** the bottom bar calls this tab **Activity**, since it holds reports as well as claims. On first open it shows **Responses** if a claim waits for your decision, otherwise **My claims** if you have any, otherwise **Responses**; after that it keeps your pick while the app runs.
+- **In the app:** the bottom bar calls this tab **Activity**, since it holds reports as well as claims. On first open it shows **Responses** if a claim waits for your decision, otherwise **My claims** if you have any, otherwise **Responses**; with neither, it picks again once there is something. After that it keeps your pick while the app runs, except that tapping a claim on your report (and **View claims** on your own item) goes to **Responses**.
 - **In the app:** approved claim cards under **Responses** and **My claims**, and the item screen, show **Mark as returned** to the finder and the owner, then the waiting text with **Undo**. **My reports** has no return action of its own.
 
 ### 4.7 Chat · `/chat` (protected)
@@ -506,7 +506,7 @@ After submit: a toast, the new item's page, and a **Possible matches** panel whe
 
 - Header: small wordmark, nav, bell with an orange unread badge (tabular count, hidden at zero), account menu. Under 680px, a bottom bar with Browse, Map, Report, Activity, Chat (44px targets, labels under icons).
 - Bell dropdown: newest first, unread rows marked with a 3px orange left bar and the word "New".
-- **In the app:** the bell sits in the header of Browse and Activity for signed-in people and opens a bottom sheet; opening it marks everything read. A claim on your report opens the Activity tab; a reply to your claim opens the item. New notifications arrive through Realtime.
+- **In the app:** the bell sits in the header of Browse and Activity for signed-in people and opens a bottom sheet; opening it marks everything read. A claim on your report opens the Activity tab on **Responses**; a reply to your claim opens the item. New notifications arrive through Realtime.
 
 ## 5. Flows and States
 

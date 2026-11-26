@@ -190,6 +190,7 @@ fun CampusTrackrApp(
         var browseFloor by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Browse)?.floor) }
         var browsePrefillNonce by rememberSaveable { mutableIntStateOf(0) }
         var browseShowFound by rememberSaveable { mutableStateOf(false) }
+        var activityShowResponses by rememberSaveable { mutableStateOf(false) }
 
         // A report shortcut waiting for Replace or Keep.
         var replaceAsk by remember { mutableStateOf<AppRoute.Report?>(null) }
@@ -253,6 +254,12 @@ fun CampusTrackrApp(
 
         fun goHome() {
             showTab(0)
+        }
+
+        // For claims on my reports: Activity on Responses, whatever sub-tab was picked before.
+        fun openResponses() {
+            activityShowResponses = true
+            goToTab(3)
         }
 
         fun openHome() {
@@ -444,7 +451,7 @@ fun CampusTrackrApp(
                             onOpenReport = { lost, name -> openReport(lost = lost, name = name) },
                             onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                             onOpenAccount = { nav.navigate(AppRoute.Account) },
-                            onOpenDashboard = { goToTab(3) },
+                            onOpenDashboard = ::openResponses,
                             onHome = ::openHome,
                             showFound = browseShowFound,
                             onShowedFound = { browseShowFound = false },
@@ -466,7 +473,7 @@ fun CampusTrackrApp(
                                         if (signedIn) {
                                             NotificationBell(
                                                 controller = container.notifications,
-                                                onOpenDashboard = { goToTab(3) },
+                                                onOpenDashboard = ::openResponses,
                                                 onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
                                             )
                                         }
@@ -515,6 +522,8 @@ fun CampusTrackrApp(
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
                                 onHome = ::openHome,
                                 onToast = ::toast,
+                                showResponses = activityShowResponses,
+                                onShowedResponses = { activityShowResponses = false },
                                 visible = onTabsScreen && currentTab == 3,
                             )
                         }
@@ -526,7 +535,7 @@ fun CampusTrackrApp(
                                 container = container,
                                 onOpenThread = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
                                 onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
-                                onOpenDashboard = { goToTab(3) },
+                                onOpenDashboard = ::openResponses,
                                 onOpenAuth = { nav.navigate(AppRoute.Auth()) },
                                 onOpenAccount = { nav.navigate(AppRoute.Account) },
                                 onHome = ::openHome,
@@ -594,7 +603,7 @@ fun CampusTrackrApp(
                             onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
                             onOpenReport = { lost, name -> openReport(lost = lost, name = name) },
                             onOpenAuth = { next -> nav.navigate(AppRoute.Auth(next = next)) },
-                            onOpenDashboard = { goToTab(3) },
+                            onOpenDashboard = ::openResponses,
                             onOpenChat = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
                             onBackToBrowse = ::goHome,
                             onToast = ::toast,
