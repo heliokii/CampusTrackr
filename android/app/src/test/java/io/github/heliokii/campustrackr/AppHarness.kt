@@ -7,6 +7,8 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.test.core.app.ApplicationProvider
+import io.github.heliokii.campustrackr.data.Account
+import io.github.heliokii.campustrackr.data.AccountSource
 import io.github.heliokii.campustrackr.data.AppNotification
 import io.github.heliokii.campustrackr.data.AuthController
 import io.github.heliokii.campustrackr.data.Backend
@@ -17,6 +19,7 @@ import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.Dashboard
 import io.github.heliokii.campustrackr.data.NotificationSource
 import io.github.heliokii.campustrackr.data.Places
+import io.github.heliokii.campustrackr.data.SendReportResult
 import io.github.heliokii.campustrackr.data.SubmitClaimResult
 import io.github.heliokii.campustrackr.data.Viewer
 import io.github.heliokii.campustrackr.navigation.AppRoute
@@ -50,7 +53,9 @@ import java.time.Instant
  * - [claims], [chat], [notifications]: what the app reads. Change their fields at any time; screens see it on their
  *   next load. [FakeNotifications.push] is how "something happened on the other side" reaches a running app.
  *   Writes (claim, decide, send, mark returned) succeed and change nothing.
- * - Only those three are faked. Reports, account and desk calls have no backend here and fail as if offline.
+ * - Filing a report succeeds and "creates" [filedItemId], a sample item, so its screen can open.
+ * - [account]: the made-up student's profile. Deleting it succeeds.
+ * - Desk calls have no backend here and fail as if offline.
  * - [launch]: 360dp (from the class's `@Config`), 2.0 font scale, light unless told otherwise.
  * - [ui]: the Compose test rule. Assert on what the student sees; stamps expose their sentence-case text as the
  *   content description.
@@ -62,6 +67,9 @@ class AppHarness : TestRule {
     val claims = FakeClaims()
     val chat = FakeChat()
     val notifications = FakeNotifications()
+
+    val account = FakeAccount()
+    var filedItemId = "sample-01"
 
     override fun apply(base: Statement, description: Description): Statement {
         val inner = ui.apply(base, description)
@@ -85,6 +93,8 @@ class AppHarness : TestRule {
             claims = claims,
             chat = chat,
             notificationSource = notifications,
+            reportRemote = { _, _ -> SendReportResult(filedItemId, failedPhotos = 0) },
+            accountSource = account,
         )
         runBlocking { container.settings.setThemeMode(theme) }
         ui.setContent {
@@ -129,6 +139,13 @@ class FakeChat : ChatSource {
 
     override fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit = {}
     override suspend fun markItemReturned(itemId: String) = Unit
+}
+
+class FakeAccount : AccountSource {
+    override suspend fun loadAccount() = Account(name = "Sample student", email = "sample@example.com")
+    override suspend fun uploadAvatar(webp: ByteArray) = "sample-avatar"
+    override suspend fun avatarUrl(path: String) = path
+    override suspend fun deleteAccount() = Unit
 }
 
 class FakeNotifications : NotificationSource {

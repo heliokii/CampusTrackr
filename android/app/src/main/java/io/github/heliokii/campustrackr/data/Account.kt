@@ -31,8 +31,16 @@ private data class ProfileRow(
     @SerialName("avatar_path") val avatarPath: String? = null,
 )
 
-class AccountRepository(private val storeProvider: () -> OfflineStore) {
-    suspend fun loadAccount(): Account = coroutineScope {
+/** What the Account screen needs from the backend; app tests fake it. */
+interface AccountSource {
+    suspend fun loadAccount(): Account
+    suspend fun uploadAvatar(webp: ByteArray): String
+    suspend fun avatarUrl(path: String): String
+    suspend fun deleteAccount()
+}
+
+class AccountRepository(private val storeProvider: () -> OfflineStore) : AccountSource {
+    override suspend fun loadAccount(): Account = coroutineScope {
         val user = Backend.client.auth.currentUserOrNull()!!
 
         val profileDeferred = async {
@@ -58,7 +66,7 @@ class AccountRepository(private val storeProvider: () -> OfflineStore) {
         )
     }
 
-    suspend fun uploadAvatar(webp: ByteArray): String {
+    override suspend fun uploadAvatar(webp: ByteArray): String {
         val me = Backend.client.auth.currentUserOrNull()!!.id
         val path = "$me/avatar.webp"
         Backend.client.storage.from("avatars").upload(path, webp) {
@@ -73,10 +81,10 @@ class AccountRepository(private val storeProvider: () -> OfflineStore) {
         return path
     }
 
-    suspend fun avatarUrl(path: String): String =
+    override suspend fun avatarUrl(path: String): String =
         Backend.client.storage.from("avatars").createSignedUrl(path, 1.hours)
 
-    suspend fun deleteAccount() {
+    override suspend fun deleteAccount() {
         val me = Backend.client.auth.currentUserOrNull()!!.id
         Backend.client.functions.invoke("delete-account")
         runCatching {

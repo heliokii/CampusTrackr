@@ -193,7 +193,13 @@ class AuthController(demoUserId: String? = null) {
     }
 
     suspend fun signOut(): String? = runAuth(AuthStep.SIGN_OUT) {
-        Backend.client.auth.signOut()
+        // Only tests are signed in on demo data; there is no session to end.
+        if (Backend.isDemo) {
+            _signedIn.value = false
+            _userId.value = null
+        } else {
+            Backend.client.auth.signOut()
+        }
     }
 
     private suspend fun runAuth(step: AuthStep, call: suspend () -> Unit): String? {
