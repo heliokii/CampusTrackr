@@ -85,6 +85,18 @@ class CardStatusTest {
     }
 
     @Test
+    fun myClaimTheFinderConfirmedAsksForYou() {
+        open("My claims", mine(claim(Handover(finderConfirmed = true))))
+        chip("Waiting for you to confirm")
+    }
+
+    @Test
+    fun myReportTheOwnerConfirmedAsksForYou() {
+        open("My reports", myReport(claim(ownerWaits)))
+        reportCardSays("Waiting for you to confirm")
+    }
+
+    @Test
     fun myReturnedClaimSaysReturned() {
         open("My claims", mine(returned()))
         chip("Returned")

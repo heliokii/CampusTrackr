@@ -192,15 +192,20 @@ class ItemsRepository(
     }
 
     companion object {
-        /** Who still has to confirm a return ("owner" or "finder"); null unless exactly one side has. */
-        fun waitingOn(status: ItemStatus, finderConfirmed: Boolean, ownerConfirmed: Boolean): String? = when {
+        /**
+         * Who still has to confirm a return, as the viewer reads it: "you", "owner" or "finder", so nobody is told to
+         * wait for their own role. Null unless exactly one side has confirmed.
+         */
+        fun waitingOn(status: ItemStatus, finderConfirmed: Boolean, ownerConfirmed: Boolean, viewerIsFinder: Boolean): String? = when {
             status == ItemStatus.RESOLVED || finderConfirmed == ownerConfirmed -> null
+            !(if (viewerIsFinder) finderConfirmed else ownerConfirmed) -> "you"
             finderConfirmed -> "owner"
             else -> "finder"
         }
 
-        /** [other] is "owner" or "finder". */
-        fun waitingText(other: String): String = "Waiting for the $other to confirm"
+        /** [waitingOn] is "you", "owner" or "finder". */
+        fun waitingText(waitingOn: String): String =
+            "Waiting for ${if (waitingOn == "you") "you" else "the $waitingOn"} to confirm"
 
         /** The current step in returnSteps(waitingOn): waiting adds one between Approved and Returned. */
         fun returnStep(status: ItemStatus, claim: ClaimStatus? = null, waitingOn: String? = null): Int = when {

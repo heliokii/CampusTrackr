@@ -180,7 +180,7 @@ fun ItemScreen(
         else -> {
             val activeItem = item!!
             val waitingOn = viewer?.claim?.handover?.let {
-                ItemsRepository.waitingOn(activeItem.status, it.finderConfirmed, it.ownerConfirmed)
+                ItemsRepository.waitingOn(activeItem.status, it.finderConfirmed, it.ownerConfirmed, viewer?.mine == true)
             }
             val b = Places.buildingById(activeItem.buildingId)
             val alt = listOfNotNull(

@@ -435,7 +435,7 @@ The item's identity card: a definition list (Category, Where, When, Status) on a
 Skewed slab buttons, top floor first in the DOM order the eye expects (highest at top), plus an "All floors" dashed button. Pressed floor fills orange and carries `aria-pressed="true"`. 26px tall in the dense desktop map panel; 44px tall on touch and in the report form.
 
 ### Return Path (signature, proposed)
-Four circles on a dashed line: Reported, Claimed, Approved, Returned. Done steps are ink-outlined with a solid line behind them; the current step has an ink fill; Returned fills orange when reached. While only one side of a return has confirmed, a fifth circle, "Owner to confirm" or "Finder to confirm", is the current step before Returned. Each step carries text, so the state never depends on color. Vertical under 680px.
+Four circles on a dashed line: Reported, Claimed, Approved, Returned. Done steps are ink-outlined with a solid line behind them; the current step has an ink fill; Returned fills orange when reached. While only one side of a return has confirmed, a fifth circle, "Owner to confirm" or "Finder to confirm" ("You to confirm" for the person who still has to), is the current step before Returned. Each step carries text, so the state never depends on color. Vertical under 680px.
 
 ### Tables
 Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline rules between rows, first column in ink weight 700. Under 680px each row becomes a stacked block.
@@ -444,6 +444,7 @@ Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline
 - **Modal:** Paper, 22px radius, 1.5px ink edge, 24px padding, max 560px. Opens with a 0.96 → 1 scale and fade over 250ms, closes over 150ms. Focus is trapped; Escape and a visible "Close" button release it to the trigger.
 - **Toast:** Inverse fill, 14px radius, bottom center (above the bottom bar on mobile). Rises 400ms, leaves 350ms. Announced through a polite live region.
 - **Bell badge:** orange pill with an ink tabular count, 18px tall, top right of the bell. Hidden at zero.
+- **Waiting for a return (proposed):** the waiting text in Body Small with an **Undo** secondary button 8px under it, one unit; full width on cards and the item screen, hugging its label in the chat header. In the thread, each confirmation is a centered muted Body Small line among the messages.
 - **Chat bubbles:** own messages in Harbor Ink with Paper text, others in Paper Tint; 14px radius with the corner nearest the sender cut to 5px. Timestamps in muted mono.
 - **Photo dropzone:** dashed 1.5px ink edge (dashed because nothing is attached yet), Paper Tint fill, 14px radius; turns solid with thumbnails once photos are added.
 - **Offline banner:** full-width ink strip under the header with a mono stamp `OFFLINE` and plain text ("Searching items saved on this phone, last updated 9:42 AM").
