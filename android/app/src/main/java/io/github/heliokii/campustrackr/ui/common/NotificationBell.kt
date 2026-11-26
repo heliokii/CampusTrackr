@@ -120,7 +120,7 @@ fun NotificationBell(
                 )
                 if (items.isEmpty()) {
                     Text(
-                        text = "Nothing yet. You'll hear here when someone claims your report or the finder replies to your claim.",
+                        text = "Nothing yet. You'll hear here when someone claims your report, the finder replies to your claim, or a return is confirmed.",
                         style = AppType.bodyUi.copy(color = c.text),
                         modifier = Modifier.padding(start = Gutter, end = Gutter, bottom = 24.dp),
                     )

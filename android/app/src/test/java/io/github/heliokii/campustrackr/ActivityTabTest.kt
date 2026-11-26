@@ -125,6 +125,17 @@ class ActivityTabTest {
     }
 
     @Test
+    fun theEmptyBellSaysItCoversReturnsToo() {
+        app.launch()
+        app.ui.onNodeWithContentDescription("Notifications").performClick()
+
+        app.ui.onNodeWithText(
+            "Nothing yet. You'll hear here when someone claims your report, the finder replies to your claim, " +
+                "or a return is confirmed.",
+        ).assertExists()
+    }
+
+    @Test
     fun anEmptyFirstLoadPicksAgainOnceThereIsSomething() {
         openActivity()
         app.ui.onNodeWithContentDescription("Browse").performClick()

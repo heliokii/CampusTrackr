@@ -617,6 +617,7 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 | Confirm sheet, owner's lost reports | "Close your lost reports too" · "Ticked reports close when the return is complete." · "Couldn't load your lost reports. You can still mark this as returned." |
 | One side confirmed | "Confirmed. Waiting for the owner to confirm." (toast) · "Waiting for the owner to confirm" with **Undo** |
 | Undo failed | "Couldn't undo that. Check your connection and try again." |
+| Bell, empty | "Nothing yet. You'll hear here when someone claims your report, the finder replies to your claim, or a return is confirmed." |
 | Bell, return | "The other side confirmed the return of {item}. Confirm it too." · "Both sides confirmed the return of {item}." |
 | Unfinished report | "Replace your unfinished report?" · "Replace starts a new one and clears what you typed. Keep goes back to it." · **Replace** · **Keep** |
 | Offline | "Offline. Searching items saved on this phone, last updated 9:42 AM." |
