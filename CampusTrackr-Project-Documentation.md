@@ -545,7 +545,7 @@ stateDiagram-v2
 
 While only one side has confirmed, the path has a fifth step between Approved and Returned, the current one: "Owner to confirm" or "Finder to confirm", whoever still has to, or "You to confirm" for that person (`conversations.finder_confirmed_at` / `owner_confirmed_at`, one of them set). The status row then reads "Waiting for the owner (or finder) to confirm", or "Waiting for you to confirm": nobody is told to wait for their own role. Returned is then step 4 of 4 again.
 
-The item screen's status row reads the same step, from the report's status and the claim this person can see: "Waiting for its owner" or "Still missing" (1), "Claim pending" (2), "Claim approved" (3), "Returned" (4). An archived report reads "Archived". Students who can't see the claim stay on step 2 until the item is returned.
+The item screen's status row reads the same step, from the report's status and the claim this person can see: "Waiting for its owner" or "Still missing" (1), "Claim pending" (2), "Claim approved" (3), "Returned" (4). An archived report reads "Archived". Students who can't see the claim stay on step 2 until the item is returned. Cards say the same words: the chips on My claims and Responses (a rejection stays "Not approved") and on My reports. Item cards show no chip while a report is open and unclaimed; Browse and Possible matches don't read claims, so they say "Claim pending" until the item is returned.
 
 ### 5.4 Report wizard
 
