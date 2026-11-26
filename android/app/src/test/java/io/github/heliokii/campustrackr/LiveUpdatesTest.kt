@@ -69,7 +69,7 @@ class LiveUpdatesTest {
     fun theSignalUpdatesTheBellAndTheClaimCard() {
         claimant(pending)
         app.launch()
-        app.ui.onNodeWithContentDescription("Claims").performClick()
+        app.ui.onNodeWithContentDescription("Activity").performClick()
         app.ui.onNodeWithText("My claims").performScrollTo().performClick()
         shows(waitingText)
 
@@ -152,7 +152,7 @@ class LiveUpdatesTest {
     fun comingBackToATabReloadsIt() {
         claimant(pending)
         app.launch()
-        app.ui.onNodeWithContentDescription("Claims").performClick()
+        app.ui.onNodeWithContentDescription("Activity").performClick()
         app.ui.onNodeWithText("My claims").performScrollTo().performClick()
         shows(waitingText)
         app.ui.onNodeWithContentDescription("Browse").performClick()
@@ -160,7 +160,7 @@ class LiveUpdatesTest {
         // changed with no signal at all
         claimant(approved)
         app.notifications.add(notice())
-        app.ui.onNodeWithContentDescription("Claims").performClick()
+        app.ui.onNodeWithContentDescription("Activity").performClick()
 
         shows(approvedText)
         assertBellShowsOne()
@@ -171,7 +171,7 @@ class LiveUpdatesTest {
         app.claims.dashboard = Dashboard(received = listOf(pending), mine = emptyList(), reports = emptyList())
         app.claims.onDecide = { app.notifications.add(notice()) }
         app.launch()
-        app.ui.onNodeWithContentDescription("Claims").performClick()
+        app.ui.onNodeWithContentDescription("Activity").performClick()
 
         app.ui.onNodeWithText("Approve claim").performScrollTo().performClick()
         app.ui.onAllNodesWithText("Approve claim").onLast().performClick() // the confirm sheet's button

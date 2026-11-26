@@ -74,12 +74,14 @@ fun ClaimsSource.signalling(changes: ChangeSignal): ClaimsSource {
     }
 }
 
-/** The same for the chat's one write that other screens show: the return. */
+/** The same for the return: confirming and undoing both change what other screens show. */
 fun ChatSource.signalling(changes: ChangeSignal): ChatSource {
     val source = this
     return object : ChatSource by source {
-        override suspend fun markItemReturned(itemId: String) {
-            source.markItemReturned(itemId)
+        override suspend fun confirmReturn(claimId: String) = source.confirmReturn(claimId).also { changes.fire() }
+
+        override suspend fun withdrawReturn(claimId: String) {
+            source.withdrawReturn(claimId)
             changes.fire()
         }
     }
