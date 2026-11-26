@@ -39,7 +39,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
+import io.github.heliokii.campustrackr.data.ChangeSignal
 import io.github.heliokii.campustrackr.data.ChatMessage
 import io.github.heliokii.campustrackr.data.ChatRepository
 import io.github.heliokii.campustrackr.data.ChatSource
@@ -84,11 +84,14 @@ import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.PillChip
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
 import io.github.heliokii.campustrackr.ui.common.ReturnSheet
+import io.github.heliokii.campustrackr.ui.common.ReloadOnChange
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.common.UndoReturnButton
 import io.github.heliokii.campustrackr.ui.form.FormError
 import io.github.heliokii.campustrackr.ui.signature.returnSteps
 import io.github.heliokii.campustrackr.ui.signature.Stamp
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** `/chat/:id`: the handover chat for one approved claim. Both sides confirm the return. */
@@ -103,6 +106,7 @@ fun ThreadScreen(
     onToast: (String) -> Unit,
     source: ChatSource,
     claims: ClaimsSource,
+    changes: ChangeSignal = remember { ChangeSignal() },
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -135,14 +139,14 @@ fun ThreadScreen(
                 failed = false
             }
             .onFailure {
+                currentCoroutineContext().ensureActive() // left mid-load: nothing failed
                 loading = false
-                failed = true
+                failed = chat == null
             }
     }
 
-    LaunchedEffect(id) {
-        openThread()
-    }
+    // the header reads the live status; messages are merged, so nothing sent meanwhile is lost
+    ReloadOnChange(changes, key = id) { openThread() }
 
     DisposableEffect(id) {
         val stop = source.listenToThread(id) { m ->

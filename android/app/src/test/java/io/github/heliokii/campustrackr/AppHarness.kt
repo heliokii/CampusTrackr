@@ -17,6 +17,7 @@ import io.github.heliokii.campustrackr.data.ChatSource
 import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.Dashboard
+import io.github.heliokii.campustrackr.data.DemoItems
 import io.github.heliokii.campustrackr.data.NotificationSource
 import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.data.SendReportResult
@@ -50,9 +51,9 @@ import java.time.Instant
  * }
  * ```
  *
- * - [claims], [chat], [notifications]: what the app reads. Change their fields at any time; screens see it on their
- *   next load. [FakeNotifications.push] is how "something happened on the other side" reaches a running app.
- *   Writes (claim, decide, send, mark returned) succeed and change nothing
+ * - [claims], [chat], [notifications], [items]: what the app reads. Change their fields at any time; screens see it
+ *   on their next load. [fire] (the app's change signal) or [FakeNotifications.push] is how "something happened"
+ *   reaches a running app. Writes (claim, decide, send, mark returned) succeed and change nothing
  *   (for returns, set `chat.onConfirm` and `chat.onWithdraw` to follow them).
  * - Filing a report succeeds and "creates" [filedItemId], a sample item, so its screen can open.
  * - [account]: the made-up student's profile. Deleting it succeeds.
@@ -70,11 +71,17 @@ class AppHarness : TestRule {
     val claims = FakeClaims()
     val chat = FakeChat()
     val notifications = FakeNotifications()
+    var items = DemoItems.items
     lateinit var container: AppContainer
         private set
 
     val account = FakeAccount()
     var filedItemId = "sample-01"
+    /** Fires the app's change signal, as a write or the other side would. */
+    fun fire() {
+        ui.runOnUiThread { container.changes.fire() }
+        ui.waitForIdle()
+    }
 
     override fun apply(base: Statement, description: Description): Statement {
         val inner = ui.apply(base, description)
@@ -98,6 +105,7 @@ class AppHarness : TestRule {
             claims = claims,
             chat = chat,
             notificationSource = notifications,
+            demoItems = { items },
             reportRemote = { _, _ -> SendReportResult(filedItemId, failedPhotos = 0) },
             accountSource = account,
         )
@@ -137,7 +145,9 @@ class FakeClaims : ClaimsSource {
     override suspend fun viewerOf(itemId: String) = viewers[itemId] ?: Viewer(mine = false, claim = null)
     override suspend fun loadDashboard() = dashboard
     override suspend fun myReports() = dashboard.reports
-    override suspend fun decideClaim(id: String, approve: Boolean, reason: String) = Unit
+    var onDecide: () -> Unit = {}
+
+    override suspend fun decideClaim(id: String, approve: Boolean, reason: String) = onDecide()
 }
 
 class FakeChat : ChatSource {
@@ -168,9 +178,14 @@ class FakeNotifications : NotificationSource {
     private var inbox = emptyList<AppNotification>()
     private val signal = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
 
+    /** Adds a notification the running app hasn't been told about. */
+    fun add(notification: AppNotification) {
+        inbox = listOf(notification) + inbox
+    }
+
     /** Adds a notification and tells the running app, like a Realtime insert. */
     fun push(notification: AppNotification) {
-        inbox = listOf(notification) + inbox
+        add(notification)
         signal.tryEmit(Unit)
     }
 

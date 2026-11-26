@@ -57,6 +57,7 @@ class ReportRepository(
     private val connectivity: ConnectivityMonitor,
     /** Stands in for the backend in app tests. */
     private val remote: (suspend (ReportInsertRow, List<ByteArray>) -> SendReportResult)? = null,
+    private val onSent: () -> Unit = {},
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val sendMutex = Mutex()
@@ -71,13 +72,13 @@ class ReportRepository(
     }
 
     suspend fun sendReport(row: ReportInsertRow, photos: List<ByteArray>): SendReportResult {
-        remote?.let { return it(row, photos) }
+        remote?.let { send -> return send(row, photos).also { onSent() } }
         try {
             withTimeout(15_000L) {
                 Backend.client.postgrest.from("items").insert(row)
             }
         } catch (e: PostgrestRestException) {
-            if (e.code == "23505") return SendReportResult(row.id, failedPhotos = 0)
+            if (e.code == "23505") return SendReportResult(row.id, failedPhotos = 0).also { onSent() }
             throw e
         }
         var failed = 0
@@ -98,6 +99,7 @@ class ReportRepository(
                 failed++
             }
         }
+        onSent()
         return SendReportResult(row.id, failed)
     }
 
