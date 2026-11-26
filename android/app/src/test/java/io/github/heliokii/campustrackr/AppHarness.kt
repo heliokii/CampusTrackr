@@ -52,7 +52,8 @@ import java.time.Instant
  *
  * - [claims], [chat], [notifications]: what the app reads. Change their fields at any time; screens see it on their
  *   next load. [FakeNotifications.push] is how "something happened on the other side" reaches a running app.
- *   Writes (claim, decide, send, mark returned) succeed and change nothing.
+ *   Writes (claim, decide, send, mark returned) succeed and change nothing
+ *   (for returns, set `chat.onConfirm` and `chat.onWithdraw` to follow them).
  * - Filing a report succeeds and "creates" [filedItemId], a sample item, so its screen can open.
  * - [account]: the made-up student's profile. Deleting it succeeds.
  * - Desk calls have no backend here and fail as if offline.
@@ -135,6 +136,7 @@ class FakeClaims : ClaimsSource {
 
     override suspend fun viewerOf(itemId: String) = viewers[itemId] ?: Viewer(mine = false, claim = null)
     override suspend fun loadDashboard() = dashboard
+    override suspend fun myReports() = dashboard.reports
     override suspend fun decideClaim(id: String, approve: Boolean, reason: String) = Unit
 }
 
@@ -147,8 +149,12 @@ class FakeChat : ChatSource {
         ChatMessage(id = "sample-message-${body.hashCode()}", body = body, mine = true, createdAt = Instant.now())
 
     override fun listenToThread(claimId: String, onMessage: (ChatMessage) -> Unit): () -> Unit = {}
-    override suspend fun confirmReturn(claimId: String) = false
-    override suspend fun withdrawReturn(claimId: String) = Unit
+    /** Stand-ins for confirm_return and withdraw_return; set them to follow the confirmations. */
+    var onConfirm: (lostIds: List<String>) -> Boolean = { false }
+    var onWithdraw: () -> Unit = {}
+
+    override suspend fun confirmReturn(claimId: String, lostIds: List<String>) = onConfirm(lostIds)
+    override suspend fun withdrawReturn(claimId: String) = onWithdraw()
 }
 
 class FakeAccount : AccountSource {
