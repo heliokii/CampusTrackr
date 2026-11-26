@@ -947,7 +947,7 @@ erDiagram
 
 **Deleting an account (`0008_deletion.sql`, A11):** the `delete-account` Edge Function checks the caller's session, refuses desk and admin accounts, removes the student's report photos, proof photos (theirs and those on claims to their reports) and profile photo, then deletes the auth user; profiles, reports, claims, notifications and chats go by cascade. A trigger reopens an item (`active`) when a pending or approved claim on it is deleted this way. The desk keeps its release time, with the releaser and the claim emptied.
 
-**Live updates (`0011_realtime.sql`):** `items`, `claims` and `conversations` are published to Realtime (policies and column grants still apply). The app has one change signal: it fires after the student's own report, claim, decision, return or account deletion, and on Realtime changes to their notifications, claims and conversations and to reports. Browse, the item screen, Activity, Chats, the bell and the chat header reload when it fires and when they come back into view; Browse also asks every 30 seconds, since a returned report's change doesn't reach students who can no longer read it.
+**Live updates (`0012_realtime.sql`):** `items`, `claims` and `conversations` are published to Realtime (policies and column grants still apply). The app has one change signal: it fires after the student's own report, claim, decision, return or account deletion, and on Realtime changes to their notifications, claims and conversations and to reports. Browse, the item screen, Activity, Chats, the bell and the chat header reload when it fires and when they come back into view; Browse also asks every 30 seconds, since a returned report's change doesn't reach students who can no longer read it.
 
 **Security desk (`0007_desk.sql`):** `desk_items` (the item, its shelf or box, who logged it and when, who released it, when, and the approved claim it went to), readable only by staff (`is_staff()`: the `desk` and `admin` roles, set in the SQL editor). Staff may insert only the item and the shelf, as themselves, and only for found reports; nobody updates or deletes a row. `release_item(item)` (security definer) needs staff, an approved claim and an unreleased row, records the release and closes the report (`resolved`). Desk items are ordinary found reports filed from the desk account, so claims, notifications and the handover chat work as for any report.
 
@@ -1036,7 +1036,7 @@ CampusTrackr/
 │   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
 ├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
 ├── supabase/
-│   ├── migrations/               # 0001_core.sql to 0011_return_closes_lost.sql (never edit an applied one)
+│   ├── migrations/               # 0001_core.sql to 0012_realtime.sql (never edit an applied one)
 │   ├── functions/                # notify-email (claim emails), delete-account (A11)
 │   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
 ├── CLAUDE.md · DESIGN.md · README.md
