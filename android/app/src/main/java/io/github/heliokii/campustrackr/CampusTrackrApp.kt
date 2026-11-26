@@ -1,0 +1,620 @@
+package io.github.heliokii.campustrackr
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import io.github.heliokii.campustrackr.data.AuthValidation
+import io.github.heliokii.campustrackr.data.CampusMapData
+import io.github.heliokii.campustrackr.navigation.AppRoute
+import io.github.heliokii.campustrackr.navigation.TOP_TABS
+import io.github.heliokii.campustrackr.navigation.reportPath
+import io.github.heliokii.campustrackr.navigation.routeFromPath
+import io.github.heliokii.campustrackr.theme.AppMotion
+import io.github.heliokii.campustrackr.theme.AppRadius
+import io.github.heliokii.campustrackr.theme.AppType
+import io.github.heliokii.campustrackr.theme.CampusTrackrTheme
+import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.ui.common.BottomBar
+import io.github.heliokii.campustrackr.ui.screens.AccountScreen
+import io.github.heliokii.campustrackr.ui.screens.AuthScreen
+import io.github.heliokii.campustrackr.ui.screens.BrowseScreen
+import io.github.heliokii.campustrackr.ui.screens.ChatScreen
+import io.github.heliokii.campustrackr.ui.screens.ClaimSheet
+import io.github.heliokii.campustrackr.ui.screens.DashboardScreen
+import io.github.heliokii.campustrackr.ui.screens.DeskScreen
+import io.github.heliokii.campustrackr.ui.screens.ForgotPasswordScreen
+import io.github.heliokii.campustrackr.ui.screens.HomeScreen
+import io.github.heliokii.campustrackr.ui.screens.ItemScreen
+import io.github.heliokii.campustrackr.ui.screens.MapPickerDialog
+import io.github.heliokii.campustrackr.ui.screens.MapScreen
+import io.github.heliokii.campustrackr.ui.screens.NotFoundScreen
+import io.github.heliokii.campustrackr.ui.screens.ReportScreen
+import io.github.heliokii.campustrackr.ui.screens.ReportWizardViewModel
+import io.github.heliokii.campustrackr.ui.screens.ThreadScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+private fun tabIndexOf(route: AppRoute): Int = when (route) {
+    is AppRoute.Browse -> 0
+    is AppRoute.Map -> 1
+    is AppRoute.Report -> 2
+    is AppRoute.Dashboard -> 3
+    is AppRoute.Chat -> 4
+    else -> -1
+}
+
+/** Keeps a Compose tab alive in composition while skipping draw/touch/semantics when inactive. */
+@Composable
+private fun TabSlot(
+    active: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val c = LocalAppColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .zIndex(if (active) 1f else 0f)
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height) {
+                    if (active) placeable.place(0, 0)
+                }
+            }
+            .background(c.page),
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun CampusTrackrApp(
+    container: AppContainer,
+    initialRoute: AppRoute,
+) {
+    val context = LocalContext.current
+    val themeMode by container.settings.themeMode.collectAsState()
+    val signedIn by container.auth.signedIn.collectAsState()
+    val offline by container.connectivity.offline.collectAsState()
+    val snackbarHost = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    fun toast(msg: String) {
+        scope.launch {
+            snackbarHost.currentSnackbarData?.dismiss()
+            snackbarHost.showSnackbar(msg)
+        }
+    }
+
+    suspend fun sendWaiting() {
+        if (container.connectivity.offline.value) {
+            container.report.refreshQueuedCount()
+            return
+        }
+        val n = container.report.sendQueued()
+        if (n == 0) return
+        runCatching { container.items.listItems(refresh = true) }
+        toast(if (n == 1) "Your saved report was sent." else "$n saved reports were sent.")
+    }
+
+    LaunchedEffect(offline, signedIn) {
+        sendWaiting()
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && container.connectivity.offline.value) {
+                scope.launch { runCatching { container.items.listItems(refresh = true) } }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    CampusTrackrTheme(themeSetting = themeMode) {
+        val c = LocalAppColors.current
+        val nav = rememberNavController()
+        val reportVm: ReportWizardViewModel = viewModel()
+        val backEntry by nav.currentBackStackEntryAsState()
+        val destination = backEntry?.destination
+
+        val initialTab = tabIndexOf(initialRoute).let { if (it >= 0) it else 0 }
+        var currentTab by rememberSaveable { mutableIntStateOf(initialTab) }
+        var visitedTabs by remember { mutableStateOf(setOf(0, currentTab)) }
+        var mapWarmed by remember { mutableStateOf(currentTab == 1) }
+
+        var browseBuilding by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Browse)?.building) }
+        var browseFloor by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Browse)?.floor) }
+        var browsePrefillNonce by rememberSaveable { mutableIntStateOf(0) }
+
+        var reportType by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.type) }
+        var reportName by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.name) }
+        var reportBuilding by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.building) }
+        var reportFloor by rememberSaveable { mutableStateOf((initialRoute as? AppRoute.Report)?.floor) }
+
+        // Parse campus GeoJSON off main thread, then attach hidden MapView after first frame so Map tab opens instantaneously.
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            withContext(Dispatchers.IO) {
+                runCatching { CampusMapData.loadCampus(context) }
+            }
+            mapWarmed = true
+        }
+
+        // Drop private tab state when signing out.
+        LaunchedEffect(signedIn) {
+            if (!signedIn) {
+                visitedTabs = visitedTabs - setOf(2, 3, 4)
+                if (currentTab in 2..4) currentTab = 0
+                reportVm.reset()
+            }
+        }
+
+        val onTabsScreen = destination?.hasRoute<AppRoute.Tabs>() == true
+
+        fun showTab(index: Int) {
+            visitedTabs = visitedTabs + index
+            currentTab = index
+            if (index == 1) mapWarmed = true
+            if (destination?.hasRoute<AppRoute.Tabs>() != true) {
+                nav.navigate(AppRoute.Tabs) {
+                    popUpTo(nav.graph.id) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+        }
+
+        fun goToTab(index: Int) {
+            val tab = TOP_TABS[index]
+            if (tab.needsAccount && !signedIn) {
+                nav.navigate(AppRoute.Auth(next = tab.path))
+                return
+            }
+            showTab(index)
+        }
+
+        fun goHome() {
+            showTab(0)
+        }
+
+        fun openReport(lost: Boolean? = null, name: String = "", building: String? = null, floor: Int? = null) {
+            if (!signedIn) {
+                val target = reportPath(lost = lost, name = name, building = building, floor = floor)
+                nav.navigate(AppRoute.Auth(next = target))
+                return
+            }
+            reportType = lost?.let { if (it) "lost" else "found" }
+            reportName = name.trim().ifEmpty { null }
+            reportBuilding = building
+            reportFloor = floor?.toString()
+            reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
+            showTab(2)
+        }
+
+        fun openRoute(route: AppRoute, clearStack: Boolean = false) {
+            val tabIdx = tabIndexOf(route)
+            if (tabIdx >= 0) {
+                when (route) {
+                    is AppRoute.Browse -> {
+                        browseBuilding = route.building
+                        browseFloor = route.floor
+                        browsePrefillNonce++
+                    }
+                    is AppRoute.Report -> {
+                        reportType = route.type
+                        reportName = route.name
+                        reportBuilding = route.building
+                        reportFloor = route.floor
+                        reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
+                    }
+                    else -> Unit
+                }
+                showTab(tabIdx)
+                return
+            }
+            nav.navigate(route) {
+                if (clearStack) popUpTo<AppRoute.Auth> { inclusive = true }
+                launchSingleTop = true
+            }
+        }
+
+        // Redirect signed-in users off /auth to ?next= (mirrors GoRouter redirect)
+        LaunchedEffect(signedIn, backEntry) {
+            if (signedIn && destination?.hasRoute<AppRoute.Auth>() == true) {
+                val next = backEntry?.toRoute<AppRoute.Auth>()?.next
+                val target = routeFromPath(AuthValidation.safeNext(next))
+                val tabIdx = tabIndexOf(target)
+                if (tabIdx >= 0) {
+                    if (target is AppRoute.Browse) {
+                        browseBuilding = target.building
+                        browseFloor = target.floor
+                        browsePrefillNonce++
+                    } else if (target is AppRoute.Report) {
+                        reportType = target.type
+                        reportName = target.name
+                        reportBuilding = target.building
+                        reportFloor = target.floor
+                        reportVm.prefillIfUntouched(reportType, reportName, reportBuilding, reportFloor)
+                    }
+                    visitedTabs = visitedTabs + tabIdx
+                    currentTab = tabIdx
+                    nav.navigate(AppRoute.Tabs) {
+                        popUpTo<AppRoute.Auth> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                } else {
+                    openRoute(target, clearStack = true)
+                }
+            }
+        }
+
+        // Registered before TabsShell so ReportScreen's inner BackHandler wins on steps 2..4.
+        BackHandler(enabled = onTabsScreen && currentTab != 0 && !(currentTab == 2 && reportVm.step > 1)) {
+            currentTab = 0
+        }
+
+        val startDest: AppRoute = if (tabIndexOf(initialRoute) >= 0) AppRoute.Tabs else initialRoute
+
+        Scaffold(
+            containerColor = c.page,
+            snackbarHost = {
+                SnackbarHost(snackbarHost) { data ->
+                    Snackbar(
+                        containerColor = c.inverse,
+                        contentColor = c.inverseText,
+                        shape = RoundedCornerShape(AppRadius.lg),
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text(data.visuals.message, style = AppType.bodyUi.copy(color = c.inverseText))
+                    }
+                }
+            },
+            bottomBar = {
+                if (onTabsScreen) {
+                    BottomBar(
+                        index = currentTab,
+                        onTap = ::goToTab,
+                    )
+                }
+            },
+        ) { inner ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = inner.calculateBottomPadding()),
+            ) {
+                // Persistent IndexedStack-like shell for bottom tabs: keeps Browse scroll, Report draft, and MapLibre GL alive.
+                val swallowWhenCovered = if (onTabsScreen) {
+                    Modifier
+                } else {
+                    Modifier
+                        .semantics { invisibleToUser() }
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                }
+                Box(modifier = Modifier.fillMaxSize().then(swallowWhenCovered)) {
+                    TabSlot(active = currentTab == 0) {
+                        BrowseScreen(
+                            container = container,
+                            initialBuilding = browseBuilding,
+                            initialFloor = browseFloor,
+                            prefillNonce = browsePrefillNonce,
+                            onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                            onOpenReport = { lost, name -> openReport(lost = lost, name = name) },
+                            onOpenAuth = { nav.navigate(AppRoute.Auth()) },
+                            onOpenAccount = { nav.navigate(AppRoute.Account) },
+                            onOpenDashboard = { goToTab(3) },
+                            onHome = ::goHome,
+                        )
+                    }
+
+                    if (mapWarmed || currentTab == 1) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(if (currentTab == 1) 1f else -1f),
+                        ) {
+                            MapScreen(
+                                container = container,
+                                active = currentTab == 1,
+                                onViewItems = { buildingId, floor ->
+                                    browseBuilding = buildingId
+                                    browseFloor = floor?.toString()
+                                    browsePrefillNonce++
+                                    showTab(0)
+                                },
+                                onReportHere = { buildingId, floor ->
+                                    openReport(building = buildingId, floor = floor)
+                                },
+                            )
+                        }
+                    }
+
+                    if (signedIn && (2 in visitedTabs || currentTab == 2)) {
+                        TabSlot(active = currentTab == 2) {
+                            var pickingMap by remember { mutableStateOf(false) }
+                            ReportScreen(
+                                vm = reportVm,
+                                container = container,
+                                initialType = reportType,
+                                initialName = reportName,
+                                initialBuilding = reportBuilding,
+                                initialFloor = reportFloor,
+                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                onOpenAuth = { nav.navigate(AppRoute.Auth()) },
+                                onOpenAccount = { nav.navigate(AppRoute.Account) },
+                                onPickOnMap = { pickingMap = true },
+                                onHome = ::goHome,
+                                onToast = ::toast,
+                            )
+                            if (pickingMap) {
+                                MapPickerDialog(
+                                    container = container,
+                                    onPicked = { place ->
+                                        reportVm.applyPickedPlace(place)
+                                        pickingMap = false
+                                    },
+                                    onDismiss = { pickingMap = false },
+                                )
+                            }
+                        }
+                    }
+
+                    if (signedIn && (3 in visitedTabs || currentTab == 3)) {
+                        TabSlot(active = currentTab == 3) {
+                            DashboardScreen(
+                                container = container,
+                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                onOpenChat = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
+                                onOpenBrowse = { goToTab(0) },
+                                onOpenReport = { openReport() },
+                                onOpenAuth = { nav.navigate(AppRoute.Auth()) },
+                                onOpenAccount = { nav.navigate(AppRoute.Account) },
+                                onHome = ::goHome,
+                                onToast = ::toast,
+                            )
+                        }
+                    }
+
+                    if (signedIn && (4 in visitedTabs || currentTab == 4)) {
+                        TabSlot(active = currentTab == 4) {
+                            ChatScreen(
+                                container = container,
+                                onOpenThread = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
+                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                onOpenDashboard = { goToTab(3) },
+                                onOpenAuth = { nav.navigate(AppRoute.Auth()) },
+                                onOpenAccount = { nav.navigate(AppRoute.Account) },
+                                onHome = ::goHome,
+                            )
+                        }
+                    }
+                }
+
+                val reducedMotion = AppMotion.isReduced(context)
+                val smoothEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+                val pushMs = 380
+                val popMs = 340
+
+                // Unified back navigation: native Android Back runs the exact same pop transition as in-app Back.
+                BackHandler(enabled = nav.previousBackStackEntry != null) {
+                    nav.popBackStack()
+                }
+
+                NavHost(
+                    navController = nav,
+                    startDestination = startDest,
+                    enterTransition = {
+                        if (reducedMotion || targetState.destination.hasRoute<AppRoute.Tabs>()) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(300, easing = LinearOutSlowInEasing)) +
+                                slideInHorizontally(tween(pushMs, easing = smoothEase)) { (it * 0.28f).roundToInt() }
+                        }
+                    },
+                    exitTransition = {
+                        if (reducedMotion || initialState.destination.hasRoute<AppRoute.Tabs>()) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(260, easing = FastOutLinearInEasing)) +
+                                slideOutHorizontally(tween(pushMs, easing = smoothEase)) { -(it * 0.10f).roundToInt() }
+                        }
+                    },
+                    popEnterTransition = {
+                        if (reducedMotion || targetState.destination.hasRoute<AppRoute.Tabs>()) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(280, easing = LinearOutSlowInEasing)) +
+                                slideInHorizontally(tween(popMs, easing = smoothEase)) { -(it * 0.10f).roundToInt() }
+                        }
+                    },
+                    popExitTransition = {
+                        if (reducedMotion || initialState.destination.hasRoute<AppRoute.Tabs>()) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(260, easing = FastOutLinearInEasing)) +
+                                slideOutHorizontally(tween(popMs, easing = smoothEase)) { (it * 0.28f).roundToInt() }
+                        }
+                    },
+                ) {
+                    composable<AppRoute.Tabs> { }
+                    composable<AppRoute.ItemDetail> { entry ->
+                        val args = entry.toRoute<AppRoute.ItemDetail>()
+                        ItemScreen(
+                            id = args.id,
+                            container = container,
+                            canPop = nav.previousBackStackEntry != null,
+                            onPop = { nav.popBackStack() },
+                            onHome = ::goHome,
+                            onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                            onOpenReport = { lost, name -> openReport(lost = lost, name = name) },
+                            onOpenAuth = { next -> nav.navigate(AppRoute.Auth(next = next)) },
+                            onOpenDashboard = { goToTab(3) },
+                            onOpenChat = { claimId -> nav.navigate(AppRoute.ChatThread(claimId)) },
+                            onBackToBrowse = ::goHome,
+                            onToast = ::toast,
+                            claimSheetContent = { item, onDismiss ->
+                                ClaimSheet(
+                                    item = item,
+                                    onDismiss = onDismiss,
+                                    onToast = ::toast,
+                                )
+                            },
+                        )
+                    }
+                    composable<AppRoute.ChatThread> { entry ->
+                        val args = entry.toRoute<AppRoute.ChatThread>()
+                        if (!signedIn) {
+                            LaunchedEffect(Unit) {
+                                nav.navigate(AppRoute.Auth(next = "/chat/${args.id}")) {
+                                    popUpTo<AppRoute.ChatThread> { inclusive = true }
+                                }
+                            }
+                        } else {
+                            ThreadScreen(
+                                id = args.id,
+                                canPop = nav.previousBackStackEntry != null,
+                                onPop = { nav.popBackStack() },
+                                onBackToChats = { goToTab(4) },
+                                onHome = ::goHome,
+                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                onToast = ::toast,
+                            )
+                        }
+                    }
+                    composable<AppRoute.Auth> {
+                        AuthScreen(
+                            auth = container.auth,
+                            canPop = nav.previousBackStackEntry != null,
+                            onPop = { nav.popBackStack() },
+                            onHome = ::goHome,
+                            onForgotPassword = { nav.navigate(AppRoute.ForgotPassword) },
+                            onToast = ::toast,
+                        )
+                    }
+                    composable<AppRoute.ForgotPassword> {
+                        ForgotPasswordScreen(
+                            auth = container.auth,
+                            canPop = nav.previousBackStackEntry != null,
+                            onPop = { nav.popBackStack() },
+                            onHome = ::goHome,
+                            onDone = ::goHome,
+                            onToast = ::toast,
+                        )
+                    }
+                    composable<AppRoute.Home> {
+                        HomeScreen(
+                            settings = container.settings,
+                            canPop = nav.previousBackStackEntry != null,
+                            onPop = { nav.popBackStack() },
+                            onLost = ::goHome,
+                            onFound = { openReport(lost = false) },
+                        )
+                    }
+                    composable<AppRoute.Account> {
+                        if (!signedIn) {
+                            LaunchedEffect(Unit) {
+                                nav.navigate(AppRoute.Auth(next = "/account")) {
+                                    popUpTo<AppRoute.Account> { inclusive = true }
+                                }
+                            }
+                        } else {
+                            AccountScreen(
+                                container = container,
+                                canPop = nav.previousBackStackEntry != null,
+                                onPop = { nav.popBackStack() },
+                                onHome = ::goHome,
+                                onOpenHomeScreen = { nav.navigate(AppRoute.Home) },
+                                onOpenDesk = { nav.navigate(AppRoute.Desk) },
+                                onSignedOut = ::goHome,
+                                onToast = ::toast,
+                            )
+                        }
+                    }
+                    composable<AppRoute.Desk> {
+                        if (!signedIn) {
+                            LaunchedEffect(Unit) {
+                                nav.navigate(AppRoute.Auth(next = "/desk")) {
+                                    popUpTo<AppRoute.Desk> { inclusive = true }
+                                }
+                            }
+                        } else {
+                            DeskScreen(
+                                container = container,
+                                canPop = nav.previousBackStackEntry != null,
+                                onPop = { nav.popBackStack() },
+                                onHome = ::goHome,
+                                onOpenItem = { itemId -> nav.navigate(AppRoute.ItemDetail(itemId)) },
+                                onToast = ::toast,
+                            )
+                        }
+                    }
+                    composable<AppRoute.NotFound> {
+                        NotFoundScreen(
+                            canPop = nav.previousBackStackEntry != null,
+                            onPop = { nav.popBackStack() },
+                            onHome = ::goHome,
+                            onBackToBrowse = ::goHome,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
