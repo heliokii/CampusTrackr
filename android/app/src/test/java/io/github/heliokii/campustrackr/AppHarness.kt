@@ -15,6 +15,7 @@ import io.github.heliokii.campustrackr.data.ChatSource
 import io.github.heliokii.campustrackr.data.ClaimsSource
 import io.github.heliokii.campustrackr.data.Conversation
 import io.github.heliokii.campustrackr.data.Dashboard
+import io.github.heliokii.campustrackr.data.DemoItems
 import io.github.heliokii.campustrackr.data.NotificationSource
 import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.data.SubmitClaimResult
@@ -47,10 +48,10 @@ import java.time.Instant
  * }
  * ```
  *
- * - [claims], [chat], [notifications]: what the app reads. Change their fields at any time; screens see it on their
- *   next load. [FakeNotifications.push] is how "something happened on the other side" reaches a running app.
- *   Writes (claim, decide, send, mark returned) succeed and change nothing.
- * - Only those three are faked. Reports, account and desk calls have no backend here and fail as if offline.
+ * - [claims], [chat], [notifications], [items]: what the app reads. Change their fields at any time; screens see it
+ *   on their next load. [fire] (the app's change signal) or [FakeNotifications.push] is how "something happened"
+ *   reaches a running app. Writes (claim, decide, send, mark returned) succeed and change nothing.
+ * - Only those four are faked. Report submit, account and desk calls have no backend here and fail as if offline.
  * - [launch]: 360dp (from the class's `@Config`), 2.0 font scale, light unless told otherwise.
  * - [ui]: the Compose test rule. Assert on what the student sees; stamps expose their sentence-case text as the
  *   content description.
@@ -62,6 +63,14 @@ class AppHarness : TestRule {
     val claims = FakeClaims()
     val chat = FakeChat()
     val notifications = FakeNotifications()
+    var items = DemoItems.items
+    private lateinit var container: AppContainer
+
+    /** Fires the app's change signal, as a write or the other side would. */
+    fun fire() {
+        ui.runOnUiThread { container.changes.fire() }
+        ui.waitForIdle()
+    }
 
     override fun apply(base: Statement, description: Description): Statement {
         val inner = ui.apply(base, description)
@@ -79,12 +88,13 @@ class AppHarness : TestRule {
 
     fun launch(theme: ThemeSetting = ThemeSetting.LIGHT, start: AppRoute = AppRoute.Browse()) {
         Places.load(ApplicationProvider.getApplicationContext())
-        val container = AppContainer(
+        container = AppContainer(
             context = ApplicationProvider.getApplicationContext(),
             auth = AuthController(demoUserId = "sample-student"),
             claims = claims,
             chat = chat,
             notificationSource = notifications,
+            demoItems = { items },
         )
         runBlocking { container.settings.setThemeMode(theme) }
         ui.setContent {
@@ -116,7 +126,9 @@ class FakeClaims : ClaimsSource {
 
     override suspend fun viewerOf(itemId: String) = viewers[itemId] ?: Viewer(mine = false, claim = null)
     override suspend fun loadDashboard() = dashboard
-    override suspend fun decideClaim(id: String, approve: Boolean, reason: String) = Unit
+    var onDecide: () -> Unit = {}
+
+    override suspend fun decideClaim(id: String, approve: Boolean, reason: String) = onDecide()
 }
 
 class FakeChat : ChatSource {
@@ -135,9 +147,14 @@ class FakeNotifications : NotificationSource {
     private var inbox = emptyList<AppNotification>()
     private val signal = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
 
+    /** Adds a notification the running app hasn't been told about. */
+    fun add(notification: AppNotification) {
+        inbox = listOf(notification) + inbox
+    }
+
     /** Adds a notification and tells the running app, like a Realtime insert. */
     fun push(notification: AppNotification) {
-        inbox = listOf(notification) + inbox
+        add(notification)
         signal.tryEmit(Unit)
     }
 

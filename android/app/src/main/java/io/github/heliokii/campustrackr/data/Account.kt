@@ -31,7 +31,7 @@ private data class ProfileRow(
     @SerialName("avatar_path") val avatarPath: String? = null,
 )
 
-class AccountRepository(private val storeProvider: () -> OfflineStore) {
+class AccountRepository(private val storeProvider: () -> OfflineStore, private val onDeleted: () -> Unit = {}) {
     suspend fun loadAccount(): Account = coroutineScope {
         val user = Backend.client.auth.currentUserOrNull()!!
 
@@ -85,6 +85,7 @@ class AccountRepository(private val storeProvider: () -> OfflineStore) {
                 store.remove(r.id)
             }
         }
+        onDeleted()
     }
 
     companion object {

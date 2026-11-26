@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +47,7 @@ import io.github.heliokii.campustrackr.ui.common.ItemPhoto
 import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.NotificationBell
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReloadOnChange
 import io.github.heliokii.campustrackr.ui.common.pressScale
 import io.github.heliokii.campustrackr.ui.signature.Stamp
 import io.github.heliokii.campustrackr.ui.signature.Ticket
@@ -63,16 +63,15 @@ fun ChatScreen(
     onOpenAuth: () -> Unit,
     onOpenAccount: () -> Unit,
     onHome: () -> Unit,
+    visible: Boolean = true,
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
     val signedIn by container.auth.signedIn.collectAsState()
-    val notifications by container.notifications.items.collectAsState()
 
     var chats by remember { mutableStateOf<List<Conversation>?>(null) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
-    var latestNoticeId by remember { mutableStateOf(notifications.firstOrNull()?.id) }
 
     suspend fun refresh(pull: Boolean) {
         if (!pull && chats == null) loading = true
@@ -88,17 +87,7 @@ fun ChatScreen(
             }
     }
 
-    LaunchedEffect(Unit) {
-        refresh(pull = false)
-    }
-
-    LaunchedEffect(notifications.firstOrNull()?.id) {
-        val newest = notifications.firstOrNull()?.id
-        if (newest != null && newest != latestNoticeId) {
-            latestNoticeId = newest
-            refresh(pull = false)
-        }
-    }
+    ReloadOnChange(container.changes, visible) { refresh(pull = false) }
 
     val openCount = chats?.count { it.item?.status != ItemStatus.RESOLVED } ?: 0
 

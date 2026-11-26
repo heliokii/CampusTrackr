@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -62,6 +61,7 @@ import io.github.heliokii.campustrackr.ui.common.ItemPhoto
 import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.NotificationBell
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReloadOnChange
 import io.github.heliokii.campustrackr.ui.common.ProofPhoto
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.common.SheetFrame
@@ -91,18 +91,17 @@ fun DashboardScreen(
     onOpenAccount: () -> Unit,
     onHome: () -> Unit,
     onToast: (String) -> Unit,
+    visible: Boolean = true,
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
     val signedIn by container.auth.signedIn.collectAsState()
-    val notifications by container.notifications.items.collectAsState()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var data by remember { mutableStateOf<Dashboard?>(null) }
     var loading by remember { mutableStateOf(true) }
     var refreshing by remember { mutableStateOf(false) }
     var decisionTarget by remember { mutableStateOf<Pair<Claim, Boolean>?>(null) }
-    var latestNoticeId by remember { mutableStateOf(notifications.firstOrNull()?.id) }
 
     suspend fun refresh(pull: Boolean) {
         if (!pull && data == null) loading = true
@@ -118,17 +117,7 @@ fun DashboardScreen(
             }
     }
 
-    LaunchedEffect(Unit) {
-        refresh(pull = false)
-    }
-
-    LaunchedEffect(notifications.firstOrNull()?.id) {
-        val newest = notifications.firstOrNull()?.id
-        if (newest != null && newest != latestNoticeId) {
-            latestNoticeId = newest
-            refresh(pull = false)
-        }
-    }
+    ReloadOnChange(container.changes, visible) { refresh(pull = false) }
 
     val waiting = data?.received?.count { it.status == ClaimStatus.PENDING } ?: 0
 

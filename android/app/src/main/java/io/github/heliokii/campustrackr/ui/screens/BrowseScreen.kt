@@ -59,13 +59,18 @@ import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.NotificationBell
 import io.github.heliokii.campustrackr.ui.common.PillChip
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReloadOnChange
 import io.github.heliokii.campustrackr.ui.form.SearchField
 import io.github.heliokii.campustrackr.ui.signature.FloorPicker
 import io.github.heliokii.campustrackr.ui.signature.OfflineBanner
 import io.github.heliokii.campustrackr.ui.signature.Segmented
 import io.github.heliokii.campustrackr.ui.signature.Ticket
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+
+private const val BROWSE_POLL_MILLIS = 30_000L
 
 /** `/` and `/browse`: find my item fast. Search and filters run on the device over open reports. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -81,6 +86,7 @@ fun BrowseScreen(
     onOpenDashboard: () -> Unit,
     onHome: () -> Unit,
     prefillNonce: Int = 0,
+    visible: Boolean = true,
 ) {
     val c = LocalAppColors.current
     val scope = rememberCoroutineScope()
@@ -107,28 +113,33 @@ fun BrowseScreen(
 
     suspend fun load(refresh: Boolean) {
         if (!refresh && items == null) loading = true
-        loadError = false
         runCatching { container.items.listItems(refresh = refresh) }
             .onSuccess { list ->
                 items = list
                 loading = false
+                loadError = false
                 refreshing = false
                 if (container.semantic.ready) {
                     scope.launch { container.semantic.index(list) }
                 }
             }
             .onFailure {
+                currentCoroutineContext().ensureActive() // left mid-load: nothing failed
                 loading = false
                 refreshing = false
                 if (items == null) loadError = true
             }
     }
 
+    // shortcut: polls even where Realtime on items works, since a returned report is no longer readable by others and
+    // its change never reaches them; lengthen the interval if the pilot's data use calls for it
+    ReloadOnChange(container.changes, visible, pollMillis = BROWSE_POLL_MILLIS) { load(refresh = true) }
+
     LaunchedEffect(Unit) {
-        load(refresh = false)
         // Load the embedding model after the first frame (never on the start-up path).
+        // On the container's scope: a re-created activity must not cancel it for the rest of the process.
         withFrameNanos { }
-        container.semantic.warmUpAsync(scope)
+        container.semantic.warmUpAsync(container.scope)
     }
 
     LaunchedEffect(offline) {
@@ -250,7 +261,11 @@ fun BrowseScreen(
                                 action = {
                                     PrimaryButton(
                                         label = "Try again",
-                                        onPressed = { scope.launch { load(refresh = true) } },
+                                        onPressed = {
+                                            loading = true
+                                            loadError = false
+                                            scope.launch { load(refresh = true) }
+                                        },
                                     )
                                 },
                             )

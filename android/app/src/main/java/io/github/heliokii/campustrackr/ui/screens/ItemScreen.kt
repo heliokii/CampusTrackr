@@ -15,13 +15,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -52,12 +50,14 @@ import io.github.heliokii.campustrackr.ui.common.ItemCard
 import io.github.heliokii.campustrackr.ui.common.ItemPhoto
 import io.github.heliokii.campustrackr.ui.common.PhotoViewerDialog
 import io.github.heliokii.campustrackr.ui.common.PrimaryButton
+import io.github.heliokii.campustrackr.ui.common.ReloadOnChange
 import io.github.heliokii.campustrackr.ui.common.SecondaryButton
 import io.github.heliokii.campustrackr.ui.signature.FoundTag
 import io.github.heliokii.campustrackr.ui.signature.ReturnPath
 import io.github.heliokii.campustrackr.ui.signature.Stamp
 import io.github.heliokii.campustrackr.ui.signature.Ticket
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** `/item/:id`: decide "is this mine?" and act. Never names who reported it. */
 @Composable
@@ -78,7 +78,6 @@ fun ItemScreen(
 ) {
     val c = LocalAppColors.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val signedIn by container.auth.signedIn.collectAsState()
 
     var reloadKey by remember { mutableIntStateOf(0) }
@@ -91,42 +90,34 @@ fun ItemScreen(
     var viewerOpen by remember { mutableStateOf(false) }
     var claiming by remember { mutableStateOf(false) }
 
-    LaunchedEffect(id, reloadKey) {
-        loading = true
-        loadError = false
+    // Reloads keep what is on screen: only the first load shows the skeleton, and a failed one keeps the last answer.
+    ReloadOnChange(container.changes, key = id to reloadKey) {
         runCatching { container.items.getItem(id) }
             .onSuccess { loaded ->
                 item = loaded
                 loading = false
+                loadError = false
                 if (loaded != null) {
-                    launch {
-                        runCatching { container.items.listItems() }
-                            .onSuccess { pool -> matches = Search.possibleMatches(loaded, pool) }
-                    }
+                    runCatching { container.items.listItems() }
+                        .onSuccess { pool -> matches = Search.possibleMatches(loaded, pool) }
                 }
             }
             .onFailure {
+                currentCoroutineContext().ensureActive() // left mid-load: nothing failed
                 loading = false
-                loadError = true
+                if (item == null) loadError = true
             }
     }
 
-    LaunchedEffect(id, signedIn, reloadKey) {
+    ReloadOnChange(container.changes, key = Triple(id, signedIn, reloadKey)) {
         if (!signedIn) {
             viewer = null
             viewerLoading = false
-            return@LaunchedEffect
+            return@ReloadOnChange
         }
-        viewerLoading = true
-        runCatching { container.claims.viewerOf(id) }
-            .onSuccess {
-                viewer = it
-                viewerLoading = false
-            }
-            .onFailure {
-                viewer = null
-                viewerLoading = false
-            }
+        if (viewer == null) viewerLoading = true
+        runCatching { container.claims.viewerOf(id) }.onSuccess { viewer = it }
+        viewerLoading = false
     }
 
     when {
@@ -154,7 +145,14 @@ fun ItemScreen(
                 onHome = onHome,
             ) {
                 Text("Check your connection and try again.", style = AppType.lead.copy(color = c.ink))
-                PrimaryButton(label = "Try again", onPressed = { reloadKey++ })
+                PrimaryButton(
+                    label = "Try again",
+                    onPressed = {
+                        loading = true
+                        loadError = false
+                        reloadKey++
+                    },
+                )
             }
         }
         item == null -> {

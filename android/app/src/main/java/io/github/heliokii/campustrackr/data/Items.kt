@@ -105,6 +105,7 @@ fun isOfflineError(e: Throwable): Boolean {
 class ItemsRepository(
     private val storeProvider: () -> OfflineStore,
     private val connectivity: ConnectivityMonitor,
+    private val demoItems: () -> List<Item> = { DemoItems.items },
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -117,7 +118,7 @@ class ItemsRepository(
         private set
 
     suspend fun listItems(refresh: Boolean = false): List<Item> {
-        if (Backend.isDemo) return DemoItems.items
+        if (Backend.isDemo) return demoItems()
         if (!refresh) {
             cache?.let { existing ->
                 return existing.await()
@@ -174,7 +175,7 @@ class ItemsRepository(
     }
 
     suspend fun getItem(id: String): Item? {
-        if (Backend.isDemo) return DemoItems.items.firstOrNull { it.id == id }
+        if (Backend.isDemo) return demoItems().firstOrNull { it.id == id }
         return try {
             val row = withTimeout(10_000L) {
                 Backend.client.postgrest.from("items").select(Columns.raw(ITEM_COLUMNS)) {
