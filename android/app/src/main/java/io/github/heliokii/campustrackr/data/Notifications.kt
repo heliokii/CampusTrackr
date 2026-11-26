@@ -127,11 +127,19 @@ class NotificationsController(
     private val _items = MutableStateFlow<List<AppNotification>>(emptyList())
     val items: StateFlow<List<AppNotification>> = _items.asStateFlow()
 
+    private val _announcement = MutableStateFlow("")
+
+    /** The latest news for a screen reader: what arrived after this account's first load. */
+    val announcement: StateFlow<String> = _announcement.asStateFlow()
+    private var seen: Set<String>? = null // null until that first load
+
     init {
         scope.launch {
             // a new account cancels the previous one's block, and with it that account's subscription
             userId.collectLatest { uid ->
                 _items.value = emptyList()
+                _announcement.value = ""
+                seen = null
                 if (uid != null) {
                     coroutineScope {
                         // loads now, then on every change; a new notification is one for the whole app
@@ -144,7 +152,18 @@ class NotificationsController(
     }
 
     suspend fun load() {
-        runCatching { _items.value = source.fetch() }
+        runCatching { source.fetch() }.onSuccess { next ->
+            seen?.let { announce(next.filter { n -> !n.read && n.id !in it }) }
+            seen = seen.orEmpty() + next.map { it.id }
+            _items.value = next
+        }
+    }
+
+    private fun announce(arrived: List<AppNotification>) {
+        if (arrived.isEmpty()) return
+        val text = arrived.joinToString(" ") { AppNotification.notificationText(it) }
+        // a live region only speaks when its text changes, and the same news can come twice
+        _announcement.value = if (text == _announcement.value) "$text " else text
     }
 
     fun markAllRead() {

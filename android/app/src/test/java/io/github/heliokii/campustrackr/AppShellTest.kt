@@ -1,6 +1,8 @@
 package io.github.heliokii.campustrackr
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -57,7 +59,8 @@ class AppShellTest {
         )
         ui.onNodeWithContentDescription("Notifications, 1 new").assertIsDisplayed()
 
-        ui.onNodeWithContentDescription(item.name, substring = true).performScrollTo().performClick()
+        // the card: the spoken news names the item too
+        ui.onNode(hasContentDescription(item.name, substring = true) and hasClickAction()).performScrollTo().performClick()
         ui.onNodeWithText("Claim approved.").performScrollTo().assertIsDisplayed()
         app.back()
 
