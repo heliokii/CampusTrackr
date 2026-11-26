@@ -615,5 +615,93 @@ do $$ begin
     'one returned per side per return';
 end $$;
 
+-- 0011: Gil ticks lost reports while confirming; they close only when the return resolves, and only Gil's own
+set role authenticated;
+select set_config('request.jwt.claim.sub', '88888888-8888-8888-8888-888888888888', false);
+insert into public.items (id, report_type, item_name, category_id, building_id, floor) values
+  ('a1a1a1a1-0000-0000-0000-000000000009', 'lost', 'Sample item: Hana lost cap', 'accessories', 'cics', 1);
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+insert into public.items (id, report_type, item_name, category_id, building_id, floor) values
+  ('a1a1a1a1-0000-0000-0000-000000000001', 'lost', 'Sample item: lost one', 'accessories', 'cics', 1),
+  ('a1a1a1a1-0000-0000-0000-000000000002', 'lost', 'Sample item: lost two', 'accessories', 'cics', 1),
+  ('a1a1a1a1-0000-0000-0000-000000000003', 'lost', 'Sample item: lost three', 'accessories', 'cics', 1),
+  ('a1a1a1a1-0000-0000-0000-000000000004', 'lost', 'Sample item: lost four', 'accessories', 'cics', 1),
+  ('a1a1a1a1-0000-0000-0000-000000000005', 'found', 'Sample item: Gil found pen', 'accessories', 'cics', 1);
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+insert into public.items (id, report_type, item_name, category_id, building_id, floor) values
+  ('f1f1f1f1-0000-0000-0000-000000000004', 'found', 'Sample item: mug', 'bottles', 'cics', 1),
+  ('f1f1f1f1-0000-0000-0000-000000000005', 'found', 'Sample item: notebook', 'accessories', 'cics', 1);
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+insert into public.claims (id, item_id, proof) values
+  ('c1c1c1c1-0000-0000-0000-000000000004', 'f1f1f1f1-0000-0000-0000-000000000004', 'A chip on the handle'),
+  ('c1c1c1c1-0000-0000-0000-000000000005', 'f1f1f1f1-0000-0000-0000-000000000005', 'A map drawn on page one');
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+update public.claims set status = 'approved'
+where id in ('c1c1c1c1-0000-0000-0000-000000000004', 'c1c1c1c1-0000-0000-0000-000000000005');
+
+-- Gil confirms first, ticking lost one, Hana's report and Gil's own found report
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+do $$ begin
+  assert not public.confirm_return('c1c1c1c1-0000-0000-0000-000000000004', array[
+    'a1a1a1a1-0000-0000-0000-000000000001', 'a1a1a1a1-0000-0000-0000-000000000009',
+    'a1a1a1a1-0000-0000-0000-000000000005']::uuid[]), 'one side is not enough';
+end $$;
+-- nobody reads or writes the ticked list directly, so Fay never learns what Gil ticked
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+do $$ begin
+  perform 1 from public.return_closes;
+  raise exception 'a student read the ticked reports';
+exception when insufficient_privilege then null;
+end $$;
+do $$ begin
+  insert into public.return_closes values ('c1c1c1c1-0000-0000-0000-000000000004', 'a1a1a1a1-0000-0000-0000-000000000009');
+  raise exception 'a student wrote a ticked report';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from public.items where id::text like 'a1a1a1a1-%' and status = 'active') = 6,
+    'nothing closes before both confirm';
+end $$;
+
+-- Gil takes it back and ticks lost two instead; tapping again with lost three changes nothing
+set role authenticated;
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+select public.withdraw_return('c1c1c1c1-0000-0000-0000-000000000004');
+select public.confirm_return('c1c1c1c1-0000-0000-0000-000000000004', array['a1a1a1a1-0000-0000-0000-000000000002']::uuid[]);
+select public.confirm_return('c1c1c1c1-0000-0000-0000-000000000004', array['a1a1a1a1-0000-0000-0000-000000000003']::uuid[]);
+-- Fay's undo does not drop Gil's ticks
+select set_config('request.jwt.claim.sub', '66666666-6666-6666-6666-666666666666', false);
+select public.withdraw_return('c1c1c1c1-0000-0000-0000-000000000004');
+do $$ begin
+  assert public.confirm_return('c1c1c1c1-0000-0000-0000-000000000004'), 'both sides close it';
+end $$;
+reset role;
+do $$ begin
+  assert (select status from public.items where id = 'a1a1a1a1-0000-0000-0000-000000000002') = 'resolved', 'the ticked report closes';
+  assert (select count(*) from public.items where status = 'active' and id in (
+    'a1a1a1a1-0000-0000-0000-000000000001', 'a1a1a1a1-0000-0000-0000-000000000003', 'a1a1a1a1-0000-0000-0000-000000000009',
+    'a1a1a1a1-0000-0000-0000-000000000005')) = 4,
+    'a withdrawn tick, a late tick, another student''s report and a found report stay open';
+end $$;
+
+-- the other order: Fay first (trying to tick Gil's report), then Gil closes the return and ticks at once
+set role authenticated;
+do $$ begin
+  assert not public.confirm_return('c1c1c1c1-0000-0000-0000-000000000005', array['a1a1a1a1-0000-0000-0000-000000000003']::uuid[]),
+    'one side is not enough';
+end $$;
+select set_config('request.jwt.claim.sub', '77777777-7777-7777-7777-777777777777', false);
+do $$ begin
+  assert public.confirm_return('c1c1c1c1-0000-0000-0000-000000000005', array[
+    'a1a1a1a1-0000-0000-0000-000000000004', 'a1a1a1a1-0000-0000-0000-000000000009']::uuid[]), 'both sides close it';
+end $$;
+reset role;
+do $$ begin
+  assert (select status from public.items where id = 'a1a1a1a1-0000-0000-0000-000000000004') = 'resolved', 'the ticked report closes';
+  assert (select status from public.items where id = 'a1a1a1a1-0000-0000-0000-000000000003') = 'active', 'Fay can''t tick Gil''s report';
+  assert (select status from public.items where id = 'a1a1a1a1-0000-0000-0000-000000000009') = 'active', 'nor Gil Hana''s';
+end $$;
+
 reset role;
 \echo 'RLS checks passed'
