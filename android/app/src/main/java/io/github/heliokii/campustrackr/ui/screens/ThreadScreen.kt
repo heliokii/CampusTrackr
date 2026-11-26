@@ -434,7 +434,7 @@ private fun MessageBubble(
             modifier = Modifier
                 .widthIn(max = maxBubbleWidth)
                 .semantics(mergeDescendants = true) {
-                    contentDescription = "${if (mine) "You" else other}: ${message.body}. $whenStr"
+                    contentDescription = "${if (mine) "You" else other}: ${Format.sentence(message.body)} $whenStr"
                 },
             horizontalAlignment = if (mine) Alignment.End else Alignment.Start,
             verticalArrangement = Arrangement.spacedBy(4.dp),

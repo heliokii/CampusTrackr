@@ -15,6 +15,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
@@ -38,7 +39,10 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.invisibleToUser
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -651,6 +655,16 @@ fun CampusTrackrApp(
                         )
                     }
                 }
+
+                // Last, so nothing covers it: speaks status changes that arrive on their own, on any screen.
+                // shortcut: the last news stays reachable by swiping; clear it after a delay if testers trip on it
+                val news by container.notifications.announcement.collectAsState()
+                Box(
+                    Modifier.size(1.dp).semantics {
+                        liveRegion = LiveRegionMode.Polite
+                        if (news.isNotEmpty()) contentDescription = news
+                    },
+                )
             }
         }
     }

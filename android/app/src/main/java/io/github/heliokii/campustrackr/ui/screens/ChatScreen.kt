@@ -197,7 +197,7 @@ private fun ChatRow(
             .background(c.page)
             .border(1.5.dp, if (returned) c.line else c.ink, shape)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onTap)
-            .semantics { contentDescription = "Chat about $name. $status. $preview. $whenStr" }
+            .semantics { contentDescription = "Chat about $name. $status. ${Format.sentence(preview)} $whenStr" }
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.Top,
