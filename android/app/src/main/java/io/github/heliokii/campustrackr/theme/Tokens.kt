@@ -40,52 +40,69 @@ data class AppColors(
     val text: Color,
     val muted: Color,
     val line: Color,
+    /** Edge of fields and checkboxes: 3:1 on page and tint, so an empty field still shows (WCAG 1.4.11). */
+    val edge: Color,
+    /** The 2px focus edge: Found-Tag Orange is only 2.7:1 on the light page, so light mode uses Tag Rust. */
+    val focus: Color,
     val accent: Color,
     val accentInk: Color,
     val inverse: Color,
     val inverseText: Color,
     val inverseMuted: Color,
     val danger: Color,
+    /** Neumorphic pair: highlight cast up-left, shade cast down-right (see Depth.kt). */
+    val shadeLight: Color,
+    val shadeDark: Color,
     val isDark: Boolean,
 ) {
     companion object {
-        /** Text on Found-Tag Orange is always Harbor Ink in both themes (5.6:1). */
-        val OnAccent = Color(0xFF0F1B2D)
+        /** Text on Found-Tag Orange is always Graphite in both themes (5.5:1). */
+        val OnAccent = Color(0xFF1B1C1F)
 
         /** Ticket strip text stays white in both themes. */
         val OnInverse = Color(0xFFFFFFFF)
 
+        /** Matte white: off-white, because a white highlight can't show on pure white. */
         val Light = AppColors(
-            page = Color(0xFFFFFFFF),
-            tint = Color(0xFFF1F4F8),
-            tint2 = Color(0xFFE3E9F1),
-            ink = Color(0xFF0F1B2D),
-            text = Color(0xFF2A3647),
-            muted = Color(0xFF5B6879),
-            line = Color(0xFFD3DAE4),
+            page = Color(0xFFEEF0F3),
+            tint = Color(0xFFE4E7EC),
+            tint2 = Color(0xFFD9DDE3),
+            ink = Color(0xFF1B1C1F),
+            text = Color(0xFF2E3238),
+            muted = Color(0xFF575C64),
+            line = Color(0xFFD3D7DD),
+            edge = Color(0xFF7E848D),
+            focus = Color(0xFFA8350A),
             accent = Color(0xFFFF5B1F),
-            accentInk = Color(0xFFB93A0B),
-            inverse = Color(0xFF0F1B2D),
-            inverseText = Color(0xFFD5DDE8),
-            inverseMuted = Color(0xFFAAB6C6),
-            danger = Color(0xFFC0262D),
+            accentInk = Color(0xFFA8350A),
+            inverse = Color(0xFF1B1C1F),
+            inverseText = Color(0xFFD4D5D8),
+            inverseMuted = Color(0xFFA8ABB0),
+            danger = Color(0xFFB3222A),
+            shadeLight = Color(0xE6FFFFFF),
+            shadeDark = Color(0x99B8BEC7),
             isDark = false,
         )
 
+        /** Matte black: charcoal, because a dark shade can't show on pure black. */
         val Dark = AppColors(
-            page = Color(0xFF0F1B2D),
-            tint = Color(0xFF1A2940),
-            tint2 = Color(0xFF22324A),
-            ink = Color(0xFFFFFFFF),
-            text = Color(0xFFC9D3E0),
-            muted = Color(0xFFAAB6C6),
-            line = Color(0xFF33445E),
+            page = Color(0xFF1B1C1F),
+            tint = Color(0xFF232528),
+            tint2 = Color(0xFF2C2E32),
+            ink = Color(0xFFEDEDEB),
+            text = Color(0xFFC9CACD),
+            muted = Color(0xFFA0A3A9),
+            line = Color(0xFF2F3135),
+            edge = Color(0xFF6E727A),
+            focus = Color(0xFFFF5B1F),
             accent = Color(0xFFFF5B1F),
             accentInk = Color(0xFFFF7A45),
-            inverse = Color(0xFF22324A),
-            inverseText = Color(0xFFC9D3E0),
-            inverseMuted = Color(0xFFAAB6C6),
+            inverse = Color(0xFF2C2E32),
+            inverseText = Color(0xFFC9CACD),
+            inverseMuted = Color(0xFFA0A3A9),
             danger = Color(0xFFFF8A80),
+            shadeLight = Color(0xFF2A2C30),
+            shadeDark = Color(0xCC0B0C0D),
             isDark = true,
         )
     }
