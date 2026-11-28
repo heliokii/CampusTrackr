@@ -32,6 +32,7 @@ import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.inset
 
 /** A form value picked from a list or a calendar: label above, ink-edged 48dp button, help or error below. */
 @Composable
@@ -49,9 +50,9 @@ fun PickerField(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val edgeColor = when {
-        focused -> c.accent
+        focused -> c.focus
         error != null -> c.danger
-        else -> c.ink
+        else -> c.edge
     }
     val edgeWidth = if (focused || error != null) 2.dp else 1.5.dp
     val shape = RoundedCornerShape(AppRadius.md)
@@ -72,6 +73,7 @@ fun PickerField(
                 .defaultMinSize(minHeight = 48.dp)
                 .clip(shape)
                 .background(c.page)
+                .inset(c, shape)
                 .border(edgeWidth, edgeColor, shape)
                 .focusable(interactionSource = interaction)
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onTap)

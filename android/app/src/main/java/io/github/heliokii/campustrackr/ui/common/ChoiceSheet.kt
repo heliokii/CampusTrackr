@@ -52,6 +52,7 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.inset
 
 /** Draws a stroke around the top rounded corners and top edge, matching Flutter's vertical top border. */
 fun Modifier.topRoundedBorder(color: Color, width: Dp, radius: Dp): Modifier = drawWithContent {
@@ -160,7 +161,7 @@ fun ChoiceSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .defaultMinSize(minHeight = 52.dp)
-                            .background(if (isSelected) c.tint else Color.Transparent)
+                            .then(if (isSelected) Modifier.background(c.page).inset(c, RectangleShape) else Modifier)
                             .drawBehind {
                                 if (isSelected) {
                                     drawLine(

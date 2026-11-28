@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,6 +67,7 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.raised
 import io.github.heliokii.campustrackr.ui.common.AccountButton
 import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.ChoiceSheet
@@ -681,15 +683,16 @@ private fun TypeCard(
 ) {
     val c = LocalAppColors.current
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedCornerShape(AppRadius.lg)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .pressScale(interaction)
+            .raised(c, shape, pressed = picked || pressed)
             .clip(shape)
-            .background(c.tint)
-            .border(if (picked) 2.dp else 1.5.dp, if (picked) c.accent else c.ink, shape)
+            .then(if (picked) Modifier.border(2.dp, if (c.isDark) c.accent else c.accentInk, shape) else Modifier)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onTap)
             .semantics {
                 contentDescription = "$title. $body"

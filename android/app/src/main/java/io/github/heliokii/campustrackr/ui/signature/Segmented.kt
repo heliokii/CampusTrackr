@@ -33,8 +33,10 @@ import io.github.heliokii.campustrackr.theme.AppMotion
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.inset
+import io.github.heliokii.campustrackr.theme.raised
 
-/** DESIGN.md tabs: a paper thumb slides along a tint track (12px track, 3px padding, 9px thumb). */
+/** DESIGN.md tabs: a raised thumb slides along an inset track (12px track, 3px padding, 9px thumb). */
 @Composable
 fun Segmented(
     labels: List<String>,
@@ -50,8 +52,8 @@ fun Segmented(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(AppRadius.tabs))
-            .background(c.tint)
+            .background(c.page, RoundedCornerShape(AppRadius.tabs))
+            .inset(c, RoundedCornerShape(AppRadius.tabs))
             .padding(pad),
     ) {
         val n = labels.size.coerceAtLeast(1)
@@ -68,7 +70,7 @@ fun Segmented(
                     .offset(x = thumbOffset)
                     .width(tabWidth)
                     .fillMaxHeight()
-                    .background(c.page, RoundedCornerShape(AppRadius.md)),
+                    .raised(c, RoundedCornerShape(AppRadius.md)),
             )
             Row(modifier = Modifier.fillMaxWidth()) {
                 labels.forEachIndexed { i, label ->

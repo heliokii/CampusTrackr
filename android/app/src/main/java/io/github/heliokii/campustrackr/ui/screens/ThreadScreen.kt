@@ -81,6 +81,7 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.inset
 import io.github.heliokii.campustrackr.ui.common.InkTextButton
 import io.github.heliokii.campustrackr.ui.common.Note
 import io.github.heliokii.campustrackr.ui.common.PillChip
@@ -536,7 +537,8 @@ private fun ThreadComposer(
                     .defaultMinSize(minHeight = 48.dp)
                     .clip(fieldShape)
                     .background(c.page)
-                    .border(if (focused) 2.dp else 1.5.dp, if (focused) c.accent else c.ink, fieldShape)
+                    .inset(c, fieldShape)
+                    .border(if (focused) 2.dp else 1.5.dp, if (focused) c.focus else c.edge, fieldShape)
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {

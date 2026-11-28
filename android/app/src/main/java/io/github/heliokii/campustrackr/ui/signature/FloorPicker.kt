@@ -35,6 +35,8 @@ import io.github.heliokii.campustrackr.theme.AppColors
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.inset
+import io.github.heliokii.campustrackr.theme.raised
 import kotlin.math.PI
 import kotlin.math.tan
 
@@ -105,7 +107,6 @@ private fun FloorSlab(
     onClick: () -> Unit,
 ) {
     val c = LocalAppColors.current
-    val edge = if (selected) c.accent else c.ink
     val bg = if (selected) c.accent else c.page
     val fg = if (selected) AppColors.OnAccent else c.ink
     val density = LocalDensity.current
@@ -116,18 +117,26 @@ private fun FloorSlab(
         modifier = Modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 48.dp)
+            .then(
+                when {
+                    selected -> Modifier.background(bg, shape).inset(c, shape)
+                    dashed -> Modifier.background(bg, shape)
+                    else -> Modifier.raised(c, shape)
+                },
+            )
             .clip(shape)
-            .background(bg)
             .drawBehind {
+                if (!dashed || selected) return@drawBehind
+                // "All floors" is not one floor: a dashed edge instead of a raised slab
                 val strokePx = 1.5.dp.toPx()
                 val dashPx = strokePx * 3f
                 val path = skewedRectPath(size.width, size.height, radiusPx).asComposePath()
                 drawPath(
                     path = path,
-                    color = edge,
+                    color = c.edge,
                     style = Stroke(
                         width = strokePx,
-                        pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(dashPx, dashPx), 0f) else null,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashPx, dashPx), 0f),
                     ),
                 )
             }

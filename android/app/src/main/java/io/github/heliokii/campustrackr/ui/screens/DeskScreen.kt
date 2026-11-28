@@ -56,6 +56,7 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.raised
 import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.InkTextButton
 import io.github.heliokii.campustrackr.ui.common.ItemPhoto
@@ -267,7 +268,8 @@ private fun DeskCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.5.dp, if (pending || entry.status == DeskStatus.TO_RELEASE) c.ink else c.line, shape)
+            .raised(c, shape)
+            .then(if (pending || entry.status == DeskStatus.TO_RELEASE) Modifier.border(1.5.dp, c.ink, shape) else Modifier)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

@@ -243,7 +243,7 @@ To design, develop, and implement an intelligent, privacy-preserving, and offlin
 | `TESTING` | **Playwright** | End-to-end checks of browsing, sign-in, and reporting. |
 | `DELIVERY` | **GitHub Actions and Vercel** | Builds and tests every change, then deploys the app. |
 
-Every tool is open source or has a free tier, so a single-campus pilot can run without license costs. Light and dark themes share one set of tokens: the light theme is the proposal's palette, and the dark theme comes from the proposal's navy Theme section ([Part II, section 2](#2-tokens-at-a-glance)).
+Every tool is open source or has a free tier, so a single-campus pilot can run without license costs. Light and dark themes share one set of tokens: matte white and matte black, with the proposal's found-tag orange ([Part II, section 2](#2-tokens-at-a-glance)).
 
 ---
 
@@ -363,13 +363,13 @@ Building the way forward starts with the way back: a clear, safe path from the p
 
 # Part II · UI/UX Design
 
-The app keeps the proposal's look and feel. [`DESIGN.md`](DESIGN.md) holds the normative tokens and component specs; this part explains how they apply to each screen. Items marked *(proposed)* extend the proposal into screens it did not draw.
+The app keeps the proposal's motifs, type and orange; its surfaces moved from flat white-and-navy paper to a matte, soft-pressed style (decided 2026-11-28). [`DESIGN.md`](DESIGN.md) holds the normative tokens and component specs; this part explains how they apply to each screen. Items marked *(proposed)* extend the proposal into screens it did not draw.
 
 ## 1. Design Concept: The Way Back
 
 The North Star comes from the Theme section: **every lost thing deserves a way back.** The interface draws that path.
 
-- **Paper and navy ink.** The calm materials of a lost and found desk: white paper, navy text, ruled tables, mono stamps.
+- **Matte paper and graphite ink.** The calm materials of a lost and found desk: matte paper, graphite text, ruled tables, mono stamps, cards pressed softly out of the page.
 - **One orange meaning.** Found-tag orange means *found, picked, or now*: a found item, the chosen floor, the current step, an unread message. It is never a plain button color.
 - **Dashed means still on the way.** A dashed line is an open path (an unresolved report, an empty dropzone, a future phase). Solid means done.
 - **Numbers everywhere.** Tickets (`A`, `02 / 09`), step counters (`Report · 03 / 04`), floor names (`3F`). They keep a stressed user oriented.
@@ -379,18 +379,20 @@ The North Star comes from the Theme section: **every lost thing deserves a way b
 
 | Role | Light | Dark *(proposed)* | Use | Contrast |
 | :--- | :--- | :--- | :--- | :--- |
-| `page` | `#FFFFFF` | `#0F1B2D` | Background | |
-| `tint` | `#F1F4F8` | `#1A2940` | Solid cards, hover, incoming bubbles | |
-| `tint-2` | `#E3E9F1` | `#22324A` | Thumbnails, deeper fills | |
-| `ink` | `#0F1B2D` | `#FFFFFF` | Headings, control edges, primary buttons | 17.3:1 both |
-| `text` | `#2A3647` | `#C9D3E0` | Body copy | 12.2:1 / 11.4:1 |
-| `muted` | `#5B6879` | `#AAB6C6` | Secondary text, captions, table heads | 5.7:1 / 8.4:1 |
-| `line` | `#D3DAE4` | `#33445E` | Decorative rules only | n/a |
-| `accent` | `#FF5B1F` | `#FF5B1F` | Found, picked, now; focus ring | 3.1:1 on white (large/fills only); 5.6:1 on navy |
-| `accent-ink` | `#B93A0B` | `#FF7A45` | Small orange text | 5.7:1 / 6.7:1 |
-| `danger` *(proposed)* | `#C0262D` | `#FF8A80` | Form errors only, with icon and text | 5.9:1 / 7.6:1 |
+| `page` | `#EEF0F3` | `#1B1C1F` | Background and every raised or inset surface | |
+| `tint` | `#E4E7EC` | `#232528` | Solid cards, incoming bubbles | |
+| `tint-2` | `#D9DDE3` | `#2C2E32` | Thumbnails, deeper fills | |
+| `ink` | `#1B1C1F` | `#EDEDEB` | Headings, primary buttons, edges of cards that need action | 14.9:1 / 14.5:1 |
+| `text` | `#2E3238` | `#C9CACD` | Body copy | 11.3:1 / 10.4:1 |
+| `muted` | `#575C64` | `#A0A3A9` | Secondary text, captions, table heads | 5.9:1 / 6.7:1 |
+| `line` | `#D3D7DD` | `#2F3135` | Decorative rules only | n/a |
+| `edge` *(proposed)* | `#7E848D` | `#6E727A` | Edges of fields, pickers, checkboxes | 3.3:1 / 3.5:1 |
+| `focus` *(proposed)* | `#A8350A` | `#FF5B1F` | Focus edge | 5.8:1 / 5.5:1 |
+| `accent` | `#FF5B1F` | `#FF5B1F` | Found, picked, now | 2.7:1 on the light page (large/fills only); 5.5:1 on charcoal |
+| `accent-ink` | `#A8350A` | `#FF7A45` | Small orange text | 5.8:1 / 6.6:1 |
+| `danger` *(proposed)* | `#B3222A` | `#FF8A80` | Form errors only, with icon and text | 5.8:1 / 7.5:1 |
 
-**Type:** Archivo (variable, wide and heavy for headings) and IBM Plex Mono 500 (uppercase labels, counters, stamps). **Shape:** 9px buttons, 14px cards, 22px modals, pills for links and badges. **Depth:** none; tint layers and ink rules only.
+**Type:** Archivo (variable, wide and heavy for headings) and IBM Plex Mono 500 (uppercase labels, counters, stamps). **Shape:** 9px buttons, 14px cards, 22px modals, pills for links and badges. **Depth:** soft; surfaces rest raised and sink inset when pressed, picked or holding input, under one top-left light (`DESIGN.md`, Elevation & Depth).
 
 ## 3. From Proposal to App: Signature Motifs
 

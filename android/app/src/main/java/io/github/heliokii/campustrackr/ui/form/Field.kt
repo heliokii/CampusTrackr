@@ -45,10 +45,11 @@ import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.inset
 
 enum class FieldKind { TEXT, NAME, EMAIL, PASSWORD, NEW_PASSWORD, CODE }
 
-/** Label above, helper or error below (DESIGN.md text input). */
+/** Label above, helper or error below (DESIGN.md text input: an inset well with a 3:1 edge). */
 @Composable
 fun Field(
     label: String,
@@ -71,9 +72,8 @@ fun Field(
 
     val borderColor = when {
         error != null -> c.danger
-        focused -> c.accent
-        !enabled -> c.muted
-        else -> c.ink
+        focused -> c.focus
+        else -> c.edge
     }
     val borderWidth = if (error != null || focused) 2.dp else 1.5.dp
     val bg = if (enabled) c.page else c.tint
@@ -116,6 +116,7 @@ fun Field(
                 .defaultMinSize(minHeight = if (multiline) 96.dp else 48.dp)
                 .clip(shape)
                 .background(bg)
+                .inset(c, shape)
                 .border(borderWidth, borderColor, shape),
             contentAlignment = if (multiline) Alignment.TopStart else Alignment.CenterStart,
         ) {

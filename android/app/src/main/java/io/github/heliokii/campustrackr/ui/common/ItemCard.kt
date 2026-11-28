@@ -1,7 +1,6 @@
 package io.github.heliokii.campustrackr.ui.common
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +35,7 @@ import io.github.heliokii.campustrackr.data.Places
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.raised
 import io.github.heliokii.campustrackr.ui.signature.MatchReason
 import io.github.heliokii.campustrackr.ui.signature.Stamp
 import io.github.heliokii.campustrackr.ui.signature.StatusTag
@@ -71,15 +72,15 @@ fun ItemCard(
     ).joinToString(". ")
 
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedCornerShape(AppRadius.lg)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .pressScale(interaction)
+            .raised(c, shape, pressed = pressed)
             .clip(shape)
-            .background(c.page)
-            .border(1.5.dp, c.line, shape)
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onTap)
             .semantics { contentDescription = spoken }
             .padding(12.dp),

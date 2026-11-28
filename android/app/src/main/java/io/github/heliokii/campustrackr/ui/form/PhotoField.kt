@@ -53,6 +53,7 @@ import io.github.heliokii.campustrackr.theme.AppColors
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.inset
 import io.github.heliokii.campustrackr.ui.common.ChoiceSheet
 import io.github.heliokii.campustrackr.ui.signature.dashedBorder
 import kotlinx.coroutines.launch
@@ -138,10 +139,11 @@ fun PhotoField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(c.tint)
+                .background(c.page)
+                .inset(c, shape)
                 .let { m ->
-                    if (photos.isEmpty()) m.dashedBorder(color = c.ink, radius = AppRadius.lg)
-                    else m.border(1.5.dp, c.ink, shape)
+                    if (photos.isEmpty()) m.dashedBorder(color = c.edge, radius = AppRadius.lg)
+                    else m.border(1.5.dp, c.edge, shape)
                 }
                 .padding(12.dp),
         ) {

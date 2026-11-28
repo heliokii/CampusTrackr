@@ -57,6 +57,7 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.raised
 import io.github.heliokii.campustrackr.ui.common.AccountButton
 import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.InkTextButton
@@ -331,7 +332,8 @@ private fun ResponseCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.5.dp, if (claim.status == ClaimStatus.PENDING) c.ink else c.line, shape)
+            .raised(c, shape)
+            .then(if (claim.status == ClaimStatus.PENDING) Modifier.border(1.5.dp, c.ink, shape) else Modifier)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
