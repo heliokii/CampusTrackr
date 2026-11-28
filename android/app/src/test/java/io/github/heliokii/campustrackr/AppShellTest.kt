@@ -1,5 +1,6 @@
 package io.github.heliokii.campustrackr
 
+import androidx.activity.BackEventCompat
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -16,6 +17,7 @@ import io.github.heliokii.campustrackr.data.DemoItems
 import io.github.heliokii.campustrackr.data.NotificationKind
 import io.github.heliokii.campustrackr.data.Viewer
 import io.github.heliokii.campustrackr.theme.ThemeSetting
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,6 +72,28 @@ class AppShellTest {
 
         ui.onNodeWithContentDescription("Chat").performClick()
         ui.onNodeWithText("No messages yet. Say hello and pick a place to meet.", useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aBackSwipeSlidesTheItemScreenBeforeItCloses() {
+        app.launch()
+        val ui = app.ui
+        ui.onNodeWithContentDescription("Vacuum tumbler, black", substring = true).performScrollTo().performClick()
+        val reporter = ui.onNodeWithContentDescription("Reported by a verified student")
+        // positionInRoot, not getBoundsInRoot: the line sits below the fold, where bounds clip to an empty box
+        val restingLeft = reporter.fetchSemanticsNode().positionInRoot.x
+
+        val dispatcher = ui.activity.onBackPressedDispatcher
+        ui.runOnUiThread {
+            dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 400f, 0f, BackEventCompat.EDGE_LEFT))
+            dispatcher.dispatchOnBackProgressed(BackEventCompat(180f, 400f, 0.5f, BackEventCompat.EDGE_LEFT))
+        }
+        ui.waitForIdle()
+        assertTrue("the item screen follows the swipe", reporter.fetchSemanticsNode().positionInRoot.x > restingLeft)
+
+        ui.runOnUiThread { dispatcher.onBackPressed() }
+        ui.waitForIdle()
+        reporter.assertDoesNotExist()
     }
 
     private fun browseToItemAndBack(theme: ThemeSetting) {

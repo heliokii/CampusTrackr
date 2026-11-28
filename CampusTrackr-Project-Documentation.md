@@ -648,8 +648,8 @@ Plain, short, calm. Sentence case. Verbs on buttons. Digits for numbers. No excl
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│                 PRESENTATION LAYER (Android and iPhone)                │
-│  Flutter 3.50  │  material_ui  │  go_router  │  Lucide icons           │
+│                        PRESENTATION LAYER (Android)                    │
+│  Kotlin  │  Jetpack Compose  │  navigation-compose  │  Lucide icons    │
 │  DESIGN.md tokens (AppColors, AppType)  │  Archivo + IBM Plex Mono     │
 └──────────────────────────────────┬─────────────────────────────────────┘
                                    │
@@ -752,13 +752,13 @@ The match reason shown in the UI ([section 3](#3-from-proposal-to-app-signature-
 
 **In the app (A8):**
 
-- **Model:** `sentence-transformers/all-MiniLM-L6-v2`, the int8 ONNX file made for ARM64 CPUs (23 MB, `mobile/assets/models/`, Apache 2.0, see `NOTICE.txt`), run through `flutter_onnxruntime` (ONNX Runtime 1.28). Inputs are `input_ids`, `attention_mask` and `token_type_ids` (int64); the output `last_hidden_state` is mean-pooled and scaled to length 1, as the model's sentence-transformers configuration does.
-- **Tokenizer:** BERT WordPiece in Dart (`lib/data/wordpiece.dart`, uncased, accents stripped, punctuation split, 256 tokens at most). `test/wordpiece_test.dart` checks it against ids from Hugging Face's `BertWordPieceTokenizer` on the same vocabulary (`test/fixtures/wordpiece.json`).
-- **Vectors:** each open report is read once as "name. description" and stored in SQLite (`sqflite`, one file per model) with the exact text it came from. A report whose words change is read again; the rest come back from the file at launch.
+- **Model:** `sentence-transformers/all-MiniLM-L6-v2`, the int8 ONNX file made for ARM64 CPUs (23 MB, `android/app/src/main/assets/models/`, Apache 2.0, see `NOTICE.txt`), run through `onnxruntime-android` (ONNX Runtime 1.28). Inputs are `input_ids`, `attention_mask` and `token_type_ids` (int64); the output `last_hidden_state` is mean-pooled and scaled to length 1, as the model's sentence-transformers configuration does.
+- **Tokenizer:** BERT WordPiece in Kotlin (`data/WordPiece.kt`, uncased, accents stripped, punctuation split, 256 tokens at most). `WordPieceTest.kt` checks it against ids from Hugging Face's `BertWordPieceTokenizer` on the same vocabulary (`app/src/test/resources/wordpiece.json`).
+- **Vectors:** each open report is read once as "name. description" and stored in SQLite (`SQLiteOpenHelper`, one file per model) with the exact text it came from. A report whose words change is read again; the rest come back from the file at launch.
 - **Ranking:** three rankings are fused with RRF (k = 60). Words use BM25 (k1 1.2, b 0.75) over the same folded words as before. Meaning keeps reports at a cosine of 0.28 or more; on the demo reports, "water bottle" scores 0.36 for the vacuum tumbler and 0.26 for a backpack *(threshold tuned on 13 sample reports; retune on pilot data)*. The third is a building the query names, by abbreviation or full name. Each result shows one reason: `EXACT WORD · …` when it shares words, else `SAME MEANING`, else `SAME BUILDING · CICS`.
 - **When it loads:** after Browse's first frame, as an idle task, never on the start-up path. The query is read 250 ms after typing stops. Until the model is ready, or if it can't load, search runs on words and buildings alone. Possible matches on the item screen still use keywords.
 - **Measured on this PC (Python, onnxruntime 1.31, the same model and ids):** "water bottle" ranks the green water bottle first (0.68) and the vacuum tumbler second (0.36). The load and embed times on a real mid-range Android, and the done-when check on a phone, are still to do (CLAUDE.md, section 11).
-- **App size:** search adds about 52 MB per phone (the full ONNX Runtime library, 28.6 MB on arm64, and the 23 MB model); the arm64 install is about 84 MB, over the 40 MB target. Options are in CLAUDE.md, section 11.
+- **App size (measured on the Flutter build; re-measure the Kotlin APKs):** search adds about 52 MB per phone (the full ONNX Runtime library, 28.6 MB on arm64, and the 23 MB model); the arm64 install is about 84 MB, over the 40 MB target. Options are in CLAUDE.md, section 11.
 
 ---
 
@@ -780,7 +780,7 @@ The match reason shown in the UI ([section 3](#3-from-proposal-to-app-signature-
 
 **Capabilities**
 
-1. **Building extrusion.** Buildings are raised 3D shapes drawn by **MapLibre** (`maplibre_gl`, A7) from GeoJSON footprint polygons.
+1. **Building extrusion.** Buildings are raised 3D shapes drawn by **MapLibre** (`org.maplibre.gl:android-sdk`, A7) from GeoJSON footprint polygons.
 2. **Building-level filtering.** Picking a building shows only the items reported there.
 3. **One-tap location tagging.** In the report form, users pick the building and floor on the map, which sets standard location IDs.
 4. **Hotspot coloring.** Buildings shift color with their number of active reports, showing where losses happen most. The count is also written in the panel.
@@ -803,25 +803,25 @@ The match reason shown in the UI ([section 3](#3-from-proposal-to-app-signature-
 
 ## 14. Application Routing and Page Index
 
-Screens are declared in `mobile/lib/app.dart` with `go_router`; paths keep the proposal's routes so links keep their shape. UX notes for each screen are in [section 4](#4-screens).
+Screens are `@Serializable` routes (`navigation/Routes.kt`) in a `navigation-compose` `NavHost` (`CampusTrackrApp.kt`); the five tabs live in a persistent `TabsShell`. The paths below are the proposal's routes, kept as the names of those screens. UX notes for each screen are in [section 4](#4-screens).
 
-| Path | Screen (`mobile/lib/screens/`) | Guard | Purpose |
+| Path | Screen (`ui/screens/`) | Guard | Purpose |
 | :--- | :--- | :--- | :--- |
-| `/` | `browse_screen.dart` | Public | Default screen; searchable directory of all active items (placeholder until A2). |
-| `/browse` | `browse_screen.dart` | Public | Item directory with search, filters and item cards. |
-| `/home` | `home_screen.dart` (A6) | Public | Welcome explaining the report, match, claim and return flow; shown at launch until used, then opened from the header wordmark *(proposed)*. |
-| `/item/:id` | `item_screen.dart` (A2) | Public (claiming requires sign-in) | Item photos, description, location, Return Path and the claim sheet. |
-| `/auth` | `auth_screen.dart` | Public | Sign in, or create an account with consent and confirm it with a 6-digit email code. |
-| `/forgot-password` | `forgot_password_screen.dart` | Public | Email, then the 6-digit code and a new password on one screen *(proposed: replaces the web's emailed link and `/reset-password`)*. |
-| `/report` | `report_screen.dart` (A3) | **Protected** | Four-step report wizard ("I lost something" / "I found something"). |
-| `/account` | `account_screen.dart` (A6) | **Protected** | Profile, avatar, activity statistics, theme setting. |
-| `/manage-dashboard` | `dashboard_screen.dart` (A4) | **Protected** | Three tabs for incoming claims, submitted claims, and filed reports. |
-| `/chat` | `chat_screen.dart` (A5) | **Protected** | The Chat tab: one private chat per approved claim. |
-| `/chat/:id` *(proposed)* | `thread_screen.dart` (A5) | **Protected** (the two people in it) | Real-time messages between the finder and the owner, keyed by the claim id; **Mark as returned**. |
-| `/map` *(proposed)* | `map_screen.dart` (A7) | Public | 3D campus map with building list and floor picker. |
-| `/desk` *(proposed)* | `desk_screen.dart` (A10) | **Protected (desk role)** | Intake and release queue for security desk staff. |
+| `/` | `BrowseScreen.kt` | Public | Default screen; searchable directory of all active items (placeholder until A2). |
+| `/browse` | `BrowseScreen.kt` | Public | Item directory with search, filters and item cards. |
+| `/home` | `HomeScreen.kt` (A6) | Public | Welcome explaining the report, match, claim and return flow; shown at launch until used, then opened from the header wordmark *(proposed)*. |
+| `/item/:id` | `ItemScreen.kt` (A2) | Public (claiming requires sign-in) | Item photos, description, location, Return Path and the claim sheet. |
+| `/auth` | `AuthScreen.kt` | Public | Sign in, or create an account with consent and confirm it with a 6-digit email code. |
+| `/forgot-password` | `ForgotPasswordScreen.kt` | Public | Email, then the 6-digit code and a new password on one screen *(proposed: replaces the web's emailed link and `/reset-password`)*. |
+| `/report` | `ReportScreen.kt` (A3) | **Protected** | Four-step report wizard ("I lost something" / "I found something"). |
+| `/account` | `AccountScreen.kt` (A6) | **Protected** | Profile, avatar, activity statistics, theme setting. |
+| `/manage-dashboard` | `DashboardScreen.kt` (A4) | **Protected** | Three tabs for incoming claims, submitted claims, and filed reports. |
+| `/chat` | `ChatScreen.kt` (A5) | **Protected** | The Chat tab: one private chat per approved claim. |
+| `/chat/:id` *(proposed)* | `ThreadScreen.kt` (A5) | **Protected** (the two people in it) | Real-time messages between the finder and the owner, keyed by the claim id; **Mark as returned**. |
+| `/map` *(proposed)* | `MapScreen.kt` (A7) | Public | 3D campus map with building list and floor picker. |
+| `/desk` *(proposed)* | `DeskScreen.kt` (A10) | **Protected (desk role)** | Intake and release queue for security desk staff. |
 
-Unknown paths open the not-found screen (`not_found_screen.dart`).
+Unknown paths open the not-found screen (`NotFoundScreen.kt`).
 
 ---
 
@@ -948,7 +948,7 @@ erDiagram
 - A trigger creates the profile on sign-up and stores the consent time from the sign-up form.
 - Emails stay in Supabase Auth; no table copies them.
 
-**Seed (`0002_seed.sql`):** generated by `node scripts/gen-seed.mjs` from `campus-map/batstateu-alangilan.geojson` (17 buildings) and `mobile/assets/data/categories.json` (12 categories, the same list the app uses). A unit check fails if the committed file is out of date.
+**Seed (`0002_seed.sql`):** generated by `node scripts/gen-seed.mjs` from `campus-map/batstateu-alangilan.geojson` (17 buildings) and `android/app/src/main/assets/data/categories.json` (12 categories, the same list the app uses). A unit check fails if the committed file is out of date.
 
 **Claims and notifications (`0004_claims.sql`):** `claims` (item, claimant, proof, proof photo path, status `pending` / `approved` / `rejected`, optional rejection reason, decided time) with one pending claim per item; `notifications` (recipient, kind `claim_received` / `claim_approved` / `claim_rejected`, item, claim, read time) with no text. Triggers hold the item (`pending_claim`) when a claim arrives, reopen it on rejection, and write the notifications. A guard trigger lets the finder or desk decide once and the claimant attach one proof photo. Proof photos live in the private `proofs` bucket at `<claim id>/0.webp`, readable by the claimant, the reporter and desk staff through signed links. `my_items()` lists the caller's own reports. Notifications are published to Realtime.
 
@@ -1030,27 +1030,31 @@ erDiagram
 
 ```
 CampusTrackr/
-├── .github/workflows/ci.yml      # Flutter analyze and tests, seed check, demo APK
+├── .github/workflows/ci.yml      # Unit and Compose UI tests, lint, seed check, demo APKs
 ├── campus-map/
 │   └── batstateu-alangilan.geojson  # Source of building and floor data (OpenStreetMap)
-├── mobile/                       # The app (Flutter, Android and iPhone)
-│   ├── pubspec.yaml              # Dependencies and bundled fonts
-│   ├── env.example.json          # Supabase keys template (copy to env.json, gitignored)
-│   ├── android/ · ios/           # Platform projects (launch screen, manifest, predictive back)
-│   ├── assets/fonts/             # Archivo (variable), IBM Plex Mono Medium, OFL licences
-│   ├── assets/data/categories.json  # Category list (also seeds the database)
-│   ├── assets/models/            # all-MiniLM-L6-v2 (int8 ONNX), vocab.txt, NOTICE.txt (A8)
-│   ├── lib/
-│   │   ├── main.dart             # Edge-to-edge, backend start-up
-│   │   ├── app.dart              # Router (go_router) and MaterialApp
-│   │   ├── theme/tokens.dart     # DESIGN.md tokens: AppColors, AppType, radii, motion, theme
-│   │   ├── data/                 # supabase.dart (client or demo mode), auth.dart, format.dart, offline.dart (saved reports, waiting reports, network state; A9)
-│   │   ├── screens/              # home, browse, map, item, report, dashboard, chat, thread, account, desk, desk_intake, auth, forgot_password, not_found
-│   │   └── widgets/
-│   │       ├── ui/               # Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason, Segmented, OfflineBanner
-│   │       ├── form/             # Field, FormError, ConsentCheck
-│   │       └── common/           # AppScaffold, Wordmark, PressScale, PrimaryButton, AuthScope, AccountButton, DemoNotice, StatusChip, ProofPhoto
-│   └── test/                     # Unit and widget tests (accessibility guidelines at 360dp, light and dark)
+├── android/                      # The app (Kotlin + Jetpack Compose, Android)
+│   ├── gradle/libs.versions.toml # Dependency versions
+│   ├── env.example.properties    # Supabase keys template (copy to env.properties, gitignored)
+│   └── app/src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml  # Permissions, launch theme, predictive back
+│       │   ├── res/font/         # archivo.ttf (variable), ibm_plex_mono_medium.ttf
+│       │   ├── assets/data/      # categories.json (also seeds the database), the campus GeoJSON
+│       │   ├── assets/models/    # all-MiniLM-L6-v2 (int8 ONNX), vocab.txt, NOTICE.txt (A8)
+│       │   └── java/io/github/heliokii/campustrackr/
+│       │       ├── MainActivity.kt      # Edge-to-edge, backend start-up
+│       │       ├── CampusTrackrApp.kt   # TabsShell, NavHost, theme, toasts
+│       │       ├── AppContainer.kt      # Manual dependency container
+│       │       ├── navigation/Routes.kt # @Serializable routes, safe ?next= paths
+│       │       ├── theme/Tokens.kt      # DESIGN.md tokens: AppColors, AppType, radii, motion, theme
+│       │       ├── data/                # SupabaseClient (client or demo mode), Auth, Format, Items, Search, Semantic, WordPiece, Claims, Chat, Notifications, Account, Settings, Offline (saved reports, waiting reports, network state; A9), CampusMap, Desk, DemoItems
+│       │       └── ui/
+│       │           ├── screens/         # Home, Browse, Map, Item, ClaimSheet, Report, Dashboard, Chat, Thread, Account, Desk, DeskIntake, Auth, ForgotPassword, NotFound
+│       │           ├── signature/       # Ticket, FoundTag, StatusTag, ReturnPath, FloorPicker, MatchReason, Segmented, OfflineBanner
+│       │           ├── form/            # Field, FormError, InlineError, ConsentCheck, PickerField, SearchField, PhotoField
+│       │           └── common/          # AppScaffold, BottomBar, Wordmark, PressScale, PrimaryButton, ChoiceSheet, AccountButton, DemoNotice, StatusChip, ProofPhoto, ...
+│       └── test/                 # JUnit + Robolectric unit and Compose UI tests (360dp, light and dark, 200% text)
 ├── scripts/gen-seed.mjs          # GeoJSON + categories → 0002_seed.sql (+ gen-seed.test.mjs)
 ├── supabase/
 │   ├── migrations/               # 0001_core.sql to 0014_chat_hide.sql (never edit an applied one)
@@ -1058,25 +1062,22 @@ CampusTrackr/
 │   └── tests/                    # prelude.sql (Supabase stand-ins), rls.sql (assertions)
 ├── CLAUDE.md · DESIGN.md · README.md
 ├── store/                        # release steps, store listing, privacy policy, Data safety answers, pilot data plan (A11)
-├── codemagic.yaml                # iPhone builds to TestFlight on a cloud Mac (A11)
 └── CampusTrackr_Proposal.html · CampusTrackr-Project-Documentation.md
 ```
 
-The retired web app (React, M0 to M2) is kept at git tag `web-m2`.
+The retired web app (React, M0 to M2) is kept at git tag `web-m2`, and the retired Flutter app (A0 to A11, Android and iPhone) at `flutter-v1`.
 
 ---
 
 ## 17. Development Setup
 
-### 17.1 Keys (`mobile/env.json`)
+### 17.1 Keys (`android/env.properties`)
 
-Copy `mobile/env.example.json` to `mobile/env.json` (gitignored) and pass it at build time with `--dart-define-from-file=env.json`. Without it, the app runs in **demo mode**: made-up sample reports and a `DEMO DATA` notice, with accounts turned off.
+Copy `android/env.example.properties` to `android/env.properties` (gitignored). Gradle reads it at build time into `BuildConfig`; a `-PSUPABASE_URL=...` property overrides the file. With the keys blank, the app runs in **demo mode**: made-up sample reports and a `DEMO DATA` notice, with accounts turned off.
 
-```json
-{
-  "SUPABASE_URL": "https://your-project.supabase.co",
-  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_..."
-}
+```properties
+SUPABASE_URL=https://your-project.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
 `SUPABASE_URL` is the API URL, not the dashboard address. The publishable key is the public anon key; never put the secret key in the app. EmailJS keys join this file in A4.
@@ -1085,18 +1086,15 @@ Copy `mobile/env.example.json` to `mobile/env.json` (gitignored) and pass it at 
 
 ### 17.2 CLI commands
 
-Flutter 3.50 stable, Android Studio with the Android SDK (licences accepted), and Node 20+ for the seed script.
+Android Studio with JDK 21 and the Android SDK (API 36 and 37, licences accepted), and Node 20+ for the seed script. Without `ANDROID_HOME`, `android/local.properties` (gitignored) names the SDK with `sdk.dir=`.
 
-| Command (from `mobile/`) | Action |
+| Command (from `android/`) | Action |
 | :--- | :--- |
-| `flutter run` | Runs the app on an Android phone or emulator in demo mode. |
-| `flutter run --dart-define-from-file=env.json` | Runs the app against Supabase. |
-| `flutter analyze` | Static analysis; must pass before any commit. |
-| `flutter test` | Unit and widget tests; must pass before any commit. |
-| `flutter build apk --release --split-per-abi` | Builds one APK per processor type, signed with the debug key unless `android/key.properties` exists, for testers. |
-| `flutter build appbundle --release --dart-define-from-file=env.json` | Builds the app bundle for Google Play, signed with the upload key (`store/README.md`). |
-| `flutter test tool/app_icon_test.dart` | Draws the app icon into the Android and iOS projects, after changing its drawing. |
-| `flutter test tool/screens_test.dart` | Renders every screen on sample data at 360 dp, light and dark, to `build/screens/` (design reviews without a phone; a start for store screenshots). |
+| `./gradlew installDebug` | Installs the app on a connected Android phone or emulator (against Supabase when `env.properties` has keys, demo mode otherwise). |
+| `./gradlew testDebugUnitTest` | Unit and Compose UI tests (Robolectric); must pass before any commit. |
+| `./gradlew lintDebug` | Android lint; must pass before any commit. |
+| `./gradlew assembleRelease` | Builds one APK per processor type, signed with the debug key unless `android/key.properties` exists, for testers. |
+| `./gradlew bundleRelease` | Builds the app bundle for Google Play, signed with the upload key (`store/README.md`). |
 | `node ../scripts/gen-seed.mjs` | Regenerates `0002_seed.sql` after the GeoJSON or categories change. |
 | `node --test ../scripts/gen-seed.test.mjs` | Checks that the seed is up to date. |
 
@@ -1113,42 +1111,41 @@ The app never sends email: it has no other student's address and holds no EmailJ
 
 ## 18. Quality Assurance and CI/CD
 
-### 18.1 Tests (`mobile/test/`)
+### 18.1 Tests (`android/app/src/test/`)
 
-Widget tests run on a 360dp phone in light and dark:
+JUnit 4 with Robolectric, so the Compose UI tests run on the computer without a phone. Screen tests use a 360dp phone (`w360dp-h780dp`) in light and dark, many also at 200% text (`fontScale = 2.0f`), on demo data or stand-ins (`AppHarness.kt`):
 
-- **`app_test.dart`**:
-  - header, one page title, the theme follows the phone;
-  - Flutter's `androidTapTargetGuideline`, `iOSTapTargetGuideline`, `labeledTapTargetGuideline` and `textContrastGuideline` on every screen;
-  - unknown paths show the not-found screen; Sign in opens the account screen and back returns;
-  - the large title collapses into the bar on scroll; every screen lays out at 200% text.
-- **`auth_test.dart`**: sign-in and create-account checks, the messages for failed calls, safe `?next=` paths, and the account screens in demo mode.
-- **`ui_test.dart`** and **`format_test.dart`**: the signature widgets (order, semantics, states) and display helpers.
-- **`wordpiece_test.dart`**: the Dart tokenizer gives Hugging Face's ids for 13 sentences (punctuation, accents, numbers, an email, Chinese characters, an over-long word), cuts long text to 256, and maps a word with no pieces to `[UNK]`.
-- **`semantic_test.dart`**: pooling, BM25, RRF, buildings named in a query, "water bottle" finding the vacuum tumbler by meaning (with stand-in vectors), the reason text, the index reading each report once and again when it changes, and keyword search going on without the model.
-- **`campus_map_test.dart`**: the campus from the bundled GeoJSON (outline, roads, 17 buildings, bounds, centers), one slab per floor with its gap, the picked floor in orange with the floors above it hidden, hotspot tint short of the selection color, open-report counts; the map panel without its map (list, building, floors, View items here, Report here, the picker), the guidelines and 200% text.
-- **`account_test.dart`**: the theme and the welcome survive a restart, initials, the returned count, Account (profile, counts, theme switch, failed load, deleting the account after a confirm, a desk account sent to the security office, the desk link for staff) and Home (both actions), with the guidelines (the delete sheet too) and 200% text.
-- **`report_screen_test.dart`**: the four steps with their checks, values kept going back, links that fill the form, a report kept on the phone when sending gets no answer, and the guidelines on every step.
-- **`chat_test.dart`**: chat rows (who is the finder, newest message first), message checks, merging Realtime messages without duplicates, and the chat list and thread on stand-in data (sending, meeting-point chips, Mark as returned, empty and error states, the guidelines, 200% text).
-- **`ReturnTest.kt`** *(Android)*: both sides confirm and undo in the chat, the second confirmation closes the report, the waiting step and its words, and the two return notifications.
-- **`ReturnAnywhereTest.kt`** *(Android)*: confirm and undo from the item screen and both claim cards, the owner's lost-report checkboxes, and no controls once returned or outside the handover.
-- **`desk_test.dart`**: where an item stands at the desk (on shelf, claim to check, to release, released; a rejected claim puts it back), reading a desk row, the shelf check, and the desk on stand-in data (the tabs, a claim to check, a release and its record, the page for anyone but staff, a failed load, an intake that fails and is tried again with the same report id), with the guidelines and 200% text.
-- **`offline_test.dart`**: a load keeps a copy of the open reports; with no answer (no network, a timeout) the copy comes back with its time and the app is marked offline, while a refusal from the server stays an error; waiting reports go only as their account, a refused one stays while the rest go on, no answer stops the run; report ids are UUID v4; the banner's words. **`browse_test.dart`** and **`report_screen_test.dart`** add the banner (search still works, the guidelines, 200% text) and a report kept on the phone when sending gets no answer (toast, fresh form, waiting note).
+- **`UiScreensTest.kt`**: the signature composables at 360dp in light and dark at 200% text; Home, Browse, Item, Auth, Forgot password and Not found render.
+- **`AppShellTest.kt`**: Browse to an item and back in both themes; stand-in claims, chats and notifications reach their screens.
+- **`LargeTextTest.kt`** and **`TabChromeTest.kt`**: the header, bottom bar, wordmark and handover chips stay whole at 200% text; switching tabs closes the keyboard; the Map tab keeps its header; a picked floor keeps **Use this place** in view.
+- **`AuthAndRoutesTest.kt`**: safe `?next=` paths, sign-up and 6-digit code checks, paths mapped to routes.
+- **`SearchAndFormatTest.kt`**: Manila times and ordinals, "tumbler" and building search, Possible matches, status words, share text.
+- **`WordPieceTest.kt`**: the Kotlin tokenizer gives Hugging Face's ids (`test/resources/wordpiece.json`), lowercases, strips accents, splits punctuation, cuts long text to 256 and maps a word with no pieces to `[UNK]`.
+- **`SemanticTest.kt`**: pooling, BM25, RRF, "water bottle" finding the vacuum tumbler by meaning (with stand-in vectors), the reason text, cached vectors in SQLite, and keyword search going on without the model.
+- **`CampusMapTest.kt`**: the campus and its floor slabs from the bundled GeoJSON.
+- **`ReportTest.kt`** and **`LandingSpotsTest.kt`**: each step's checks, shortcuts that fill the form (Replace or Keep), a failed send that keeps its draft, the queue stopping offline; where Back lands after filing, from each place a report can start.
+- **`ClaimsTest.kt`**, **`CardStatusTest.kt`** and **`ActivityTabTest.kt`**: proof length checks, parsing that keeps proof text private, each card's status from the viewer's side, and which Activity sub-tab opens.
+- **`ChatTest.kt`** and **`ChatHideTest.kt`**: message checks, meeting suggestions, merging Realtime messages without duplicates, and hiding a chat by swipe (Undo, a screen reader action, back on a new message, kept when the hide fails).
+- **`ReturnTest.kt`**, **`ReturnAnywhereTest.kt`** and **`ReturnLiveTest.kt`**: both sides confirm and undo (in the chat, the item screen and both claim cards), the second confirmation closes the report, the waiting step and its words, and the other side's change showing up by itself.
+- **`LiveUpdatesTest.kt`**, **`NotificationsTest.kt`** and **`AnnouncementsTest.kt`**: the change signal updates the bell, cards, item status and chat header; Browse polls; reports are never listened to on Realtime; live changes are announced to screen readers.
+- **`HomeTest.kt`** and **`AccountAndSettingsTest.kt`**: Home's actions and when it counts as seen; initials, the returned count, theme and welcome kept in the settings store.
+- **`DeskTest.kt`**: the shelf check and where a desk item stands (released, approved claim).
+- **`OfflineTest.kt`**: the SQLite store keeps the catalog and waiting reports with photos; a load with no answer or a timeout falls back to the copy; the waiting count while offline; the banner's words.
 - **From A3**, the full journey (sign in, report an item with a photo, see it in the catalog) runs against a test Supabase project.
 
 ### 18.2 GitHub Actions CI (`.github/workflows/ci.yml`)
 
 Runs on every push and pull request to `main`:
 
-1. Checks out the repository and sets up Java 17 and Flutter 3.50.
-2. `flutter pub get`, `flutter analyze`, `flutter test`.
-3. `node --test scripts/gen-seed.test.mjs` (the seed matches the campus data and categories).
-4. `flutter build apk --release --split-per-abi`, uploaded as the `campustrackr-demo-apk` artifact (one APK per processor type; most phones take `app-arm64-v8a-release.apk`) for 14 days. No secrets are needed: CI builds run in demo mode.
+1. Checks out the repository and sets up JDK 21 (Temurin) and Gradle.
+2. `./gradlew testDebugUnitTest lintDebug assembleRelease` from `android/`.
+3. `node --test ../scripts/gen-seed.test.mjs` (the seed matches the campus data and categories).
+4. Uploads the split release APKs as the `campustrackr-android-demo-apk` artifact (one APK per processor type; most phones take `app-arm64-v8a-release.apk`) for 14 days. No secrets are needed: CI builds run in demo mode.
 
 ### 18.3 Design checks
 
 - Contrast of every token pair in [`DESIGN.md`](DESIGN.md) stays at AA in both themes.
-- Flutter's accessibility guidelines run in the widget tests on every screen.
+- The Compose tests check layout at 360dp, both themes and 200% text, and 48dp on key targets. They run no automated contrast or label checks yet (CLAUDE.md, section 11).
 - Screens are checked by eye on a 360dp phone, in light and dark, and at 200% text, on the Android emulator.
 
 ---
@@ -1170,7 +1167,7 @@ Items 1 to 5 and 7 are built into `0001_core.sql` (M1), since the database start
 ### 19.2 Feature enhancements
 
 1. **On-device vector search.** Ship ONNX Runtime with vectors stored in SQLite for offline semantic search, and show the match reason in results (A8).
-2. **3D campus map.** Ship MapLibre (`maplibre_gl`) extrusion layers from the campus footprints, with hotspot coloring and one-tap location tagging (A7).
+2. **3D campus map.** Ship MapLibre (`org.maplibre.gl:android-sdk`) extrusion layers from the campus footprints, with hotspot coloring and one-tap location tagging (A7).
 3. **Security desk role.** Role-based access so desk officers manage storage shelves, intake surrendered items, and settle contested claims (P0 pilot scope).
 4. **Auto-expiry.** Archive unresolved reports after a set academic-term threshold (for example 90 days).
 5. **UI system.** Move the app to the [`DESIGN.md`](DESIGN.md) tokens and signature components (Ticket, Found Tag, Return Path, Floor Picker), light and dark.
@@ -1186,9 +1183,10 @@ Items 1 to 5 and 7 are built into `0001_core.sql` (M1), since the database start
 | **Claim** | A formal request by a user asserting ownership of a found item, supported by proof. |
 | **Design token** | A named design value (color, type size, radius) shared by design and code; defined in [`DESIGN.md`](DESIGN.md). |
 | **Extrusion** | In map rendering, raising a 2D building outline along the vertical axis to make a 3D block. |
-| **Flutter** | Google's toolkit for building one app for Android and iPhone from a single Dart codebase; CampusTrackr's app is built with it. |
+| **Flutter** | Google's toolkit for one app on Android and iPhone from a single Dart codebase; CampusTrackr's A0 to A11 build used it (archived at git tag `flutter-v1`). |
 | **Found tag** | The orange luggage-tag shape that marks a found item in the interface. |
 | **IndexedDB** | A browser database for larger structured data. The proposal's web plan used it for the offline catalog; the app uses SQLite instead. |
+| **Jetpack Compose** | Android's toolkit for building screens in Kotlin code; CampusTrackr's app is built with it. |
 | **Multi-tenancy** | One deployment serving many organizations, with each organization's data kept separate (here, by row-level security). |
 | **ODbL** | **Open Database License.** The license for OpenStreetMap data; it allows reuse with attribution. |
 | **OLTP** | **Online Transaction Processing.** The operational database that handles day-to-day inserts and updates. |

@@ -1,14 +1,10 @@
 # Files graphify skips when building the knowledge graph (gitignore syntax)
 
-# Flutter template icons and launch images: no project knowledge, and each costs a vision pass
+# App icons and launch images: no project knowledge, and each costs a vision pass
 *.png
-mobile/ios/Runner/Assets.xcassets/
 
 # The proposal page is 1.1 MB with inlined map data; its text is in CampusTrackr-Project-Documentation.md
 CampusTrackr_Proposal.html
-
-# Font licences
-mobile/assets/fonts/*.txt
 
 # Graph output
 graphify-out/
