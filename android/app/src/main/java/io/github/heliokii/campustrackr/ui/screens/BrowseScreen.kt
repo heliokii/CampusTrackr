@@ -49,6 +49,7 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.raised
 import io.github.heliokii.campustrackr.ui.common.AccountButton
 import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.ChoiceSheet
@@ -462,7 +463,7 @@ private fun SkeletonCard() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.5.dp, c.line, shape)
+            .raised(c, shape)
             .padding(12.dp)
             .clearAndSetSemantics { },
         horizontalArrangement = Arrangement.spacedBy(14.dp),

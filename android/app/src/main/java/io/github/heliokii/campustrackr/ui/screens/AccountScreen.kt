@@ -60,6 +60,7 @@ import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.Gutter
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.raised
 import io.github.heliokii.campustrackr.theme.ThemeSetting
 import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.ChoiceSheet
@@ -317,7 +318,7 @@ private fun ProfileCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.5.dp, c.line, shape)
+            .raised(c, shape)
             .padding(20.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,

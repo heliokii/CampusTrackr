@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import io.github.heliokii.campustrackr.data.ItemStatus
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.raised
 import io.github.heliokii.campustrackr.ui.common.AccountButton
 import io.github.heliokii.campustrackr.ui.common.AppScaffold
 import io.github.heliokii.campustrackr.ui.common.ItemPhoto
@@ -290,15 +292,16 @@ private fun ChatRow(
     val whenStr = Format.relativeTime(chat.lastActive)
     val status = if (returned) "Returned" else "Approved"
     val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedCornerShape(AppRadius.lg)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .pressScale(interaction)
+            .raised(c, shape, pressed = pressed)
             .clip(shape)
-            .background(c.page)
-            .border(1.5.dp, if (returned) c.line else c.ink, shape)
+            .then(if (returned) Modifier else Modifier.border(1.5.dp, c.ink, shape))
             .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onTap)
             .semantics {
                 contentDescription = "Chat about $name. $status. ${Format.sentence(preview)} $whenStr"
