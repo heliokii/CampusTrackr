@@ -1,11 +1,11 @@
 package io.github.heliokii.campustrackr.ui.common
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -29,8 +29,9 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.raised
 
-/** DESIGN.md filter chip: the contents pill with an ink edge; picked means an ink fill. */
+/** DESIGN.md filter chip: a raised pill; picked means an ink fill. */
 @Composable
 fun PillChip(
     label: String,
@@ -44,16 +45,15 @@ fun PillChip(
     val bg = if (selected) c.ink else c.page
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val edgeColor = if (focused) c.accent else c.ink
-    val edgeWidth = if (focused) 2.dp else 1.5.dp
+    val pressed by interaction.collectIsPressedAsState()
 
     Row(
         modifier = modifier
             .pressScale(interaction)
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .raised(c, CircleShape, pressed = pressed, fill = bg)
             .clip(CircleShape)
-            .background(bg)
-            .border(edgeWidth, edgeColor, CircleShape)
+            .then(if (focused) Modifier.border(2.dp, c.focus, CircleShape) else Modifier)
             .focusable(interactionSource = interaction)
             .clickable(
                 interactionSource = interaction,

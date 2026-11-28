@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.sp
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.inset
 import io.github.heliokii.campustrackr.ui.signature.dashedBorder
 
 /** Empty and error states: one sentence, one next step. Dashed when nothing is there yet. */
@@ -33,8 +34,9 @@ fun Note(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(c.tint)
-            .let { m -> if (dashed) m.dashedBorder(color = c.ink, radius = AppRadius.lg) else m }
+            .background(c.page)
+            .inset(c, shape)
+            .let { m -> if (dashed) m.dashedBorder(color = c.edge, radius = AppRadius.lg) else m }
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

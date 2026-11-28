@@ -1,6 +1,5 @@
 package io.github.heliokii.campustrackr.ui.common
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
@@ -34,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.raised
 
 /** The one primary action of a form: full width, press feedback, and a spinner while it waits. */
 @Composable
@@ -57,14 +57,6 @@ fun PrimaryButton(
         else -> c.ink
     }
     val onFill = if (busy || enabled) c.page else c.page.copy(alpha = 0.55f)
-    val edgeColor = when {
-        focused -> c.accent
-        busy -> c.ink
-        !enabled -> c.ink.copy(alpha = 0.55f)
-        pressed -> c.text
-        else -> c.ink
-    }
-    val edgeWidth = if (focused) 2.dp else 1.5.dp
     val shape = RoundedCornerShape(AppRadius.md)
 
     Box(
@@ -72,9 +64,9 @@ fun PrimaryButton(
             .fillMaxWidth()
             .then(if (enabled) Modifier.pressScale(interaction) else Modifier)
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .raised(c, shape, pressed = enabled && pressed, fill = fill)
             .clip(shape)
-            .background(fill)
-            .border(edgeWidth, edgeColor, shape)
+            .then(if (focused) Modifier.border(2.dp, c.focus, shape) else Modifier)
             .focusable(interactionSource = interaction)
             .clickable(
                 interactionSource = interaction,
@@ -104,7 +96,7 @@ fun PrimaryButton(
     }
 }
 
-/** Secondary outline button (DESIGN.md: Paper fill, ink text, 1.5px ink edge, hover/press Paper Tint). */
+/** Secondary button (DESIGN.md: raised page surface, ink text; pressed sinks into an inset well). */
 @Composable
 fun SecondaryButton(
     onPressed: (() -> Unit)?,
@@ -119,14 +111,7 @@ fun SecondaryButton(
     val pressed by interaction.collectIsPressedAsState()
     val focused by interaction.collectIsFocusedAsState()
 
-    val fill = if (enabled && pressed) c.tint else c.page
     val fg = if (enabled) c.ink else c.ink.copy(alpha = 0.55f)
-    val edgeColor = when {
-        focused -> c.accent
-        enabled -> c.ink
-        else -> c.ink.copy(alpha = 0.55f)
-    }
-    val edgeWidth = if (focused) 2.dp else 1.5.dp
     val shape = RoundedCornerShape(AppRadius.md)
 
     Row(
@@ -134,9 +119,9 @@ fun SecondaryButton(
             .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .then(if (enabled) Modifier.pressScale(interaction) else Modifier)
             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+            .raised(c, shape, pressed = enabled && pressed)
             .clip(shape)
-            .background(fill)
-            .border(edgeWidth, edgeColor, shape)
+            .then(if (focused) Modifier.border(2.dp, c.focus, shape) else Modifier)
             .focusable(interactionSource = interaction)
             .clickable(
                 interactionSource = interaction,

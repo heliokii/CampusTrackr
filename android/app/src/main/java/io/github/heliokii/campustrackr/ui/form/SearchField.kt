@@ -32,8 +32,9 @@ import com.composables.icons.lucide.R as LucideR
 import io.github.heliokii.campustrackr.theme.AppRadius
 import io.github.heliokii.campustrackr.theme.AppType
 import io.github.heliokii.campustrackr.theme.LocalAppColors
+import io.github.heliokii.campustrackr.theme.inset
 
-/** DESIGN.md search field: paper, 1.5px ink edge, 16px radius, the query in ink at 600. */
+/** DESIGN.md search field: an inset well, 1.5px edge, 16px radius, the query in ink at 600. */
 @Composable
 fun SearchField(
     value: String,
@@ -51,7 +52,8 @@ fun SearchField(
             .defaultMinSize(minHeight = 52.dp)
             .clip(shape)
             .background(c.page)
-            .border(if (focused) 2.dp else 1.5.dp, if (focused) c.accent else c.ink, shape)
+            .inset(c, shape)
+            .border(if (focused) 2.dp else 1.5.dp, if (focused) c.focus else c.edge, shape)
             .padding(start = 14.dp, end = if (value.isNotEmpty()) 4.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
