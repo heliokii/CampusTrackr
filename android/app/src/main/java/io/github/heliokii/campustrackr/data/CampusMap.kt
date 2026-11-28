@@ -18,8 +18,8 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 object CampusMapData {
-    val MapGround = Color(0xFFEEF2F7)
-    val MapRoad = Color(0xFFC9D2DE)
+    val MapGround = Color(0xFFE6E8EC)
+    val MapRoad = Color(0xFFCDD1D7)
     val MapSelected = Color(0xFFFFB59A)
     val MapPicked = Color(0xFFFF5B1F)
 

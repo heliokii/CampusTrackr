@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- DESIGN.md page token, so launch and window backgrounds match the first frame -->
-    <color name="page">#FFFFFF</color>
-    <!-- App icon background: DESIGN.md ink -->
-    <color name="ic_launcher_background">#0F1B2D</color>
+    <color name="page">#EEF0F3</color>
+    <!-- App icon background: DESIGN.md ink (graphite) -->
+    <color name="ic_launcher_background">#1B1C1F</color>
 </resources>
