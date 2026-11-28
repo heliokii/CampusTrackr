@@ -586,11 +586,7 @@ fun CampusTrackrApp(
                 val pushMs = 380
                 val popMs = 340
 
-                // Unified back navigation: native Android Back runs the exact same pop transition as in-app Back.
-                BackHandler(enabled = nav.previousBackStackEntry != null) {
-                    nav.popBackStack()
-                }
-
+                // NavHost handles system Back itself, seeking the pop transitions with the swipe (predictive back).
                 NavHost(
                     navController = nav,
                     startDestination = startDest,
