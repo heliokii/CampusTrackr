@@ -37,10 +37,7 @@ Steps for the store releases (A11). The app's side is ready: application ID `io.
 
 ## iPhone (App Store)
 
-1. **Apple Developer Program** ([APPLE ACCOUNT OWNER], USD 99 a year). In App Store Connect, create the app with bundle ID `io.github.heliokii.campustrackr`.
-2. **Codemagic** (a cloud Mac, so no Mac is needed): connect the repository, then in Team settings add an App Store Connect API key integration named `CAMPUSTRACKR_ASC_KEY`, and an environment variable group `supabase` with `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (the public key only). The workflow is in `codemagic.yaml` at the repository root.
-3. Run the `ios-testflight` workflow. It builds, signs and uploads to TestFlight. Add testers in App Store Connect.
-4. Fill App Privacy from `data-safety.md`, the listing from `listing.md`, and the privacy policy URL, then submit for review. Apple checks that accounts can be deleted in the app (Account, Delete account).
+Not built: the Kotlin app is Android only. The Flutter build, with its Codemagic workflow for TestFlight, is archived at git tag `flutter-v1`. The App Store fields in `listing.md` and the App Privacy answers in `data-safety.md` are kept for a later iPhone app.
 
 ## After each release
 
