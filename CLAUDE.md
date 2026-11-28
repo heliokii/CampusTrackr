@@ -27,7 +27,7 @@ Earlier builds are archived at git tags: the React web app (M0 to M2) at `web-m2
 
 | Question | File |
 |---|---|
-| What does it look like? | `DESIGN.md` (normative tokens and components) and `CampusTrackr_Proposal.html` (the reference rendering) |
+| What does it look like? | `DESIGN.md` (normative tokens and components) and `CampusTrackr_Proposal.html` (the reference rendering for motifs and type; its white-and-navy flat palette predates the matte restyle) |
 | What does it do, and for whom? | `CampusTrackr-Project-Documentation.md`, Part I and Part II |
 | How is it built? | `CampusTrackr-Project-Documentation.md`, Part III, and this file |
 
@@ -35,7 +35,7 @@ When they disagree, `DESIGN.md` wins on visuals and the documentation wins on pr
 
 ## 2. Tech stack
 
-- **Framework:** Kotlin + Jetpack Compose (BOM `2026.08.00`, Material 3 primitives styled by `DESIGN.md` with zero ripples/shadows) in `android/`
+- **Framework:** Kotlin + Jetpack Compose (BOM `2026.08.00`, Material 3 primitives styled by `DESIGN.md` with zero ripples and no Material elevation; depth comes from `theme/Depth.kt`) in `android/`
 - **Routing:** `androidx.navigation:navigation-compose` (`AppRoute` `@Serializable` routes + persistent `TabsShell` preserving tab & 3D map state)
 - **State & DI:** `ViewModel`, `StateFlow`, manual `AppContainer` (`AppContainer.kt`); zero Hilt/Koin/KSP codegen
 - **Styling:** `DESIGN.md` tokens in `android/app/src/main/java/io/github/heliokii/campustrackr/theme/Tokens.kt` (`AppColors`, `AppType`, `AppRadius`, `AppMotion`, `CampusTrackrTheme`)
@@ -96,30 +96,33 @@ The bottom bar (A3) holds Browse, Map, Report, Activity and Chat; the header hol
 
 ## 5. Design principles
 
-**North Star: "The Way Back."** Paper and navy ink, one found-tag orange, lost-and-found shapes (tag, ticket, dashed path, floor slabs). Read `DESIGN.md` before any UI work.
+**North Star: "The Way Back."** Matte paper and graphite ink, soft raised and inset surfaces, one found-tag orange, lost-and-found shapes (tag, ticket, dashed path, floor slabs). Read `DESIGN.md` before any UI work.
 
 | Token | Light | Dark **(proposed)** | Use |
 |---|---|---|---|
-| `page` | `#FFFFFF` | `#0F1B2D` | background |
-| `tint` | `#F1F4F8` | `#1A2940` | solid cards, hover, incoming bubble |
-| `tint2` | `#E3E9F1` | `#22324A` | thumbnails, deeper fills |
-| `ink` | `#0F1B2D` | `#FFFFFF` | headings, control edges, primary buttons |
-| `text` | `#2A3647` | `#C9D3E0` | body copy |
-| `muted` | `#5B6879` | `#AAB6C6` | secondary text |
-| `line` | `#D3DAE4` | `#33445E` | decorative rules only |
-| `accent` | `#FF5B1F` | `#FF5B1F` | found, picked, now; focus edge |
-| `accentInk` | `#B93A0B` | `#FF7A45` | small orange text |
-| `inverse` | `#0F1B2D` | `#22324A` | dark cards, toasts, "The need" block |
-| `inverseText` | `#D5DDE8` | `#C9D3E0` | body text on inverse |
-| `danger` **(proposed)** | `#C0262D` | `#FF8A80` | form errors only |
+| `page` | `#EEF0F3` | `#1B1C1F` | background and every raised or inset surface |
+| `tint` | `#E4E7EC` | `#232528` | solid cards, incoming bubble |
+| `tint2` | `#D9DDE3` | `#2C2E32` | thumbnails, deeper fills |
+| `ink` | `#1B1C1F` | `#EDEDEB` | headings, primary buttons, edges of cards that need action |
+| `text` | `#2E3238` | `#C9CACD` | body copy |
+| `muted` | `#575C64` | `#A0A3A9` | secondary text |
+| `line` | `#D3D7DD` | `#2F3135` | decorative rules only |
+| `edge` **(proposed)** | `#7E848D` | `#6E727A` | 3:1 edge of fields, pickers, checkboxes |
+| `focus` **(proposed)** | `#A8350A` | `#FF5B1F` | 2px focus edge |
+| `accent` | `#FF5B1F` | `#FF5B1F` | found, picked, now |
+| `accentInk` | `#A8350A` | `#FF7A45` | small orange text, thin orange lines on light |
+| `inverse` | `#1B1C1F` | `#2C2E32` | dark cards, toasts, "The need" block |
+| `inverseText` | `#D4D5D8` | `#C9CACD` | body text on inverse |
+| `danger` **(proposed)** | `#B3222A` | `#FF8A80` | form errors only |
+| `shadeLight`, `shadeDark` **(proposed)** | white 90%, `#B8BEC7` 60% | `#2A2C30`, `#0B0C0D` 80% | the raised/inset shadow pair only |
 
 **Wiring:** every token is a field of `AppColors` in `android/app/src/main/java/io/github/heliokii/campustrackr/theme/Tokens.kt` (`AppColors.Light`, `AppColors.Dark`); composables read `LocalAppColors.current`. Type styles are `AppType` (Archivo with weight and width axes, IBM Plex Mono stamps); `CampusTrackrTheme(themeSetting)` builds the Material 3 theme. Theme follows the phone until the user picks System / Light / Dark in Account (A6).
 
 **Rules**
 - **One Orange Rule:** orange means found, picked or now. Never a button fill, decoration or section background; one orange element per component.
 - **Rust for Words:** orange text under 24px on light surfaces uses `accentInk`.
-- **Ink Edge:** every control has a 1.5px ink edge; `line` is decoration only.
-- **Flat Paper:** no shadows, no gradients, no glass blur. Depth = tint layers and ink rules.
+- **Edge:** fields, pickers, checkboxes and the photo dropzone keep a 1.5px `edge` (3:1); buttons, chips and cards need none. `line` is decoration only.
+- **Soft Press:** one light source (top left), one shadow pair: `Modifier.raised` at rest, `Modifier.inset` when pressed, picked or holding input (`theme/Depth.kt`; put `raised` before `clip`). No other shadows, no gradients, no glass blur, no colored shadows. Depth never carries a state alone.
 - **Dashed means unfinished:** dashed lines mark open paths (open reports, empty dropzones, future phases).
 - **Numbers everywhere:** a ticket above the page title when it carries data the title doesn't (`REPORT · 02 / 04`, `FOUND · CICS · 3F`, a count), two-digit indexes, `3F` floor names, tabular figures on anything that counts.
 - **Type:** Archivo for everything readable, width axis 104–120% on headings only; IBM Plex Mono 500 uppercase for labels and stamps, never sentences.
@@ -226,7 +229,8 @@ android/
 - [ ] Email wording for `return_confirmed` and `returned` (placeholders in `notify-email`), their EmailJS templates and the secrets `EMAILJS_TEMPLATE_RETURN_CONFIRMED` and `EMAILJS_TEMPLATE_RETURNED`
 - [ ] Offline (A9): offline cards show the category placeholder (photos aren't cached on the phone); a queued report the server keeps refusing stays counted with no way to discard it; a half-filled form isn't kept across a restart
 - [ ] Before the pilot: keep the session in encrypted storage (supabase-kt keeps it in SharedPreferences by default, sandboxed but not encrypted), add crash reporting, and honor the phone's Bold Text setting (the variable font's weight is set explicitly)
-- [ ] Automated accessibility checks in the Compose tests (contrast, labels, 48dp targets on every screen and sheet in both themes), which the Flutter build had
+- [ ] Automated accessibility checks in the Compose tests (contrast, labels, 48dp targets on every screen and sheet in both themes), which the Flutter build had. Token contrast is covered by `TokensContrastTest`; rendered screens are not
+- [ ] Matte restyle (2026-11-28): tune `shadeLight` / `shadeDark` on a real phone in both themes (checked only in Robolectric renders), and check that Browse scrolls smoothly with two blurred shadows per card on a mid-range Android
 
 ## 12. Build plan
 

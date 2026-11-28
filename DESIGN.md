@@ -1,34 +1,44 @@
 ---
 name: CampusTrackr
-description: A lost and found that gets things back to their owners. The visual system of the CS Bootcamp 2026 proposal, carried into the app.
+description: A lost and found that gets things back to their owners. The visual system of the CS Bootcamp 2026 proposal, carried into the app in matte, soft-pressed surfaces.
 colors:
-  page: "#FFFFFF"
-  tint: "#F1F4F8"
-  tint-2: "#E3E9F1"
-  ink: "#0F1B2D"
-  text: "#2A3647"
-  muted: "#5B6879"
-  line: "#D3DAE4"
+  page: "#EEF0F3"
+  tint: "#E4E7EC"
+  tint-2: "#D9DDE3"
+  ink: "#1B1C1F"
+  text: "#2E3238"
+  muted: "#575C64"
+  line: "#D3D7DD"
+  edge: "#7E848D"
+  focus: "#A8350A"
   accent: "#FF5B1F"
-  accent-ink: "#B93A0B"
-  inverse: "#0F1B2D"
-  inverse-text: "#D5DDE8"
-  inverse-muted: "#AAB6C6"
-  danger: "#C0262D"
-  map-ground: "#EEF2F7"
-  map-road: "#C9D2DE"
+  accent-ink: "#A8350A"
+  inverse: "#1B1C1F"
+  inverse-text: "#D4D5D8"
+  inverse-muted: "#A8ABB0"
+  danger: "#B3222A"
+  shade-light: "#FFFFFFE6"
+  shade-dark: "#B8BEC799"
+  map-ground: "#E6E8EC"
+  map-road: "#CDD1D7"
   map-floor-selected: "#FFB59A"
   map-floor-hover: "#8FA6C4"
-  page-dark: "#0F1B2D"
-  tint-dark: "#1A2940"
-  tint-2-dark: "#22324A"
-  ink-dark: "#FFFFFF"
-  text-dark: "#C9D3E0"
-  muted-dark: "#AAB6C6"
-  line-dark: "#33445E"
+  page-dark: "#1B1C1F"
+  tint-dark: "#232528"
+  tint-2-dark: "#2C2E32"
+  ink-dark: "#EDEDEB"
+  text-dark: "#C9CACD"
+  muted-dark: "#A0A3A9"
+  line-dark: "#2F3135"
+  edge-dark: "#6E727A"
+  focus-dark: "#FF5B1F"
   accent-ink-dark: "#FF7A45"
-  inverse-dark: "#22324A"
+  inverse-dark: "#2C2E32"
+  inverse-text-dark: "#C9CACD"
+  inverse-muted-dark: "#A0A3A9"
   danger-dark: "#FF8A80"
+  shade-light-dark: "#2A2C30"
+  shade-dark-dark: "#0B0C0DCC"
 typography:
   wordmark:
     fontFamily: "Archivo, Segoe UI, system-ui, -apple-system, Roboto, Arial, sans-serif"
@@ -230,7 +240,7 @@ components:
     rounded: "{rounded.md}"
     padding: "7px 8px"
   tabs-track:
-    backgroundColor: "{colors.tint}"
+    backgroundColor: "{colors.page}"
     rounded: "{rounded.tabs}"
     padding: "3px"
   tab-selected:
@@ -268,51 +278,54 @@ components:
 
 # Design System: CampusTrackr
 
-This file is the source of truth for how CampusTrackr looks. The tokens in the frontmatter are normative; the prose explains where and why to use them. Everything here is taken from `CampusTrackr_Proposal.html` unless it is marked **(proposed)**, which means it extends the proposal into app screens the proposal did not draw. Product facts live in `CampusTrackr-Project-Documentation.md`; build rules live in `CLAUDE.md`.
+This file is the source of truth for how CampusTrackr looks. The tokens in the frontmatter are normative; the prose explains where and why to use them. Everything here is taken from `CampusTrackr_Proposal.html` unless it is marked **(proposed)**, which means it extends the proposal into app screens the proposal did not draw. The one deliberate departure: the palette and depth (matte neutrals, soft raised and inset surfaces) replace the proposal's white-and-navy flat paper (decided 2026-11-28). The motifs, the type and the orange are still the proposal's. Product facts live in `CampusTrackr-Project-Documentation.md`; build rules live in `CLAUDE.md`.
 
 ## Overview
 
 **Creative North Star: "The Way Back"**
 
-Every lost thing deserves a way back. The system draws that path. A found item is an orange tag tied to a string; a report is a numbered ticket; the route from finder to owner is a dashed line that turns solid as each step completes, and the last stop is orange. The page itself is quiet paper and navy ink, the materials of a lost-and-found desk: logbook tables, mono stamps, cards with plain ruled edges. Nothing competes with the moment an item is found.
+Every lost thing deserves a way back. The system draws that path. A found item is an orange tag tied to a string; a report is a numbered ticket; the route from finder to owner is a dashed line that turns solid as each step completes, and the last stop is orange. The page itself is matte paper and graphite ink, the materials of a lost-and-found desk: logbook tables, mono stamps, cards pressed softly out of the page. Nothing competes with the moment an item is found.
 
-The world is calm, precise and a little tactile. Type does most of the work: a wide, heavy Archivo for headings, a small uppercase IBM Plex Mono for every label, counter and stamp. Color is almost absent: navy and its grays carry structure, and one hot orange means "found, picked, or now" (the found item, the chosen floor, the current step, the new message). Depth comes from flat tint layers and ink rules, never from shadows.
+The world is calm, precise and a little tactile. Type does most of the work: a wide, heavy Archivo for headings, a small uppercase IBM Plex Mono for every label, counter and stamp. Color is almost absent: graphite and its neutral grays carry structure, and one hot orange means "found, picked, or now" (the found item, the chosen floor, the current step, the new message). Depth is soft and physical: surfaces rise out of the page at rest and sink into it when pressed, lit from the top left, like embossed card stock.
 
 Motion is slow to arrive and quick to leave. Content rises a few pixels into place, the map glides to a building, the campus dot field leans toward the cursor and settles. All of it stops under reduced motion, and the interface reads the same without it.
 
 **Key Characteristics:**
-- Paper and navy ink with one orange signal; orange marks state, never decoration.
+- Matte paper and graphite ink with one orange signal; orange marks state, never decoration.
 - Archivo, wide and heavy, for headings; IBM Plex Mono, uppercase, for labels, counters and stamps.
 - Signature shapes from the lost-and-found world: the found tag, the ticket, the dashed return path, skewed floor slabs.
-- Flat surfaces; 1.5px ink and hairline rules carry structure.
+- Soft surfaces: raised at rest, inset when pressed, picked or holding input; fields keep a 3:1 edge.
 - Numbering everywhere: `A`, `01 / 09`, `H.1`, `3F`.
 - Works offline, in a dead zone, on a cheap phone, in bright sun: contrast and clarity before flourish.
 
 ## Colors
 
-A cool paper-and-navy neutral set with a single found-tag orange.
+A neutral matte set, off-white by day and charcoal by night, with a single found-tag orange.
 
 ### Primary
-- **Found-Tag Orange** (`accent`): the found item, the selected floor, the current or final step, unread counts, the focus ring, the ticket number block. Fills and large type only on light surfaces, because it is 3.1:1 on white. On navy it passes for any size (5.6:1).
-- **Tag Rust** (`accent-ink`): orange for small text on light surfaces: kickers such as `H.2`, problem indexes `01`, the "Same meaning" chip, the floor name in the map panel. 5.7:1 on page, 5.2:1 on tint.
-- **Ember** (`accent-ink-dark`, proposed): Tag Rust's role in the dark theme. 6.7:1 on the dark page, 5.0:1 on the darkest raised surface.
+- **Found-Tag Orange** (`accent`): the found item, the selected floor, the current or final step, unread counts, the focus ring, the ticket number block. Fills and large type only on light surfaces, because it is 2.7:1 on the matte page. On the charcoal page it passes for any size (5.5:1).
+- **Tag Rust** (`accent-ink`): orange for small text on light surfaces: kickers such as `H.2`, problem indexes `01`, the "Same meaning" chip, the floor name in the map panel. 5.8:1 on page, 5.3:1 on tint, 4.9:1 on deep tint.
+- **Ember** (`accent-ink-dark`, proposed): Tag Rust's role in the dark theme. 6.6:1 on the dark page, 5.3:1 on the deepest raised surface.
 
 ### Neutral
-- **Paper** (`page`): page and card background.
-- **Paper Tint** (`tint`): solid cards, the demo panel, hover fills, the selected list row, the incoming chat bubble.
+- **Matte Paper** (`page`): the page and every raised or inset surface on it. Off-white on purpose: a white highlight can't show on pure white.
+- **Paper Tint** (`tint`): solid cards, the demo panel, the map list's current row, the incoming chat bubble.
 - **Deep Tint** (`tint-2`): thumbnails, the campus site fill, one step deeper than tint.
-- **Harbor Ink** (`ink`): headings, control borders, primary buttons, the ticket meta strip, the dark card, the outgoing chat bubble. 17.3:1 on page.
-- **Slate Text** (`text`): body copy. 12.2:1 on page.
-- **Slate Muted** (`muted`): secondary text, table headers, figure captions, timestamps. 5.7:1 on page, 4.7:1 on deep tint (its lowest allowed surface).
-- **Hairline** (`line`): card edges at rest, table row rules, dashed section separators. 1.4:1, so it is decoration only, never the only edge of a control.
+- **Graphite Ink** (`ink`): headings, primary button fills, the ticket meta strip, the dark card, the outgoing chat bubble, the edge of a card that needs action. 14.9:1 on page.
+- **Text** (`text`): body copy. 11.3:1 on page.
+- **Muted** (`muted`): secondary text, table headers, figure captions, timestamps. 5.9:1 on page, 4.9:1 on deep tint (its lowest allowed surface).
+- **Hairline** (`line`): table row rules, dashed section separators, the header rule while content scrolls under it. Decoration only, never the only edge of a control.
+- **Edge** (`edge`, proposed): the 1.5px edge of fields, search, pickers and the photo dropzone. 3.3:1 on page, 3.0:1 on tint, so an empty field still shows.
+- **Focus** (`focus`, proposed): the 2px focus edge. Tag Rust on the light page (Found-Tag Orange is only 2.7:1 there), Found-Tag Orange on the dark page.
+- **Shades** (`shade-light`, `shade-dark`, proposed): the one highlight and shadow pair behind every raised and inset surface (see Elevation & Depth). Never used as fills or text.
 
-### Inverse (navy surfaces inside a light page)
+### Inverse (graphite surfaces inside a light page)
 - **Inverse** (`inverse`): the dark card, "The need" block, the business model value proposition, toasts.
-- **Inverse Text** (`inverse-text`): body text on inverse, 12.6:1. Headings on inverse are Paper.
-- **Inverse Muted** (`inverse-muted`): mono labels on inverse, 8.4:1.
+- **Inverse Text** (`inverse-text`): body text on inverse, 11.6:1. Headings on inverse are white.
+- **Inverse Muted** (`inverse-muted`): mono labels on inverse, 7.4:1.
 
 ### Status (proposed)
-- **Alert Red** (`danger`, dark: `danger-dark`): form errors and invalid field edges only. Always paired with an icon and words, never color alone. 5.9:1 on page, 7.6:1 on the dark page. It is not used for "lost" items: lost and found differ by label and tag shape, not by red versus orange.
+- **Alert Red** (`danger`, dark: `danger-dark`): form errors and invalid field edges only. Always paired with an icon and words, never color alone. 5.8:1 on page, 7.5:1 on the dark page. It is not used for "lost" items: lost and found differ by label and tag shape, not by red versus orange.
 
 ### Map
 - **Map Ground** (`map-ground`), **Map Road** (`map-road`): the campus base layer.
@@ -320,15 +333,15 @@ A cool paper-and-navy neutral set with a single found-tag orange.
 - Building pastels (data colors, not UI tokens; each pair alternates by floor): `#C9D6E8/#B7C7DE`, `#D7CFE6/#C7BDDB`, `#CDE3D6/#BAD6C5`, `#E6DACA/#DACBB6`, `#E4CDD5/#D8BAC5`, `#D0E1E6/#BCD3DA`.
 - Hotspot heat (proposed): tint the building's top floor from its pastel toward Selected Building as its active-report count rises; the count is also shown as text in the panel.
 
-### Dark theme (proposed, from the proposal's Theme section)
-The `-dark` keys replace their light twins when `data-theme="dark"` is set on `<html>`. Night Page (`page-dark`) is Harbor Ink; raised surfaces step up through `tint-dark` and `tint-2-dark`; `ink-dark` turns white so headings, borders and primary buttons invert; `line-dark` is the rule color. Found-Tag Orange stays the same. Inverse surfaces become `inverse-dark`, a raised navy, not white. Checked pairs: text-dark on page-dark 11.4:1, muted-dark on tint-2-dark 6.3:1, ink-dark on tint-dark 14.6:1, accent on page-dark 5.6:1 (on tint-2-dark 4.2:1, so large type or fills only there).
+### Dark theme (proposed): matte black
+The `-dark` keys replace their light twins in the dark theme. Night Page (`page-dark`) is charcoal, not pure black, because a shadow can't show on black; deeper fills step up through `tint-dark` and `tint-2-dark`; `ink-dark` turns off-white so headings and primary buttons invert; `line-dark` is the rule color. Found-Tag Orange stays the same. Inverse surfaces become `inverse-dark`, a lighter charcoal, not white. On charcoal the shade is faint, so depth comes mostly from the highlight (`shade-light-dark`). Checked pairs: text-dark on page-dark 10.4:1, muted-dark on tint-2-dark 5.4:1, ink-dark on tint-dark 13.1:1, accent on page-dark 5.5:1 (on tint-2-dark 4.4:1, so large type or fills only there). `TokensContrastTest` asserts the AA pairs of both themes.
 
 ### Named Rules
 **The One Orange Rule.** Orange has one meaning: found, picked, or now. It belongs to found tags, the selected floor or row, the current or final step, unread counts, the ticket number block and the focus ring. It is never a generic button fill, a decoration or a section background, and within one component only one element is orange.
 
-**The Rust for Words Rule.** Orange text under 24px (or under 18.66px bold) on a light surface uses Tag Rust, never Found-Tag Orange.
+**The Rust for Words Rule.** Orange text under 24px (or under 18.66px bold) on a light surface uses Tag Rust, never Found-Tag Orange. So do thin orange lines that carry state on the light page: the focus edge and the picked report type's edge.
 
-**The Ink Edge Rule.** Every interactive control (input, outline button, floor button, search field) has a 1.5px Harbor Ink edge, because Hairline fails the 3:1 non-text contrast minimum. Hairline is for resting cards and rules only.
+**The Edge Rule.** Anything you type into or pick from (input, textarea, search field, picker, checkbox, photo dropzone) keeps a 1.5px `edge`, because a soft shadow alone fails the 3:1 non-text contrast minimum and an empty field would vanish. Buttons, chips and cards are named by their label and need no edge. A card that still needs the student's action (an open chat, a pending claim, an item to release) carries a 1.5px ink edge on top of its raised surface. Hairline is for rules only.
 
 ## Typography
 
@@ -367,14 +380,16 @@ The `-dark` keys replace their light twins when `data-theme="dark"` is set on `<
 - **Rhythm:** 18px between stacked paragraphs, 22px card padding, 44 to 56px between a heading block and its content.
 - **Measure:** body at most 64ch, lead at most 56ch, headlines at most 19ch.
 - **Sideways mode** (the proposal's horizontal desktop scroll) belongs to the proposal page only. App screens scroll vertically.
-- **Native app (proposed):** the same tokens live in `android/app/src/main/java/io/github/heliokii/campustrackr/theme/Tokens.kt` (`AppColors`, `AppType`). Phone sizes are the clamp() values at 360px. Controls are 48dp tall, Android's minimum touch target, instead of 44px. Compose has no `text-transform`, so stamps are uppercased in code and screen readers get the original case. Focus shows a 2px orange edge on the control instead of an offset outline. The app is Android only (the Flutter build for iPhone is archived at git tag `flutter-v1`); behavior follows Android: the page title starts large and collapses into the 64px bar on scroll (the bar's hairline appears only while content is under it), back is predictive back, and picks, errors and successes come with a light haptic.
+- **Native app (proposed):** the same tokens live in `android/app/src/main/java/io/github/heliokii/campustrackr/theme/Tokens.kt` (`AppColors`, `AppType`). Phone sizes are the clamp() values at 360px. Controls are 48dp tall, Android's minimum touch target, instead of 44px. Compose has no `text-transform`, so stamps are uppercased in code and screen readers get the original case. Focus shows a 2px `focus` edge on the control instead of an offset outline. The app is Android only (the Flutter build for iPhone is archived at git tag `flutter-v1`); behavior follows Android: the page title starts large and collapses into the 64px bar on scroll (the bar's hairline appears only while content is under it), back is predictive back, and picks, errors and successes come with a light haptic.
 
 ## Elevation & Depth
 
-Flat by design. There are no shadows anywhere. Depth comes from tonal layers (Paper → Paper Tint → Deep Tint → Harbor Ink) and from rules: a 1.5px ink rule opens a list or table, 1px Hairline rules separate its rows, a 2px dashed rule separates sections. Overlays such as the map panel, modals and toasts separate themselves with an ink edge or an inverse fill, not a cast shadow. The only true depth is the 3D map, where buildings rise as extruded floors.
+Soft by design (proposed, decided 2026-11-28; replaces the proposal's flat paper). Every surface is pressed out of one matte sheet. A **raised** surface casts a highlight up-left (`shade-light`) and a shadow down-right (`shade-dark`): 10dp blur, 4dp offset. An **inset** surface carries the same pair inside its edge: 6dp blur, 3dp offset. Raised means resting and tappable: cards, buttons, chips, the tab thumb, floor slabs. Inset means pressed, picked or holding input: a pressed button or card, the picked floor, the picked report type, fields, the tab track, notes, the selected sheet row. Rules still structure lists and tables: a 1.5px ink rule opens a list or table, 1px Hairline rules separate its rows, a 2px dashed rule separates sections. Overlays (sheets, dialogs, toasts, the map panel) separate themselves with a scrim, an ink edge or an inverse fill. The found tag casts one soft shadow with no highlight, like a real tag lying on the desk. The bottom bar casts a soft shadow upward instead of a hairline. The 3D map keeps its extruded floors.
+
+In code: `Modifier.raised(c, shape, pressed)` and `Modifier.inset(c, shape)` in `android/app/src/main/java/io/github/heliokii/campustrackr/theme/Depth.kt`, built on Compose's `dropShadow` and `innerShadow`. Put `raised` before `clip`, or the clip cuts the shadow off.
 
 ### Named Rules
-**The Flat Paper Rule.** Surfaces are paper on a desk. If something needs to stand out, give it an ink edge, a tint step or an inverse fill. Never add `box-shadow` for elevation. Inset rings are allowed for state (the "hot" chip, the selected list row's left bar).
+**The Soft Press Rule.** One light source, top left, and one shadow pair for the whole app. Raised at rest, inset when pressed or picked. No other shadows: no Material elevation, no colored or orange shadows, no glows, no gradients, no glass blur. Depth never carries a state alone: a pick also changes the fill, the edge or the words.
 
 ## Shapes
 
@@ -393,46 +408,46 @@ Flat by design. There are no shadows anywhere. Depth comes from tonal layers (Pa
 ### Buttons
 Plain and firm, like a counter bell.
 - **Shape:** gently rounded (9px), 44px tall, label in Body UI weight 600.
-- **Primary:** Harbor Ink fill, Paper text. Hover lightens to Slate Text. One primary per view.
-- **Secondary:** Paper fill, ink text, 1.5px ink edge. Hover fills Paper Tint.
+- **Primary:** Graphite Ink fill, Paper text, raised. Pressed it lightens to Text and sinks inset. One primary per view.
+- **Secondary:** Paper fill, ink text, raised, no edge. Pressed it sinks inset.
 - **Press:** `scale(0.96)` on `:active`, transition on `transform` only. Disabled: 55% opacity and `cursor: not-allowed`, with the reason in nearby text.
 - **No orange buttons.** Actions are ink; orange is a state.
 
 ### Chips
 - **Default:** Paper Tint fill, ink mono label, 6px radius. Categories and plain metadata.
-- **Ink:** Harbor Ink fill, white label. Primary groupings ("Primary", "Desk").
+- **Ink:** Graphite Ink fill, white label. Primary groupings ("Primary", "Desk").
 - **Hot:** transparent with a 1.5px inset orange ring and Tag Rust text. The one highlighted fact in a group ("Same meaning · 0 shared words", "Future", "P0 · Now").
-- **Filter chips (proposed):** the contents pill shape; selected state uses an ink fill with white text and `aria-pressed="true"`.
+- **Filter chips (proposed):** a raised pill; selected state uses an ink fill with white text and `aria-pressed="true"`; pressed it sinks inset.
 
 ### Cards / Containers
 - **Corner Style:** 14px.
-- **Default:** Paper with a 1.5px Hairline edge, 22px padding. A mono kicker or number sits top left, a two-digit number top right in features.
+- **Default:** Paper, raised, no edge, 22px padding. A mono kicker or number sits top left, a two-digit number top right in features.
 - **Solid:** Paper Tint, no edge. Secondary or "coming next" content.
 - **Dark:** Inverse fill, Paper headings, Inverse Text body, Inverse Muted labels. One per group at most, for the feature that deserves the stage (the 3D map).
-- **Item card (proposed):** photo on top (4:3, 1px inside outline at 10% black, 10% white in dark), a small status tag (tag silhouette with a punched hole: **Found** in orange with navy text, **Lost** in an ink fill with paper text), title, `CICS · 3F` in muted mono, relative time in tabular numbers. A grid of found items reads like a lost-and-found shelf.
-- **Item card on phones (proposed):** a compact row so about five reports fit on a screen: Paper card with a 1.5px Hairline edge and 14px radius, an 88px square thumbnail on the left (9px radius, Deep Tint with the category icon when there is no photo), then the status tag, the title (18px, up to 3 lines), `CICS · 3F · 2 HOURS AGO` in muted mono and the match reason. The whole card is one button for screen readers, with the place said in words. The item screen keeps the large photo (4:3; 2:1 for the empty placeholder).
+- **Item card (proposed):** photo on top (4:3, 1px inside outline at 10% black, 10% white in dark), a small status tag (tag silhouette with a punched hole: **Found** in orange with graphite text, **Lost** in an ink fill with paper text), title, `CICS · 3F` in muted mono, relative time in tabular numbers. A grid of found items reads like a lost-and-found shelf.
+- **Item card on phones (proposed):** a compact row so about five reports fit on a screen: a raised Paper card with a 14px radius (inset while pressed), an 88px square thumbnail on the left (9px radius, Deep Tint with the category icon when there is no photo), then the status tag, the title (18px, up to 3 lines), `CICS · 3F · 2 HOURS AGO` in muted mono and the match reason. The whole card is one button for screen readers, with the place said in words. The item screen keeps the large photo (4:3; 2:1 for the empty placeholder).
 
 ### Inputs / Fields
-- **Search field:** Paper, 1.5px ink edge, 16px radius, search icon at 20px with a 2.2 stroke, query in ink weight 600. Results sit in the same frame, separated by Hairline rules; weak matches drop to 55% opacity. A blinking orange caret appears only in the static demo.
-- **Text input / textarea (proposed):** Paper, 1.5px ink edge, 9px radius, 48px tall, Body UI text. Label above in Body UI weight 600; helper text below in muted 14px.
-- **Focus:** 2px Found-Tag Orange outline, 3px offset. Never remove it.
+- **Search field:** an inset Paper well, 1.5px `edge`, 16px radius, search icon at 20px with a 2.2 stroke, query in ink weight 600. Results sit in the same frame, separated by Hairline rules; weak matches drop to 55% opacity. A blinking orange caret appears only in the static demo.
+- **Text input / textarea (proposed):** an inset Paper well, 1.5px `edge`, 9px radius, 48px tall, Body UI text. Label above in Body UI weight 600; helper text below in muted 14px.
+- **Focus:** 2px `focus` edge (Tag Rust on the light page, Found-Tag Orange on the dark one). Never remove it.
 - **Error (proposed):** edge becomes Alert Red at 2px; message below with an alert icon, linked by `aria-describedby`. Values are kept.
 - **Disabled:** Paper Tint fill, muted text.
 
 ### Navigation
 - **Contents pills:** pill links with an ink number disc; hover darkens the edge to ink and fills Paper Tint.
 - **List rows:** the map's building list. Hover fills Paper Tint; the current row gets Paper Tint plus a 3px orange inset bar on the left and `aria-current="true"`.
-- **Tabs (proposed):** a segmented control on a Paper Tint track (12px radius, 3px padding) with a Paper pill (9px) that slides to the selected tab. Counts sit in tabular mono beside labels.
-- **Bottom bar (proposed, under 680px):** five labeled icons, active item ink with an orange 3px top bar, others muted. In the app the bar is 48px wide, centered over the icon, and the targets are at least 64dp tall. Labels stay on one line, so their text stops growing at 130%; the app header's wordmark shrinks instead of clipping.
+- **Tabs (proposed):** a segmented control on an inset Paper track (12px radius, 3px padding) with a raised Paper pill (9px) that slides to the selected tab. Counts sit in tabular mono beside labels.
+- **Bottom bar (proposed, under 680px):** five labeled icons, active item ink with an orange 3px top bar, others muted. In the app the bar is 48px wide, centered over the icon, and the targets are at least 64dp tall. The bar casts a soft shadow upward instead of a top hairline. Labels stay on one line, so their text stops growing at 130%; the app header's wordmark shrinks instead of clipping.
 
 ### Ticket (signature)
 The section and page kicker. A letter, step number or 20px icon in the orange block; label and counter (`02 / 09`, `Report · 03 / 04`, `Found · CICS · 3F`) in the ink strip, the counter in Inverse Muted. One ticket per page or section, above the heading, and only when it carries information the heading doesn't (a count, a step, a status, a place). Never a label that repeats the heading.
 
 ### Found Tag (signature)
-The item's identity card: a definition list (Category, Where, When, Status) on an orange tag with a string. Used on the cover, the item details header, and the report review step. Text on the tag is always Harbor Ink (5.6:1).
+The item's identity card: a definition list (Category, Where, When, Status) on an orange tag with a string. Used on the cover, the item details header, and the report review step. Text on the tag is always Graphite (5.5:1). The tag casts one soft shadow, like a real tag on the desk.
 
 ### Floor Picker (signature)
-Skewed slab buttons, top floor first in the DOM order the eye expects (highest at top), plus an "All floors" dashed button. Pressed floor fills orange and carries `aria-pressed="true"`. 26px tall in the dense desktop map panel; 44px tall on touch and in the report form.
+Skewed slab buttons, top floor first in the DOM order the eye expects (highest at top), plus an "All floors" dashed button. Floors rest raised; the pressed floor fills orange, sinks inset and carries `aria-pressed="true"`. "All floors" stays flat with its dashed edge. 26px tall in the dense desktop map panel; 44px tall on touch and in the report form.
 
 ### Return Path (signature, proposed)
 Four circles on a dashed line: Reported, Claimed, Approved, Returned. Done steps are ink-outlined with a solid line behind them; the current step has an ink fill; Returned fills orange when reached. While only one side of a return has confirmed, step 3 stays current and reads "Owner to confirm" or "Finder to confirm" ("You to confirm" for the person who still has to) instead of Approved. Each step carries text, so the state never depends on color. Vertical under 680px.
@@ -446,11 +461,11 @@ Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline
 - **Swipe to hide:** a chat row swipes left or right. Behind it, while it moves, a Deep Tint block with an eye-off icon and the word "Hide". Screen readers get a "Hide chat" action on the row instead.
 - **Bell badge:** orange pill with an ink tabular count, 18px tall, top right of the bell. Hidden at zero.
 - **Waiting for a return (proposed):** the waiting text in Body Small with an **Undo** secondary button 8px under it, one unit; full width on cards and the item screen, hugging its label in the chat header. In the thread, each confirmation is a centered muted Body Small line among the messages.
-- **Chat bubbles:** own messages in Harbor Ink with Paper text, others in Paper Tint; 14px radius with the corner nearest the sender cut to 5px. Timestamps in muted mono.
-- **Photo dropzone:** dashed 1.5px ink edge (dashed because nothing is attached yet), Paper Tint fill, 14px radius; turns solid with thumbnails once photos are added.
+- **Chat bubbles:** own messages in Graphite Ink with Paper text, others in Paper Tint; 14px radius with the corner nearest the sender cut to 5px. Timestamps in muted mono.
+- **Photo dropzone:** an inset Paper well with a dashed 1.5px `edge` (dashed because nothing is attached yet), 14px radius; the edge turns solid once photos are added.
 - **Offline banner:** full-width ink strip under the header with a mono stamp `OFFLINE` and plain text ("Searching items saved on this phone, last updated 9:42 AM").
 - **Skeletons:** Deep Tint blocks with a linear pulse; replaced by content with a short cross-fade. The app's first skeletons are static (no pulse), so there is nothing to switch off under reduced motion.
-- **Choice sheet (proposed):** a bottom sheet for picking one option (category, building, photo source): Paper, 22px top corners, 1.5px ink edge, a drag handle, a title, then 48dp list rows; the current row gets Paper Tint, a 3px orange bar on the left and a check. Dismissing it changes nothing.
+- **Choice sheet (proposed):** a bottom sheet for picking one option (category, building, photo source): Paper, 22px top corners, 1.5px ink edge, a drag handle, a title, then 48dp list rows; the current row sinks inset, with a 3px orange bar on the left and a check. Dismissing it changes nothing.
 - **Photo viewer (proposed):** the item photo opens full screen with pinch zoom, a **Close** button and a `01 / 03` counter when there are several.
 
 ## Do's and Don'ts
@@ -458,7 +473,7 @@ Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline
 ### Do:
 - **Do** keep Found-Tag Orange to its one meaning, found, picked or now, and to one orange element per component (The One Orange Rule).
 - **Do** put a ticket above a page title or section heading when it carries data the heading doesn't (count, step, status, place), with two-digit numbers (`01 / 04`).
-- **Do** give every control a 1.5px Harbor Ink edge and a 2px orange focus outline with a 3px offset.
+- **Do** give every field, picker and checkbox a 1.5px `edge`, and every control a 2px `focus` edge.
 - **Do** keep hit areas at least 44×44px on touch screens and at least 24×24px everywhere (WCAG 2.5.8).
 - **Do** use `tabular-nums` for counts, times and pagination, and `text-wrap: balance` on headings, `pretty` on body.
 - **Do** give photos a 1px inside outline at 10% black (10% white in dark), never a tinted gray.
@@ -467,10 +482,10 @@ Mono uppercase headers in muted, a 1.5px ink rule under the header, 1px Hairline
 - **Do** honor `prefers-reduced-motion`: no reveals, no dot field, no caret blink, instant map moves.
 
 ### Don't:
-- **Don't** add shadows, gradients or glassy blur (The Flat Paper Rule). The one gradient allowed is the highlighter mark behind emphasized words in the pitch.
+- **Don't** add shadows beyond the one raised and inset pair, or gradients or glassy blur (The Soft Press Rule). The one gradient allowed is the highlighter mark behind emphasized words in the pitch.
 - **Don't** use Found-Tag Orange for small text on light surfaces; use Tag Rust.
 - **Don't** fill a button with orange, or color "lost" items red.
-- **Don't** use Hairline as the only edge of an input or button.
+- **Don't** use Hairline or a shadow as the only edge of an input.
 - **Don't** stretch Archivo's width on body text, or set sentences in IBM Plex Mono.
 - **Don't** show a phone number, email address or social handle anywhere in public views.
 - **Don't** use `transition: all`, or animate layout properties when `transform` and `opacity` will do.
