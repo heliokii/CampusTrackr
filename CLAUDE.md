@@ -226,7 +226,6 @@ android/
 - [ ] Email wording for `return_confirmed` and `returned` (placeholders in `notify-email`), their EmailJS templates and the secrets `EMAILJS_TEMPLATE_RETURN_CONFIRMED` and `EMAILJS_TEMPLATE_RETURNED`
 - [ ] Offline (A9): offline cards show the category placeholder (photos aren't cached on the phone); a queued report the server keeps refusing stays counted with no way to discard it; a half-filled form isn't kept across a restart
 - [ ] Before the pilot: keep the session in encrypted storage (supabase-kt keeps it in SharedPreferences by default, sandboxed but not encrypted), add crash reporting, and honor the phone's Bold Text setting (the variable font's weight is set explicitly)
-- [ ] Predictive back is off in the Kotlin app (`android:enableOnBackInvokedCallback="false"` in `AndroidManifest.xml`) although sections 6 and A1 call for it: turn it on or record why
 - [ ] Automated accessibility checks in the Compose tests (contrast, labels, 48dp targets on every screen and sheet in both themes), which the Flutter build had
 
 ## 12. Build plan

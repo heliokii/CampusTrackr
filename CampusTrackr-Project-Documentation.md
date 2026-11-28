@@ -1038,7 +1038,7 @@ CampusTrackr/
 │   ├── env.example.properties    # Supabase keys template (copy to env.properties, gitignored)
 │   └── app/src/
 │       ├── main/
-│       │   ├── AndroidManifest.xml  # Permissions, launch theme
+│       │   ├── AndroidManifest.xml  # Permissions, launch theme, predictive back
 │       │   ├── res/font/         # archivo.ttf (variable), ibm_plex_mono_medium.ttf
 │       │   ├── assets/data/      # categories.json (also seeds the database), the campus GeoJSON
 │       │   ├── assets/models/    # all-MiniLM-L6-v2 (int8 ONNX), vocab.txt, NOTICE.txt (A8)
