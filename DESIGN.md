@@ -1,6 +1,6 @@
 ---
 name: CampusTrackr
-description: A lost and found that gets things back to their owners. The visual system of the CS Bootcamp 2026 proposal, carried into the app in matte, soft-pressed surfaces.
+description: A lost and found that gets things back to their owners. The visual system of the project proposal, carried into the app in matte, soft-pressed surfaces.
 colors:
   page: "#EEF0F3"
   tint: "#E4E7EC"

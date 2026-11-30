@@ -4,7 +4,7 @@
 
 | | |
 | :--- | :--- |
-| `EVENT` | CS Bootcamp 2026 · Pre-Bootcamp Project Proposal |
+| `COURSE` | Mobile Computing · Final Project |
 | `TEAM` | git inet |
 | `CATEGORY` | Student and Campus Solutions |
 | `PLATFORM` | Web app, installable as a PWA on Android, iPhone and desktop |
@@ -357,7 +357,7 @@ Building the way forward starts with the way back: a clear, safe path from the p
 
 **CampusTrackr turns the worst minute of someone's day into *a clear path home* for what they lost.**
 
-<sub>CampusTrackr by git inet · CS Bootcamp 2026 Pre-Bootcamp Project Proposal · Map data © OpenStreetMap contributors (ODbL), retrieved October 2026</sub>
+<sub>CampusTrackr by git inet · Mobile Computing Final Project · Map data © OpenStreetMap contributors (ODbL), retrieved October 2026</sub>
 
 ---
 

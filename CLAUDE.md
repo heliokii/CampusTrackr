@@ -12,7 +12,7 @@ CampusTrackr is a lost and found that gets things back to their owners: report i
 |---|---|
 | Product | CampusTrackr (wordmark: `Campus` in ink, `Trackr` in found-tag orange) |
 | Team | git inet |
-| Event | CS Bootcamp 2026, Pre-Bootcamp Project Proposal |
+| Course | Mobile Computing, final project |
 | Category | Student and Campus Solutions |
 | Theme | Build the Way Forward ("Every lost thing deserves a way back.") |
 | Pilot site | Batangas State University, Alangilan Campus, Batangas City |
