@@ -240,22 +240,6 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
 .risks td{padding:16px 20px 16px 0;border-bottom:1px solid var(--line);vertical-align:top}
 .risks td:first-child{color:var(--ink);font-weight:700;width:30%}
 
-/* Theme */
-.theme{background:var(--ink);color:#C9D3E0}
-.theme::before{display:none}
-.theme h2{color:#fff}
-.theme .ticket .t-meta{background-color:#22324A;background-image:linear-gradient(var(--ink) 50%,transparent 0)}
-.theme .lead{color:#fff}
-.ways{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:44px 0 56px}
-.ways > div{border-top:2px solid #33445E;padding-top:20px}
-.ways > div:last-child{border-top-color:var(--accent)}
-.ways .mono{color:#AAB6C6;display:block;margin-bottom:12px}
-.ways > div:last-child .mono{color:var(--accent)}
-.ways h3{color:#fff;font-size:22px;margin-bottom:8px;letter-spacing:-.015em}
-.ways p{font-size:16.5px}
-.closing{font-size:clamp(24px,3vw,38px);line-height:1.2;letter-spacing:-.02em;color:#fff;font-weight:700;font-stretch:106%;max-width:30ch;text-wrap:balance}
-.closing span{color:var(--accent)}
-
 /* Reveal (only when JS runs and motion is allowed) */
 .rv [data-reveal]{opacity:0;transform:translateY(16px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
 .rv [data-reveal].in{opacity:1;transform:none}
@@ -266,7 +250,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   .g4,.road{grid-template-columns:repeat(2,minmax(0,1fr))}
   .road{row-gap:40px}
   .road li:nth-child(2) .dot::after{border-top-style:dashed}
-  .g3,.ways{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .g3{grid-template-columns:repeat(2,minmax(0,1fr))}
   .feat .wide{grid-column:span 2}
   .bmc{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}
   .bmc > div{grid-column:auto!important;grid-row:auto!important}
@@ -275,7 +259,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
 }
 @media (max-width:680px){
   body{font-size:16.5px}
-  .g2,.g3,.g4,.objs,.road,.ways,.steps{grid-template-columns:minmax(0,1fr)}
+  .g2,.g3,.g4,.objs,.road,.steps{grid-template-columns:minmax(0,1fr)}
   .feat .wide{grid-column:auto;grid-template-columns:minmax(0,1fr)}
   .floors{justify-self:start}
   .steps{gap:28px}
@@ -313,7 +297,6 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   .cover{padding:0}
   .sec{break-before:page;padding:0}
   .sec + .sec::before{display:none}
-  .theme{padding:14mm}
   .card,.problems li,.objs li,.road li,.bmc > div,tr,.step,.demo,.need,.goal{break-inside:avoid}
   .toc a{border-color:var(--line)}
   .rv [data-reveal]{opacity:1!important;transform:none!important}
@@ -362,9 +345,6 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   .statement{font-size:28px}
   .road h4{font-size:17px}
   .risks td{padding:9px 14px 9px 0}
-  .ways{margin:22px 0 26px}
-  .closing{font-size:24px}
-  .theme .theme-foot{margin-top:20px}
 }
 
 /* ---------- Pilot map (H.2) ---------- */
@@ -419,7 +399,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
 .bg-field{position:fixed;inset:0;z-index:-1;width:100%;height:100%;pointer-events:none}
 .toc a{background:var(--page)}
 .hz-progress,.hz-hint{display:none}
-.theme-foot{margin-top:56px;padding-top:20px;border-top:1px solid #22324A;color:#8C9AAE;font-size:13.5px;line-height:1.7}
+.page-foot{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px;line-height:1.7}
 
 /* ---------- Sideways mode: desktop only, html.hz set by script ---------- */
 @media screen{
@@ -498,10 +478,8 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
           <div class="tag">
             <dl>
               <dt>Team</dt><dd>git inet</dd>
-              <dt>Category</dt><dd>Student and Campus Solutions</dd>
               <dt>Platform</dt><dd>Web app, installable as a PWA on Android, iPhone and desktop</dd>
               <dt>Pilot site</dt><dd>BatStateU Alangilan, Batangas City</dd>
-              <dt>Theme</dt><dd>Build the Way Forward</dd>
             </dl>
           </div>
         </div>
@@ -690,7 +668,6 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
         <li><a href="#f"><span>F</span>Features</a></li>
         <li><a href="#g"><span>G</span>Technologies</a></li>
         <li><a href="#h"><span>H</span>Scale and business model</a></li>
-        <li><a href="#theme"><span>&#9733;</span>Theme</a></li>
       </ol>
     </nav>
   </div>
@@ -704,7 +681,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   <div class="wrap">
     <div class="col" data-fit style="--w:92vh">
       <header class="sec-head">
-        <div class="ticket"><span class="t-no">A</span><span class="t-meta">Proposed Project Title <i>01 / 09</i></span></div>
+        <div class="ticket"><span class="t-no">A</span><span class="t-meta">Proposed Project Title <i>01 / 08</i></span></div>
         <h2 id="a-h">CampusTrackr</h2>
       </header>
 
@@ -732,7 +709,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   <div class="wrap">
     <div class="col" data-fit style="--w:100vh">
       <header class="sec-head">
-        <div class="ticket"><span class="t-no">B</span><span class="t-meta">Problem or Need Identified <i>02 / 09</i></span></div>
+        <div class="ticket"><span class="t-no">B</span><span class="t-meta">Problem or Need Identified <i>02 / 08</i></span></div>
         <h2 id="b-h">Losing something is universal. On campus, it costs more.</h2>
       </header>
 
@@ -769,7 +746,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   <div class="wrap">
     <div class="col" data-fit style="--w:92vh">
       <header class="sec-head">
-        <div class="ticket"><span class="t-no">C</span><span class="t-meta">Brief Description of the Proposed Solution <i>03 / 09</i></span></div>
+        <div class="ticket"><span class="t-no">C</span><span class="t-meta">Brief Description of the Proposed Solution <i>03 / 08</i></span></div>
         <h2 id="c-h">Report it. Find it. Prove it. Get it back.</h2>
       </header>
 
@@ -815,7 +792,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   <div class="wrap">
     <div class="col" data-fit style="--w:104vh">
       <header class="sec-head">
-        <div class="ticket"><span class="t-no">D</span><span class="t-meta">General and Specific Objectives <i>04 / 09</i></span></div>
+        <div class="ticket"><span class="t-no">D</span><span class="t-meta">General and Specific Objectives <i>04 / 08</i></span></div>
         <h2 id="d-h">Objectives of the project</h2>
       </header>
 
@@ -843,7 +820,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   <div class="wrap">
     <div class="col" data-fit style="--w:70vh">
       <header class="sec-head">
-        <div class="ticket"><span class="t-no">E</span><span class="t-meta">Target Users or Beneficiaries <i>05 / 09</i></span></div>
+        <div class="ticket"><span class="t-no">E</span><span class="t-meta">Target Users or Beneficiaries <i>05 / 08</i></span></div>
         <h2 id="e-h">Who benefits from CampusTrackr</h2>
       </header>
     </div>
@@ -866,7 +843,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   <div class="wrap">
     <div class="col" data-fit style="--w:56vh">
       <header class="sec-head">
-        <div class="ticket"><span class="t-no">F</span><span class="t-meta">Proposed Key Features or Functionalities <i>06 / 09</i></span></div>
+        <div class="ticket"><span class="t-no">F</span><span class="t-meta">Proposed Key Features or Functionalities <i>06 / 08</i></span></div>
         <h2 id="f-h">Key features</h2>
       </header>
     </div>
@@ -894,7 +871,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   <div class="wrap">
     <div class="col" data-fit style="--w:76vh">
       <header class="sec-head">
-        <div class="ticket"><span class="t-no">G</span><span class="t-meta">Proposed Technologies or Tools <i>07 / 09</i></span></div>
+        <div class="ticket"><span class="t-no">G</span><span class="t-meta">Proposed Technologies or Tools <i>07 / 08</i></span></div>
         <h2 id="g-h">Technologies and tools</h2>
       </header>
       <p class="foot-note" data-reveal>Every tool is open source or has a free tier, so a single-campus pilot can run without license costs.</p>
@@ -925,7 +902,7 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
   <div class="wrap">
     <div class="col" data-fit style="--w:96vh">
       <header class="sec-head">
-        <div class="ticket"><span class="t-no">H</span><span class="t-meta">Scalability and Business Model <i>08 / 09</i></span></div>
+        <div class="ticket"><span class="t-no">H</span><span class="t-meta">Scalability and Business Model <i>08 / 08</i></span></div>
         <h2 id="h-h">Start on one campus. Grow to every place people lose things.</h2>
       </header>
 
@@ -1068,32 +1045,8 @@ h3{font-size:20px;line-height:1.25;font-stretch:104%;letter-spacing:-.01em}
           <tr><td>Desk staff adoption</td><td>A short intake form built for desk staff, and QR posters that send finders to the right desk.</td></tr>
         </tbody>
       </table>
-    </div>
-  </div>
-</section>
 
-<!-- Theme -->
-<section class="sec theme" id="theme" aria-labelledby="t-h">
-  <div class="wrap">
-    <div class="col" data-fit style="--w:96vh">
-      <header class="sec-head">
-        <div class="ticket"><span class="t-no">&#9733;</span><span class="t-meta">Alignment with the Theme · Build the Way Forward <i>09 / 09</i></span></div>
-        <h2 id="t-h">Every lost thing deserves a way back.</h2>
-      </header>
-
-      <p class="lead" data-reveal>Building the way forward starts with the way back: a clear, safe path from the person who finds an item to the person who lost it.</p>
-    </div>
-
-    <div class="col" data-fit style="--w:136vh">
-      <div class="ways" data-reveal>
-        <div><span class="mono">The way back</span><h3>Returned by proof, not luck</h3><p>Items reach their owners through verified claims and private chat instead of public posts and guesswork.</p></div>
-        <div><span class="mono">Built for real conditions</span><h3>Works where students are</h3><p>Offline search, a map divided by building and floor, and no exposed contact details.</p></div>
-        <div><span class="mono">The way forward</span><h3>From one campus outward</h3><p>A model proven at Alangilan that grows to the BatStateU system, other schools, and public venues.</p></div>
-      </div>
-
-      <p class="closing" data-reveal>CampusTrackr turns the worst minute of someone’s day into <span>a clear path home</span> for what they lost.</p>
-
-      <p class="theme-foot">CampusTrackr by git inet · Mobile Computing Final Project<br>Map data © OpenStreetMap contributors (ODbL), retrieved October 2026</p>
+      <p class="page-foot">CampusTrackr by git inet · Mobile Computing Final Project<br>Map data © OpenStreetMap contributors (ODbL), retrieved October 2026</p>
     </div>
   </div>
 </section>

@@ -6,10 +6,8 @@
 | :--- | :--- |
 | `COURSE` | Mobile Computing · Final Project |
 | `TEAM` | git inet |
-| `CATEGORY` | Student and Campus Solutions |
 | `PLATFORM` | Web app, installable as a PWA on Android, iPhone and desktop |
 | `PILOT SITE` | Batangas State University, Alangilan Campus, Batangas City |
-| `THEME` | Build the Way Forward |
 
 > **Companion files.** The presentation version of this proposal is [`CampusTrackr_Proposal.html`](CampusTrackr_Proposal.html) (works offline; open it in a browser). The pilot map prototype is in [`campus-map/`](campus-map/). The visual system is specified in [`DESIGN.md`](DESIGN.md), and the build rules for the app are in [`CLAUDE.md`](CLAUDE.md).
 
@@ -23,8 +21,7 @@
 `E` [Target Users or Beneficiaries](#e--target-users-or-beneficiaries) ·
 `F` [Proposed Key Features or Functionalities](#f--proposed-key-features-or-functionalities) ·
 `G` [Proposed Technologies or Tools](#g--proposed-technologies-or-tools) ·
-`H` [Scalability and Business Model](#h--scalability-and-business-model) ·
-`★` [Alignment with the Theme](#--alignment-with-the-theme)
+`H` [Scalability and Business Model](#h--scalability-and-business-model)
 
 **Part II · UI/UX Design**
 `01` [Design Concept: The Way Back](#1-design-concept-the-way-back) ·
@@ -56,7 +53,7 @@
 
 ## A · Proposed Project Title
 
-`PROPOSED PROJECT TITLE · 01 / 09`
+`PROPOSED PROJECT TITLE · 01 / 08`
 
 **CampusTrackr**
 
@@ -72,7 +69,7 @@
 
 ## B · Problem or Need Identified
 
-`PROBLEM OR NEED IDENTIFIED · 02 / 09`
+`PROBLEM OR NEED IDENTIFIED · 02 / 08`
 
 **Losing something is universal. On campus, it costs more.**
 
@@ -107,7 +104,7 @@ Everyone knows that moment. You retrace your steps, ask strangers who can only s
 
 ## C · Brief Description of the Proposed Solution
 
-`BRIEF DESCRIPTION OF THE PROPOSED SOLUTION · 03 / 09`
+`BRIEF DESCRIPTION OF THE PROPOSED SOLUTION · 03 / 08`
 
 **Report it. Find it. Prove it. Get it back.**
 
@@ -148,7 +145,7 @@ Keyword search misses a "vacuum tumbler" when you type "water bottle". CampusTra
 
 ## D · General and Specific Objectives
 
-`GENERAL AND SPECIFIC OBJECTIVES · 04 / 09`
+`GENERAL AND SPECIFIC OBJECTIVES · 04 / 08`
 
 **Objectives of the project**
 
@@ -170,7 +167,7 @@ To design, develop, and implement an intelligent, privacy-preserving, and offlin
 
 ## E · Target Users or Beneficiaries
 
-`TARGET USERS OR BENEFICIARIES · 05 / 09`
+`TARGET USERS OR BENEFICIARIES · 05 / 08`
 
 **Who benefits from CampusTrackr**
 
@@ -187,7 +184,7 @@ To design, develop, and implement an intelligent, privacy-preserving, and offlin
 
 ## F · Proposed Key Features or Functionalities
 
-`PROPOSED KEY FEATURES OR FUNCTIONALITIES · 06 / 09`
+`PROPOSED KEY FEATURES OR FUNCTIONALITIES · 06 / 08`
 
 **Key features**
 
@@ -225,7 +222,7 @@ To design, develop, and implement an intelligent, privacy-preserving, and offlin
 
 ## G · Proposed Technologies or Tools
 
-`PROPOSED TECHNOLOGIES OR TOOLS · 07 / 09`
+`PROPOSED TECHNOLOGIES OR TOOLS · 07 / 08`
 
 **Technologies and tools**
 
@@ -249,7 +246,7 @@ Every tool is open source or has a free tier, so a single-campus pilot can run w
 
 ## H · Scalability and Business Model
 
-`SCALABILITY AND BUSINESS MODEL · 08 / 09`
+`SCALABILITY AND BUSINESS MODEL · 08 / 08`
 
 **Start on one campus. Grow to every place people lose things.**
 
@@ -341,22 +338,6 @@ No results exist yet. These are the metrics the pilot will collect:
 | **Personal data** (Data Privacy Act of 2012, RA 10173) | Collect only what is needed, never show contact details publicly, ask for consent at sign-up, and delete resolved reports after a set period. |
 | **Desk staff adoption** | A short intake form built for desk staff, and QR posters that send finders to the right desk. |
 
----
-
-## ★ · Alignment with the Theme
-
-`ALIGNMENT WITH THE THEME · BUILD THE WAY FORWARD · 09 / 09`
-
-**Every lost thing deserves a way back.**
-
-Building the way forward starts with the way back: a clear, safe path from the person who finds an item to the person who lost it.
-
-| `THE WAY BACK` | `BUILT FOR REAL CONDITIONS` | `THE WAY FORWARD` |
-| :--- | :--- | :--- |
-| **Returned by proof, not luck.** Items reach their owners through verified claims and private chat instead of public posts and guesswork. | **Works where students are.** Offline search, a map divided by building and floor, and no exposed contact details. | **From one campus outward.** A model proven at Alangilan that grows to the BatStateU system, other schools, and public venues. |
-
-**CampusTrackr turns the worst minute of someone's day into *a clear path home* for what they lost.**
-
 <sub>CampusTrackr by git inet · Mobile Computing Final Project · Map data © OpenStreetMap contributors (ODbL), retrieved October 2026</sub>
 
 ---
@@ -367,12 +348,12 @@ The app keeps the proposal's motifs, type and orange; its surfaces moved from fl
 
 ## 1. Design Concept: The Way Back
 
-The North Star comes from the Theme section: **every lost thing deserves a way back.** The interface draws that path.
+The North Star comes from the tagline: **every lost thing deserves a way back.** The interface draws that path.
 
 - **Matte paper and graphite ink.** The calm materials of a lost and found desk: matte paper, graphite text, ruled tables, mono stamps, cards pressed softly out of the page.
 - **One orange meaning.** Found-tag orange means *found, picked, or now*: a found item, the chosen floor, the current step, an unread message. It is never a plain button color.
 - **Dashed means still on the way.** A dashed line is an open path (an unresolved report, an empty dropzone, a future phase). Solid means done.
-- **Numbers everywhere.** Tickets (`A`, `02 / 09`), step counters (`Report · 03 / 04`), floor names (`3F`). They keep a stressed user oriented.
+- **Numbers everywhere.** Tickets (`A`, `02 / 08`), step counters (`Report · 03 / 04`), floor names (`3F`). They keep a stressed user oriented.
 - **Calm under stress.** People open this app at the worst minute of their day. Plain words, big targets, one clear next step per screen.
 
 ## 2. Tokens at a Glance

@@ -295,7 +295,7 @@ Motion is slow to arrive and quick to leave. Content rises a few pixels into pla
 - Archivo, wide and heavy, for headings; IBM Plex Mono, uppercase, for labels, counters and stamps.
 - Signature shapes from the lost-and-found world: the found tag, the ticket, the dashed return path, skewed floor slabs.
 - Soft surfaces: raised at rest, inset when pressed, picked or holding input; fields keep a 3:1 edge.
-- Numbering everywhere: `A`, `01 / 09`, `H.1`, `3F`.
+- Numbering everywhere: `A`, `01 / 08`, `H.1`, `3F`.
 - Works offline, in a dead zone, on a cheap phone, in bright sun: contrast and clarity before flourish.
 
 ## Colors
@@ -441,7 +441,7 @@ Plain and firm, like a counter bell.
 - **Bottom bar (proposed, under 680px):** five labeled icons, active item ink with an orange 3px top bar, others muted. In the app the bar is 48px wide, centered over the icon, and the targets are at least 64dp tall. The bar casts a soft shadow upward instead of a top hairline. Labels stay on one line, so their text stops growing at 130%; the app header's wordmark shrinks instead of clipping.
 
 ### Ticket (signature)
-The section and page kicker. A letter, step number or 20px icon in the orange block; label and counter (`02 / 09`, `Report · 03 / 04`, `Found · CICS · 3F`) in the ink strip, the counter in Inverse Muted. One ticket per page or section, above the heading, and only when it carries information the heading doesn't (a count, a step, a status, a place). Never a label that repeats the heading.
+The section and page kicker. A letter, step number or 20px icon in the orange block; label and counter (`02 / 08`, `Report · 03 / 04`, `Found · CICS · 3F`) in the ink strip, the counter in Inverse Muted. One ticket per page or section, above the heading, and only when it carries information the heading doesn't (a count, a step, a status, a place). Never a label that repeats the heading.
 
 ### Found Tag (signature)
 The item's identity card: a definition list (Category, Where, When, Status) on an orange tag with a string. Used on the cover, the item details header, and the report review step. Text on the tag is always Graphite (5.5:1). The tag casts one soft shadow, like a real tag on the desk.

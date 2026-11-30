@@ -13,8 +13,7 @@ CampusTrackr is a lost and found that gets things back to their owners: report i
 | Product | CampusTrackr (wordmark: `Campus` in ink, `Trackr` in found-tag orange) |
 | Team | git inet |
 | Course | Mobile Computing, final project |
-| Category | Student and Campus Solutions |
-| Theme | Build the Way Forward ("Every lost thing deserves a way back.") |
+| Tagline | "Every lost thing deserves a way back." |
 | Pilot site | Batangas State University, Alangilan Campus, Batangas City |
 | Platform | Native Android (`android/`, Kotlin + Jetpack Compose, `minSdk = 26`, `targetSdk = 36`, `compileSdk = 37`) |
 | Repository | https://github.com/heliokii/CampusTrackr (private) |
