@@ -2,7 +2,7 @@
 
 A lost and found that gets things back to their owners. Report it, search it in plain words, prove it's yours, and arrange the return without giving out your number.
 
-CS Bootcamp 2026 · Pre-Bootcamp Project Proposal · Team **git inet** · Pilot site: BatStateU Alangilan
+Mobile Computing · Final Project · Team **git inet** · Pilot site: BatStateU Alangilan
 
 A native Android app built with Kotlin and Jetpack Compose on a Supabase backend.
 

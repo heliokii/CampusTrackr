@@ -37,7 +37,7 @@ The words for Google Play and the App Store. Calm, plain, no exclamation marks, 
 >
 > **For the security desk.** Desk staff log items handed in, with the shelf they are on, check claims and record every release.
 >
-> CampusTrackr is a student project for CS Bootcamp 2026. Building data © OpenStreetMap contributors (ODbL).
+> CampusTrackr is a final project for a Mobile Computing course. Building data © OpenStreetMap contributors (ODbL).
 
 ## Keywords (App Store, up to 100 characters)
 
